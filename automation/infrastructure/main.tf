@@ -230,46 +230,16 @@ resource "null_resource" "k8s_control_plane_setup" {
     ]
   }
 
-  # Kubernetesパッケージインストール
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      "sudo apt update",
-      "sudo apt install -y apt-transport-https ca-certificates curl gpg containerd python3-yaml",
-      "curl -fsSL https://pkgs.k8s.io/core:/stable:/${local.kubernetes_minor}/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg",
-      "echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/${local.kubernetes_minor}/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list",
-      "sudo apt update",
-      "sudo apt install -y kubelet=${local.kubernetes_package} kubeadm=${local.kubernetes_package} kubectl=${local.kubernetes_package}",
-      "sudo apt-mark hold kubelet kubeadm kubectl"
-    ]
+  # containerd.io・kubelet・kubeadm・kubectl、カーネルの設定（全ノード共通）
+  provisioner "file" {
+    source      = "${path.module}/node-prepare.sh"
+    destination = "/tmp/node-prepare.sh"
   }
 
-  # カーネルモジュールとネットワーク設定
   provisioner "remote-exec" {
     inline = [
       "set -eu",
-      "sudo modprobe br_netfilter",
-      "sudo modprobe overlay",
-      "echo 'br_netfilter' | sudo tee /etc/modules-load.d/k8s.conf",
-      "echo 'overlay' | sudo tee -a /etc/modules-load.d/k8s.conf",
-      # SCTP は使わない。コンテナから SCTP 経由でホストの root を取る LPE（nginx2root）への対策。
-      "echo 'install sctp /bin/false' | sudo tee /etc/modprobe.d/disable-sctp.conf",
-      "echo 'net.bridge.bridge-nf-call-iptables = 1' | sudo tee /etc/sysctl.d/k8s.conf",
-      "echo 'net.bridge.bridge-nf-call-ip6tables = 1' | sudo tee -a /etc/sysctl.d/k8s.conf",
-      "echo 'net.ipv4.ip_forward = 1' | sudo tee -a /etc/sysctl.d/k8s.conf",
-      "sudo sysctl --system"
-    ]
-  }
-
-  # containerd設定
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      "sudo mkdir -p /etc/containerd",
-      "sudo containerd config default | sudo tee /etc/containerd/config.toml",
-      "sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml",
-      "sudo systemctl restart containerd",
-      "sudo systemctl enable containerd"
+      "sudo bash /tmp/node-prepare.sh ${local.kubernetes_minor} ${local.kubernetes_package} ${var.containerd_package}"
     ]
   }
 
@@ -287,13 +257,10 @@ resource "null_resource" "k8s_control_plane_setup" {
   }
 
   # control-plane は workload も載せるため、静的 Pod 用の予約と eviction 閾値を drop-in で足す。
-  # /var/lib/kubelet/config.yaml は kubeadm upgrade で再生成されるため使わない。
   # drop-in の evictionHard は既定値を丸ごと置き換えるため、既定の項目も並べる。
   provisioner "remote-exec" {
     inline = [
       "set -eu",
-      "sudo mkdir -p /etc/kubernetes/kubelet.conf.d",
-      "echo 'KUBELET_EXTRA_ARGS=--config-dir=/etc/kubernetes/kubelet.conf.d' | sudo tee /etc/default/kubelet",
       <<-EOF
         sudo tee /etc/kubernetes/kubelet.conf.d/50-control-plane-reserved.conf > /dev/null <<EOL
 apiVersion: kubelet.config.k8s.io/v1beta1
@@ -384,15 +351,6 @@ EOL
       "kubeadm token create --print-join-command > /tmp/worker-join-command.txt"
     ]
   }
-
-  # Harbor用ストレージディレクトリ作成
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      "sudo mkdir -p /tmp/harbor-registry /tmp/harbor-database /tmp/harbor-redis /tmp/harbor-trivy /tmp/harbor-jobservice",
-      "sudo chmod 777 /tmp/harbor-*"
-    ]
-  }
 }
 
 # Worker Nodeセットアップ
@@ -415,46 +373,16 @@ resource "null_resource" "k8s_worker_setup" {
     ]
   }
 
-  # Kubernetesパッケージインストール
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      "sudo apt update",
-      "sudo apt install -y apt-transport-https ca-certificates curl gpg containerd",
-      "curl -fsSL https://pkgs.k8s.io/core:/stable:/${local.kubernetes_minor}/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg",
-      "echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/${local.kubernetes_minor}/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list",
-      "sudo apt update",
-      "sudo apt install -y kubelet=${local.kubernetes_package} kubeadm=${local.kubernetes_package} kubectl=${local.kubernetes_package}",
-      "sudo apt-mark hold kubelet kubeadm kubectl"
-    ]
+  # containerd.io・kubelet・kubeadm・kubectl、カーネルの設定（全ノード共通）
+  provisioner "file" {
+    source      = "${path.module}/node-prepare.sh"
+    destination = "/tmp/node-prepare.sh"
   }
 
-  # カーネルモジュールとネットワーク設定
   provisioner "remote-exec" {
     inline = [
       "set -eu",
-      "sudo modprobe br_netfilter",
-      "sudo modprobe overlay",
-      "echo 'br_netfilter' | sudo tee /etc/modules-load.d/k8s.conf",
-      "echo 'overlay' | sudo tee -a /etc/modules-load.d/k8s.conf",
-      # SCTP は使わない。コンテナから SCTP 経由でホストの root を取る LPE（nginx2root）への対策。
-      "echo 'install sctp /bin/false' | sudo tee /etc/modprobe.d/disable-sctp.conf",
-      "echo 'net.bridge.bridge-nf-call-iptables = 1' | sudo tee /etc/sysctl.d/k8s.conf",
-      "echo 'net.bridge.bridge-nf-call-ip6tables = 1' | sudo tee -a /etc/sysctl.d/k8s.conf",
-      "echo 'net.ipv4.ip_forward = 1' | sudo tee -a /etc/sysctl.d/k8s.conf",
-      "sudo sysctl --system"
-    ]
-  }
-
-  # containerd設定
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      "sudo mkdir -p /etc/containerd",
-      "sudo containerd config default | sudo tee /etc/containerd/config.toml",
-      "sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml",
-      "sudo systemctl restart containerd",
-      "sudo systemctl enable containerd"
+      "sudo bash /tmp/node-prepare.sh ${local.kubernetes_minor} ${local.kubernetes_package} ${var.containerd_package}"
     ]
   }
 
@@ -463,8 +391,6 @@ resource "null_resource" "k8s_worker_setup" {
   provisioner "remote-exec" {
     inline = [
       "set -eu",
-      "sudo mkdir -p /etc/kubernetes/kubelet.conf.d",
-      "echo 'KUBELET_EXTRA_ARGS=--config-dir=/etc/kubernetes/kubelet.conf.d' | sudo tee /etc/default/kubelet",
       <<-EOF
         sudo tee /etc/kubernetes/kubelet.conf.d/60-image-gc.conf > /dev/null <<EOL
 apiVersion: kubelet.config.k8s.io/v1beta1
@@ -473,15 +399,6 @@ imageGCHighThresholdPercent: 70
 imageGCLowThresholdPercent: 60
 EOL
       EOF
-    ]
-  }
-
-  # Harbor用ストレージディレクトリ作成
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      "sudo mkdir -p /tmp/harbor-registry /tmp/harbor-database /tmp/harbor-redis /tmp/harbor-trivy /tmp/harbor-jobservice",
-      "sudo chmod 777 /tmp/harbor-*"
     ]
   }
 }
@@ -526,7 +443,7 @@ resource "null_resource" "worker_join" {
   }
 }
 
-# FlannelCNI インストール
+# Flannel（CNI）。以後は ArgoCD の Application flannel が同じファイルを管理する。
 resource "null_resource" "flannel_install" {
   depends_on = [null_resource.worker_join]
 
@@ -537,16 +454,17 @@ resource "null_resource" "flannel_install" {
     private_key = file(var.ssh_private_key_path)
   }
 
+  provisioner "file" {
+    source      = "${path.module}/../../manifests/infrastructure/networking/flannel/manifest.yaml"
+    destination = "/tmp/kube-flannel.yaml"
+  }
+
   provisioner "remote-exec" {
     inline = [
       "set -eu",
-      "timeout 300 bash -c 'until kubectl get nodes; do sleep 10; done'",
-      "kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml",
-      "sleep 30",
-      "echo '=== Cluster Info ===' > /tmp/k8s-cluster-info.txt",
-      "kubectl get nodes -o wide >> /tmp/k8s-cluster-info.txt",
-      "echo '' >> /tmp/k8s-cluster-info.txt",
-      "kubectl get pods --all-namespaces >> /tmp/k8s-cluster-info.txt"
+      "kubectl apply --server-side -f /tmp/kube-flannel.yaml",
+      "kubectl -n kube-flannel rollout status daemonset/kube-flannel-ds --timeout=300s",
+      "kubectl wait --for=condition=Ready nodes --all --timeout=300s"
     ]
   }
 }

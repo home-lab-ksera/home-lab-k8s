@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: flannel
+  namespace: argocd
+  # CNI なので、Application を消しても配下は残す（resources-finalizer を付けない）。
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://github.com/home-lab-ksera/home-lab-k8s.git
+    targetRevision: HEAD
+    path: manifests/infrastructure/networking/flannel
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-flannel
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

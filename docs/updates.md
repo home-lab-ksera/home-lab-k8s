@@ -7,6 +7,7 @@
 | Harbor、RustFS の chart | Renovate の PR を手でマージ（chart は workflow が取り直す） |
 | ArgoCD | Renovate の PR を手でマージ |
 | Gateway API の CRD | 手作業 |
+| Flannel | Renovate がイメージの版の PR を作る。RBAC などが変わる版は、upstream の `kube-flannel.yml` を [manifest.yaml](../manifests/infrastructure/networking/flannel/manifest.yaml) に取り直す |
 | 自作アプリのイメージ | 自動（[アプリ配布](app-delivery.md)） |
 | アプリのリポジトリの依存 | 各リポジトリの Renovate の PR |
 | Kubernetes | Renovate の PR をマージすると、ホストの timer が自動で適用（下記） |
@@ -194,6 +195,8 @@ ssh k8suser@<node-ip> 'apt-cache madison containerd.io | head'     # 入れら�
 make containerd NODE=k8s-worker2 VERSION=<版>                      # worker で試してから
 make containerd NODE=k8s-control-plane VERSION=<版>
 ```
+
+作り直したときに同じ版が入るよう、全ノードを上げたら [variables.tf](../automation/infrastructure/variables.tf) の `containerd_package` も同じ版にします。
 
 処理は、drain（emptyDir の中身は消える）→ パッケージの入れ替えと `apt-mark hold` → containerd と kubelet の再起動 → Ready の確認 → uncordon → [cluster-check.sh](../automation/scripts/cluster-check.sh) です。
 失敗しても、自動では戻りません。どの段階で止まったかを見て、必要なら戻します（戻すときも drain と再起動が起きます）。
