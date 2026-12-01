@@ -27,6 +27,7 @@
 | 03 ストレージ | PVC の容量、ノードのディスク |
 | 04 PostgreSQL / SQL | registry DB の統計と SQL の実行 |
 | 05 株価 / 銘柄 | market DB。指数と銘柄を選び、終値（移動平均）・出来高・直近 15 営業日・MVP 指標・組み入れ履歴を表示。下の表で指数全体の MVP 指標を一覧 |
+| 06 振り返り（7 日） | 7 日に発火したアラート（warning を含む）、再起動の上位、memory limit の使用率、ディスクの空きと満杯までの日数、ホストのメモリ・swap・PSI、Node の requests |
 
 ダッシュボードとデータソースは [config/](../manifests/platform/observability/config/) の JSON / YAML が正本です。UI で変えても、Pod の再作成で Git の内容に戻ります。
 
@@ -107,29 +108,20 @@ Alloy が 1 分ごとに、クラスタ内から次を確認します（[config.
 | データ | `PostgreSQLBackupStale` | dump が 26 時間成功していない |
 | | `RustFSScannerStalled`、`RustFSScannerMonitorMissing` | [scanner](storage.md#scanner) |
 | 監視自体 | `KubeStateMetricsUnavailable`、`KubeletVolumeScrapeUnavailable` | 収集の失敗 |
+| 資源 | `ContainerMemoryNearLimit`、`ContainerOOMKilled`、`NodeRequestsHigh` | limit の 90% を 30 分、OOMKilled、requests が allocatable の 85% を 1 時間。[リソースを見直す](operations.md#リソースを見直す) |
 | アプリ | `ApplicationQueue*`、`Camera*` | 下記 |
 
 監視していないもの: RAID の中の 2 台それぞれの状態、LAN / tailnet からの到達、HTTPRoute ごとの状態、バックアップが実際に復元できるか。
 
 ## 通知
 
-- **Slack**: Alertmanager が `severity=critical` のアラートだけ、発火と復旧の両方を送ります。warning は送らず、週次レポートか、vmalert / Alertmanager の画面（上記）で見ます。集約の待ちは 30 秒、未復旧の再通知は 4 時間ごとです
+- **Slack（critical）**: Alertmanager が `severity=critical` のアラートを、発火と復旧の両方とも即時に送ります。集約の待ちは 30 秒、未復旧の再通知は 4 時間ごとです
   （[alertmanager.yaml](../manifests/platform/observability/config/alertmanager.yaml)）。Webhook は Secret `alertmanager-slack` です。
+- **Slack（warning、毎朝のまとめ）**: warning は、毎朝 09:00〜09:30 JST の窓の中でだけ、その時点で発火中のものを 1 通にまとめて送ります（`slack-digest`）。
+  窓の外で発火して朝までに直ったものは届きません。7 日の様子は Grafana の「06 振り返り（7 日）」で見ます。
 - **デッドマンスイッチ**: 常に発火している `Watchdog` を、Alertmanager が 1 分ごとに healthchecks.io へ送ります（Secret `alertmanager-heartbeat`）。
   クラスタ、ホスト、回線、vmalert、Alertmanager のどれが止まっても送信が途絶え、healthchecks.io がクラスタの外から通知します。
   healthchecks.io 側の設定（Period 5 分 / Grace 5 分、通知先）は Git にありません。
-- **週次レポート**: CronJob [weekly-observability-report](../manifests/platform/observability/weekly-report.yaml) が月曜 09:00 JST に直近 7 日の状態を Slack へ送ります。
-  中身は、発火したアラート（Slack に送らない warning を含む。対象ごとのおおよその継続時間と、今も発火中か）、
-  Node・Pod・ArgoCD などの異常があった対象、コンテナの再起動回数、ストレージの空き、
-  容量の見通し（ホストと VM のディスクの減り方と満杯までの日数、ホストのメモリ・swap・PSI、ノードの requests の割合）、
-  memory limit の 80% 以上を使ったコンテナと OOMKilled です。🔴 / ⚠ が付いた行を見直します（[容量の考え方](nodes.md#容量の考え方)、[リソースを見直す](operations.md#リソースを見直す)）。
-  送らずに本文を見るには次を実行します。CronJob から手で Job を作ると、実際に Slack へ送られます。
-
-  ```bash
-  kubectl -n observability port-forward svc/victoria-metrics 18428:8428 &
-  VICTORIA_METRICS_URL=http://localhost:18428 \
-    python3 -B manifests/platform/observability/scripts/weekly-report.py --dry-run
-  ```
 
 ArgoCD の同期の成功・失敗は、ArgoCD が別に通知します（[GitOps](gitops.md#通知)）。
 

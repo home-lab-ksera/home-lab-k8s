@@ -21,7 +21,7 @@ validate.sh が順に実行するもの:
 | 段階 | 内容 |
 |---|---|
 | actionlint | `.github/workflows/` の構文 |
-| 回帰テスト | [automation/tests/](../automation/tests/) の unittest（構築スクリプト、NetworkPolicy、週次レポート、CI スクリプト、DB 初期化）と、アラートルールの `promtool test rules` |
+| 回帰テスト | [automation/tests/](../automation/tests/) の unittest（構築スクリプト、NetworkPolicy、CI スクリプト、DB 初期化）と、アラートルールの `promtool test rules` |
 | shellcheck / yamllint | `automation/` の shell、`manifests/` と `automation/infrastructure/` の YAML |
 | [gitops-check.py](../automation/scripts/ci/gitops-check.py) | Application の `HEAD`、source のパス（重複を含む）、アプリと bootstrap Kustomization の登録漏れ、ExternalSecret の置き場所、`prune: false`、同じリソースを 2 つの Application が持っていないか |
 | kustomize + kubeconform | すべての `kustomization.yaml` を `--enable-helm` で描画して schema を検証 |
@@ -81,7 +81,7 @@ promtool test rules automation/tests/observability/*.test.yaml
 
 | workflow | 起動 | 内容 |
 |---|---|---|
-| [ci-deploy-validate.yml](../.github/workflows/ci-deploy-validate.yml) | push、PR、手動 | `validate`（validate.sh）、`setup-behavior`（構築スクリプトの回帰テスト）、`platform-configs`（Loki / Alloy / Renovate の設定を実際のイメージで検証） |
+| [ci-deploy-validate.yml](../.github/workflows/ci-deploy-validate.yml) | push、PR、手動 | `validate`（validate.sh）、`setup-behavior`（構築スクリプトの回帰テスト）、`platform-configs`（Loki / Alloy / Alertmanager / Renovate の設定を実際のイメージで検証。Alertmanager は通知の経路も確かめる） |
 | [rebuild-drill.yml](../.github/workflows/rebuild-drill.yml) | 日曜 05:00 JST、手動、構築スクリプトを変える PR | 0 からの再構築訓練（[構築と再構築](bootstrap.md#再構築訓練)）。必須チェックではない |
 | [tailscale-policy.yml](../.github/workflows/tailscale-policy.yml) | `tailscale/` の変更、手動 | Tailnet の ACL を PR で検証し、`main` で適用（[アクセス経路](access.md#tailnet)） |
 | [publish-harbor.yml](../.github/workflows/publish-harbor.yml) | アプリリポジトリから呼ぶ | イメージの build と Harbor への push（[アプリ配布](app-delivery.md)） |

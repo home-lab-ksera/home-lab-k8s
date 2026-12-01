@@ -6,7 +6,6 @@ resources:
   - victoria-metrics.yaml
   - vmalert.yaml
   - alertmanager.yaml
-  - weekly-report.yaml
   - grafana.yaml
   - loki.yaml
   - alloy.yaml
@@ -23,10 +22,6 @@ configMapGenerator:
     namespace: observability
     files:
       - config/alertmanager.yaml
-  - name: observability-weekly-report
-    namespace: observability
-    files:
-      - scripts/weekly-report.py
   - name: grafana-config
     namespace: observability
     files:
@@ -47,6 +42,7 @@ configMapGenerator:
       - storage.json=config/storage-dashboard.json
       - postgresql.json=config/postgresql-dashboard.json
       - market.json=config/market-dashboard.json
+      - review.json=config/review-dashboard.json
   - name: loki-config
     namespace: observability
     files:
