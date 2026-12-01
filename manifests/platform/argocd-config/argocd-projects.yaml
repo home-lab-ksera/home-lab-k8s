@@ -4,7 +4,7 @@ metadata:
   name: core
   namespace: argocd
 spec:
-  description: コア基盤（Namespace/StorageClass/NetworkPolicy）
+  description: コア基盤（Namespace/StorageClass/NetworkPolicy/admission の規則）
   sourceRepos:
     - https://github.com/home-lab-ksera/home-lab-k8s.git
   destinations:
@@ -17,6 +17,11 @@ spec:
       kind: StorageClass
     - group: scheduling.k8s.io
       kind: PriorityClass
+    # manifests/core/admission/ の規則。
+    - group: admissionregistration.k8s.io
+      kind: ValidatingAdmissionPolicy
+    - group: admissionregistration.k8s.io
+      kind: ValidatingAdmissionPolicyBinding
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject

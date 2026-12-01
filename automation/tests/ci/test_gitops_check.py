@@ -55,6 +55,32 @@ class GitOpsTests(unittest.TestCase):
         self.app["spec"]["sources"] = [source]
         self.check_error("targetRevision must be HEAD")
 
+    def test_prune_false_only_for_argocd(self):
+        self.app["spec"]["syncPolicy"] = {"automated": {"prune": False}}
+        self.check_error("prune: false is only for")
+
+    def test_external_secret_placement(self):
+        self.write("manifests/apps/demo/secret.yaml", {"apiVersion": "external-secrets.io/v1", "kind": "ExternalSecret",
+                                                       "metadata": {"name": "s", "namespace": "sandbox"}})
+        self.check_error("ExternalSecret must live under")
+
+    def test_duplicate_source_path(self):
+        other = dict(self.app, metadata={"name": "other", "namespace": "argocd"})
+        self.write("manifests/bootstrap/applications/other.yaml", other)
+        self.write("manifests/bootstrap/applications/kustomization.yaml", {"resources": ["demo.yaml", "other.yaml"]})
+        self.check_error("is also used by")
+
+    def test_rendered_collision_between_applications(self):
+        config_map = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "same", "namespace": "sandbox"}}
+        for app in ("demo", "second"):
+            self.write(f"manifests/apps/{app}/cm.yaml", config_map)
+            self.write(f"manifests/apps/{app}/kustomization.yaml", {"resources": ["cm.yaml"]})
+        second = {**self.app, "metadata": {"name": "second", "namespace": "argocd"},
+                  "spec": {"source": {**self.app["spec"]["source"], "path": "manifests/apps/second"}}}
+        self.write("manifests/bootstrap/applications/second.yaml", second)
+        self.write("manifests/bootstrap/applications/kustomization.yaml", {"resources": ["demo.yaml", "second.yaml"]})
+        self.check_error("ConfigMap/sandbox/same is rendered by more than one Application: demo, second")
+
     def test_missing_kustomization(self):
         (self.root / "manifests/apps/demo/kustomization.yaml").unlink()
         self.check_error("source has no Kustomization")

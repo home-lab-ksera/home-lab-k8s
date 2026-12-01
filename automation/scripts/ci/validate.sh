@@ -78,9 +78,6 @@ fi
 log_section "GitOps references and registration"
 python3 "$ROOT_DIR/automation/scripts/ci/gitops-check.py"
 
-log_section "Policy checks"
-"$ROOT_DIR/automation/scripts/ci/policy-check.sh"
-
 log_section "Kubeconform"
 require_command kubeconform
 
@@ -106,15 +103,27 @@ kubeconform_schema_locations=(
   -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{ .Group }}/{{ .ResourceKind }}_{{ .ResourceAPIVersion }}.json'
 )
 
+rendered_dir="$schema_dir/rendered"
+mkdir -p "$rendered_dir"
+render_index=0
 while IFS= read -r kfile; do
   kdir="$(dirname "$kfile")"
   echo "kustomize build --enable-helm $kdir | kubeconform"
-  kustomize build --enable-helm "$kdir" \
-    | kubeconform \
-      -strict \
-      -ignore-missing-schemas \
-      "${kubeconform_schema_locations[@]}"
-done < <(find "$ROOT_DIR/manifests" -name kustomization.yaml -print)
+  render_index=$((render_index + 1))
+  kustomize build --enable-helm "$kdir" >"$rendered_dir/$render_index.yaml"
+  kubeconform \
+    -strict \
+    -ignore-missing-schemas \
+    "${kubeconform_schema_locations[@]}" <"$rendered_dir/$render_index.yaml"
+done < <(find "$ROOT_DIR/manifests" -name kustomization.yaml -not -path '*/charts/*' -print)
+
+log_section "Admission policies"
+"$ROOT_DIR/automation/scripts/ci/admission-check.sh" "$rendered_dir"
 
 log_section "Consistency checks"
-"$ROOT_DIR/automation/scripts/ci/consistency-check.sh"
+if [[ -f "$ROOT_DIR/docs/gitops.md" ]] && grep -q 'docs/gitops.md' "$ROOT_DIR/README.md"; then
+  echo "[OK] README の Application 一覧リンク先が存在します"
+else
+  echo "[NG] README の Application 一覧リンクが不正です" >&2
+  exit 1
+fi

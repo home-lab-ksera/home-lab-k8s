@@ -1,0 +1,28 @@
+# ArgoCD の Application は prune する。prune: false は ArgoCD 自身（消すと自分が止まる）だけ（R-006）。
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: homelab-application-prune
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [argoproj.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [applications]
+  validations:
+    - expression: >-
+        object.kind != 'Application'
+        || object.metadata.name in ['argocd-projects', 'argocd-core']
+        || !has(object.spec.syncPolicy) || !has(object.spec.syncPolicy.automated)
+        || !has(object.spec.syncPolicy.automated.prune) || object.spec.syncPolicy.automated.prune
+      message: "Application の prune: false は argocd-projects と argocd-core だけです（R-006）"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: homelab-application-prune
+spec:
+  policyName: homelab-application-prune
+  validationActions: [Warn, Audit]

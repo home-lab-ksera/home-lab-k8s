@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""GitOps の参照切れと bootstrap への登録漏れを検出する。"""
+"""GitOps の参照切れ、bootstrap への登録漏れ、Application どうしの重なりを検出する。
+
+クラスタで守れる規則（Service の公開、:latest、prune）は manifests/core/admission/ の ValidatingAdmissionPolicy にある。
+ここには、ファイルの置き場所や Application の組み合わせのように、1 つのリソースを見るだけでは分からないものを置く。
+"""
 
 from pathlib import Path
 import subprocess
@@ -9,6 +13,11 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 REPO_URL = "https://github.com/home-lab-ksera/home-lab-k8s.git"
+# 同じディレクトリを見てよい Application（argocd-projects は AppProject のファイルだけを include する）。
+SHARED_SOURCE_PATHS = {"manifests/platform/argocd-config"}
+# Application の prune: false。manifests/core/admission/application-prune.yaml と同じ一覧（CI の kyverno は CRD を扱えない）。
+PRUNE_FALSE_ALLOWED = {"argocd-projects", "argocd-core"}
+EXTERNAL_SECRETS_DIR = "manifests/platform/secrets/external-secrets/"
 
 
 def applications(base):
@@ -20,13 +29,63 @@ def applications(base):
                 yield path, doc
 
 
-def check(root):
+def yaml_docs(root):
+    for path in sorted((root / "manifests").rglob("*.yaml")):
+        if "/charts/" in path.as_posix():
+            continue
+        for doc in yaml.safe_load_all(path.read_text()):
+            if isinstance(doc, dict):
+                yield path, doc
+
+
+def render(path):
+    result = subprocess.run(["kustomize", "build", "--enable-helm", str(path)],
+                            capture_output=True, text=True, check=False, timeout=300)
+    # 描画結果は Secret を含みうるので、失敗時も stderr の先頭行だけを使う。
+    return result.returncode, result.stdout, (result.stderr.strip().splitlines() or [""])[0]
+
+
+def check_collisions(root, declared, issues):
+    """同じリソースを 2 つの Application が持っていないか（ArgoCD では互いに上書きし合う）。"""
+    owners = {}
+    for path, app in declared:
+        spec = app.get("spec", {})
+        source = spec.get("source") or {}
+        source_path = source.get("path")
+        if (not isinstance(source_path, str) or source.get("directory")
+                or not (root / source_path / "kustomization.yaml").is_file()):
+            continue
+        name = app["metadata"]["name"]
+        code, stdout, stderr = render(root / source_path)
+        if code:
+            issues.append(f"{name}: failed to render {source_path}: {stderr}")
+            continue
+        default_namespace = (spec.get("destination") or {}).get("namespace", "")
+        for doc in yaml.safe_load_all(stdout):
+            if not isinstance(doc, dict) or not doc.get("kind"):
+                continue
+            meta = doc.get("metadata") or {}
+            key = (doc["kind"], meta.get("namespace") or default_namespace, meta.get("name", ""))
+            owners.setdefault(key, set()).add(name)
+    for (kind, namespace, name), apps in sorted(owners.items()):
+        if len(apps) > 1:
+            issues.append(f"{kind}/{namespace}/{name} is rendered by more than one Application: {', '.join(sorted(apps))}")
+
+
+def check(root, collisions=True):
     issues = []
     bootstrap = root / "manifests/bootstrap"
     declared = list(applications(bootstrap))
     owned_paths = set()
+    source_paths = {}
+    for path, doc in yaml_docs(root):
+        if doc.get("kind") == "ExternalSecret" and not path.relative_to(root).as_posix().startswith(EXTERNAL_SECRETS_DIR):
+            issues.append(f"{path.relative_to(root)}: ExternalSecret must live under {EXTERNAL_SECRETS_DIR}")
     for path, app in declared:
         label = f"{path.relative_to(root)}: {app['metadata']['name']}"
+        if ((app.get("spec", {}).get("syncPolicy") or {}).get("automated") or {}).get("prune") is False \
+                and app["metadata"]["name"] not in PRUNE_FALSE_ALLOWED:
+            issues.append(f"{label}: prune: false is only for {', '.join(sorted(PRUNE_FALSE_ALLOWED))}")
         spec = app.get("spec", {})
         sources = spec.get("sources") or [spec.get("source", {})]
         for source in sources:
@@ -46,6 +105,11 @@ def check(root):
                 issues.append(f"{label}: source path does not exist inside repository: {source_path}")
                 continue
             owned_paths.add(target)
+            if source_path in source_paths and source_path not in SHARED_SOURCE_PATHS:
+                issues.append(f"{label}: source path {source_path} is also used by {source_paths[source_path]}")
+            source_paths.setdefault(source_path, app["metadata"]["name"])
+            if path.parent.name == "user-apps" and not source_path.startswith("manifests/apps/"):
+                issues.append(f"{label}: user app must point to manifests/apps/<app>: {source_path}")
             directory = source.get("directory")
             if directory is not None:
                 # 現行 repo の単一ファイル include を検証。未対応の glob は黙って通さない。
@@ -82,6 +146,8 @@ def check(root):
         metadata = app["metadata"]
         if (metadata.get("namespace", "argocd"), metadata["name"]) not in rendered:
             issues.append(f"{path.relative_to(root)}: Application is not included in bootstrap kustomization")
+    if collisions:
+        check_collisions(root, declared, issues)
     return issues
 
 

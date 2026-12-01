@@ -1,0 +1,40 @@
+# 外への公開は共有 Gateway（と Tailscale）だけにする（docs/access.md）。
+# NodePort / LoadBalancer / externalIPs の Service と、tailscale 以外の Ingress を止める。
+# 許可するのは NGINX Gateway Fabric が Gateway から作る Service（nginx-gateway）と Split DNS。
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: homelab-no-external-exposure
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: [CREATE, UPDATE]
+        resources: [services]
+      - apiGroups: [networking.k8s.io]
+        apiVersions: ["v1"]
+        operations: [CREATE, UPDATE]
+        resources: [ingresses]
+  validations:
+    - expression: >-
+        object.kind != 'Service'
+        || object.metadata.namespace == 'nginx-gateway'
+        || (object.metadata.namespace == 'tailscale' && object.metadata.name == 'tailscale-split-dns')
+        || ((!has(object.spec.type) || !(object.spec.type in ['NodePort', 'LoadBalancer']))
+            && (!has(object.spec.externalIPs) || size(object.spec.externalIPs) == 0))
+      message: "NodePort / LoadBalancer / externalIPs の Service は使わず、共有 Gateway の HTTPRoute で公開します（R-010）"
+    - expression: >-
+        object.kind != 'Ingress'
+        || (has(object.spec.ingressClassName) && object.spec.ingressClassName == 'tailscale')
+      message: "Ingress は使わず、共有 Gateway の HTTPRoute で公開します（R-010）"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: homelab-no-external-exposure
+spec:
+  policyName: homelab-no-external-exposure
+  # 誤検知が無いことを確かめるまでは警告と監査ログだけ。
+  validationActions: [Warn, Audit]
