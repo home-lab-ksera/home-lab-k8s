@@ -95,6 +95,7 @@ Alloy が 1 分ごとに、クラスタ内から次を確認します（[config.
 | | `KubernetesCronJobFailed` | 直近 6 時間に始まった Job が失敗 |
 | | `KubernetesPVCNotBound`、`KubernetesVolumeSpaceLow` / `Critical` | PVC が Pending、空き 20% / 10% 未満 |
 | | `KubernetesNodeDiskSpaceLow` / `Critical`、`KubernetesNodeDiskMetricsUnavailable` | ノードのルートディスクの空き、計測の欠損 |
+| | `KubernetesNodeDiskFillingUp`、`HostDiskFillingUp` | 3 日の減り方のままだと 14 日以内に埋まる（6 時間続く） |
 | GitOps・基盤 | `ArgoCDApplicationOutOfSync`、`ArgoCDApplicationUnhealthy` | 15 分 / 10 分続く |
 | | `ExternalSecretNotReady`、`GatewayNotProgrammed`、`CertificateNotReady` | Ready でない |
 | | `NetworkPolicyControllerUnavailable`、`NetworkPolicyControllerMetricsUnavailable` | controller の停止 |
@@ -119,7 +120,9 @@ Alloy が 1 分ごとに、クラスタ内から次を確認します（[config.
   healthchecks.io 側の設定（Period 5 分 / Grace 5 分、通知先）は Git にありません。
 - **週次レポート**: CronJob [weekly-observability-report](../manifests/platform/observability/weekly-report.yaml) が月曜 09:00 JST に直近 7 日の状態を Slack へ送ります。
   中身は、発火したアラート（Slack に送らない warning を含む。対象ごとのおおよその継続時間と、今も発火中か）、
-  Node・Pod・ArgoCD などの異常があった対象、コンテナの再起動回数、ストレージの空きです。
+  Node・Pod・ArgoCD などの異常があった対象、コンテナの再起動回数、ストレージの空き、
+  容量の見通し（ホストと VM のディスクの減り方と満杯までの日数、ホストのメモリ・swap・PSI、ノードの requests の割合）、
+  memory limit の 80% 以上を使ったコンテナと OOMKilled です。🔴 / ⚠ が付いた行を見直します（[容量の考え方](nodes.md#容量の考え方)、[リソースを見直す](operations.md#リソースを見直す)）。
   送らずに本文を見るには次を実行します。CronJob から手で Job を作ると、実際に Slack へ送られます。
 
   ```bash

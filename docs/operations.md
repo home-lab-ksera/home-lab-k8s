@@ -63,7 +63,7 @@ kubectl -n <namespace> create job "<name>-manual-$(date +%s)" --from=cronjob/<cr
 | `ControlPlaneCertificateExpiring` | Kubernetes を upgrade するか、[証明書を更新する](nodes.md#control-plane-の証明書) |
 | `HostRebootRequired` | ホストを再起動する（下記） |
 | Renovate の PR（自動マージの対象外のもの） | 確認してマージする（[更新](updates.md#自動マージ)） |
-| 2 週間ごと | [ホストの容量を測り直す](nodes.md#容量の考え方) |
+| 週次レポートの容量・memory limit に 🔴 / ⚠ | [容量の考え方](nodes.md#容量の考え方)、[リソースを見直す](#リソースを見直す) |
 
 ## ホストを再起動したあと
 
@@ -109,7 +109,7 @@ Kubernetes と containerd の版を上げる手順は [更新](updates.md#kubern
 ## リソースを見直す
 
 requests と memory の limit は、7 日間の実測の最大値に余裕を足して決めています。CPU の limit は、基本的に付けません。
-見直すときは VMUI で実測を取ります。
+週次レポートが、limit の 80% 以上を使ったコンテナと OOMKilled を挙げます。挙がったものを、VMUI で実測を取って見直します。
 
 ```promql
 max by (namespace, container) (
