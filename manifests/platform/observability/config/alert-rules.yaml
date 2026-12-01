@@ -155,7 +155,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "ホストの {{ $labels.mountpoint }} が今の減り方だと 2 週間以内に埋まります。週次レポートの容量の見通しを確認してください"
+          summary: "ホストの {{ $labels.mountpoint }} が今の減り方だと 2 週間以内に埋まります。Grafana の「振り返り」で減り方を確認してください"
   - name: home-lab-endpoints
     interval: 1m
     rules:
@@ -480,3 +480,38 @@ groups:
           namespace: rustfs
         annotations:
           summary: "RustFS scannerの監視Jobが1時間以上メトリクスを送信していません。rustfs-scanner-monitor CronJobを確認してください"
+  # 資源の見直しが要るもの。すべて warning で、毎朝 09:00 にまとめて Slack へ届く（alertmanager.yaml）。
+  - name: home-lab-resources
+    interval: 1m
+    rules:
+      - alert: ContainerMemoryNearLimit
+        expr: >-
+          max by(namespace, pod, container) (container_memory_working_set_bytes{job="kubelet-resources",container!=""})
+          / on(namespace, pod, container)
+          max by(namespace, pod, container) (kube_pod_container_resource_limits{resource="memory"}) > 0.9
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.namespace }}/{{ $labels.container }} のメモリが limit の 90% を超えています（{{ $value | humanizePercentage }}）。limit を見直してください"
+      - alert: ContainerOOMKilled
+        expr: >-
+          (increase(kube_pod_container_status_restarts_total[1h]) > 0)
+          and on(namespace, pod, container)
+          (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1)
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.namespace }}/{{ $labels.container }} が OOMKilled で再起動しました。グラフに山が見えなくても memory limit を上げてください"
+      - alert: NodeRequestsHigh
+        expr: >-
+          sum by(node, resource) (
+            kube_pod_container_resource_requests{resource=~"cpu|memory"}
+            and on(namespace, pod) (kube_pod_status_phase{phase=~"Running|Pending"} == 1)
+          )
+          / on(node, resource) max by(node, resource) (kube_node_status_allocatable{resource=~"cpu|memory"}) > 0.85
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node {{ $labels.node }} の {{ $labels.resource }} requests が allocatable の {{ $value | humanizePercentage }} です。新しい Pod が入らなくなる前に見直してください"

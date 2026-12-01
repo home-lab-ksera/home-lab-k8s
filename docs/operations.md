@@ -32,7 +32,6 @@ kubectl get events -A --sort-by='.lastTimestamp' | tail -20
 | harbor / `harbor-config` | 毎日 02:40 | Harbor の project・保持ルール・GC・Robot Account を宣言に揃える |
 | database / `postgresql-backup` | 毎日 03:00 | DB の dump |
 | database / `postgresql-restore-drill` | 日曜 04:30 | 最新の dump の復元訓練 |
-| observability / `weekly-observability-report` | 月曜 09:00 | 週次レポートを Slack へ |
 | rustfs / `rustfs-scanner-monitor` | 15 分ごと | scanner の状態を metrics に |
 | sandbox / `hitomi-monitor` | 02:55 から 4 時間ごと | 収集 |
 | sandbox / `hitomi-pdf-monitor` | 00:50、07:50 | メディアの取得計画 |
@@ -64,7 +63,7 @@ kubectl -n <namespace> create job "<name>-manual-$(date +%s)" --from=cronjob/<cr
 | `ControlPlaneCertificateExpiring` | Kubernetes を upgrade するか、[証明書を更新する](nodes.md#control-plane-の証明書) |
 | `HostRebootRequired`（自動再起動が見送られ続けたとき） | Slack の `[k8s-auto-reboot]` の理由を見て、ホストを再起動する（下記） |
 | Renovate の PR（自動マージの対象外のもの） | 確認してマージする（[更新](updates.md#自動マージ)） |
-| 週次レポートの容量・memory limit に 🔴 / ⚠ | [容量の考え方](nodes.md#容量の考え方)、[リソースを見直す](#リソースを見直す) |
+| 朝のまとめに `ContainerMemoryNearLimit`、`ContainerOOMKilled`、`NodeRequestsHigh`、`*DiskFillingUp` | [容量の考え方](nodes.md#容量の考え方)、[リソースを見直す](#リソースを見直す) |
 
 ## ホストの自動再起動
 
@@ -138,7 +137,7 @@ Kubernetes と containerd の版を上げる手順は [更新](updates.md#kubern
 ## リソースを見直す
 
 requests と memory の limit は、7 日間の実測の最大値に余裕を足して決めています。CPU の limit は、基本的に付けません。
-週次レポートが、limit の 80% 以上を使ったコンテナと OOMKilled を挙げます。挙がったものを、VMUI で実測を取って見直します。
+`ContainerMemoryNearLimit` と `ContainerOOMKilled` が毎朝のまとめに届きます。Grafana の「06 振り返り（7 日）」で limit の使用率を見て、VMUI で実測を取って見直します。
 
 ```promql
 max by (namespace, container) (
