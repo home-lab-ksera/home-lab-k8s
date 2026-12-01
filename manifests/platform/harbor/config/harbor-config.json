@@ -1,0 +1,30 @@
+{
+  "projects": [
+    {
+      "name": "sandbox",
+      "public": false,
+      "storage_limit": 4294967296,
+      "retention": {
+        "latest_pushed": 5,
+        "cron": "0 0 18 * * *"
+      },
+      "robots": [
+        {
+          "name": "ci-push",
+          "description": "アプリの CI（GitHub Actions）が push する",
+          "actions": ["push", "pull"]
+        },
+        {
+          "name": "image-updater-pull",
+          "description": "ArgoCD Image Updater がタグを読む",
+          "actions": ["pull"]
+        }
+      ]
+    }
+  ],
+  "gc": {
+    "cron": "0 30 18 * * *",
+    "delete_untagged": false,
+    "workers": 1
+  }
+}
