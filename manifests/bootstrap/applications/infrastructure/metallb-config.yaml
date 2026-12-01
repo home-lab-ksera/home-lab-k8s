@@ -22,8 +22,11 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    # 作り直しでは MetalLB の CRD の登録より先に同期しうる。CRD が入るまで再試行を続ける。
+    syncOptions:
+      - SkipDryRunOnMissingResource=true
     retry:
-      limit: 5
+      limit: 10
       backoff:
         duration: 5s
         factor: 2

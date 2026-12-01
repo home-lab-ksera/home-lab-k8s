@@ -110,7 +110,7 @@ Harbor のデータを引き継がない場合、アプリは「CI の再実行 
 | phase1 | `run.sh phase1`（本物の `setup-host.sh`） |
 | phase2 | `run.sh phase2`（本物の `clean-and-deploy.sh` と Terraform）。続けて 2 ノードの Ready と、VM から NFS をマウントできることを確かめる |
 | bootstrap | `run.sh bootstrap`（本物の `platform-deploy.sh`）。ArgoCD は `main` を同期する |
-| 収束 | リポジトリにある全 Application が作られ、Secret に依存しないものが Synced / Healthy になるまで最大 45 分待つ |
+| 収束 | main（PR では base ブランチ）にある全 Application が作られ、Secret に依存しないものが Synced / Healthy になるまで最大 45 分待つ |
 
 本番との違い:
 

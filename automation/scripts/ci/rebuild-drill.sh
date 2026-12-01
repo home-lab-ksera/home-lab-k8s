@@ -43,10 +43,15 @@ ssh_cp() {
 }
 
 # リポジトリにある Application の名前（bootstrap-root を含む）。
+# ArgoCD は main（targetRevision: HEAD）の bootstrap から Application を作る。PR で足した Application は
+# マージまで作られないので、PR では base ブランチの定義を数える。
 expected_applications() {
-  find "$ROOT_DIR/manifests/bootstrap" -name '*.yaml' -print0 \
-    | xargs -0 awk '/^kind: Application$/ { k = 1; next } k && /^  name:/ { print $2; k = 0 }' \
-    | sort -u
+  if [[ -n "${GITHUB_BASE_REF:-}" ]]; then
+    git -C "$ROOT_DIR" fetch -q --depth 1 origin "$GITHUB_BASE_REF"
+    git -C "$ROOT_DIR" grep -h -e '' FETCH_HEAD -- 'manifests/bootstrap/*.yaml'
+  else
+    find "$ROOT_DIR/manifests/bootstrap" -name '*.yaml' -exec cat {} +
+  fi | awk '/^kind: Application$/ { k = 1; next } k && /^  name:/ { print $2; k = 0 }' | sort -u
 }
 
 application_table() {
