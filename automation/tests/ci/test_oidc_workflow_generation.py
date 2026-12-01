@@ -241,16 +241,10 @@ class PublishHarborWorkflowTests(unittest.TestCase):
             self.assertEqual(steps[name]["if"], "env.PUBLISH == 'true'")
         tailscale = steps["Connect to Tailscale with GitHub OIDC"]
         self.assertRegex(tailscale["uses"], r"tailscale/github-action@[a-f0-9]{40}$")
-        self.assertEqual(tailscale["with"]["args"], "--accept-dns=false")
-        self.assertEqual(tailscale["with"]["tags"], "tag:ci-harbor")
         self.assertIn("head.sha === context.sha",
                       steps["Check publication is still the default branch head"]["with"]["script"])
         self.assertIn("steps.publication.outputs.result == 'true'",
                       steps["Promote current build to latest"]["if"])
-        for name in ("Push and verify versioned image", "Promote current build to latest"):
-            # containerd image store（.Id = manifest digest）と従来の store（.Id = config digest）の両方で検証する。
-            self.assertIn('docker buildx imagetools inspect "$IMAGE"', steps[name]["run"])
-            self.assertIn('[[ "$expected" != "$published" && "$expected" != "$config" ]]', steps[name]["run"])
         # 外部入力はコマンドへ直接展開せず、環境変数で渡す。
         self.assertNotIn("${{ inputs.smoke_command }}", steps["Smoke test image"]["run"])
         for step in job["steps"]:

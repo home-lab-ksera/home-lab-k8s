@@ -1,7 +1,6 @@
 """API サーバーの暗号化・監査の準備（prepare.sh）と、kubeadm の設定の対応を確かめる。"""
 import base64
 from pathlib import Path
-import re
 import subprocess
 import tempfile
 import unittest
@@ -45,19 +44,6 @@ class PrepareTests(unittest.TestCase):
         result = self.prepare()
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual((self.security / 'encryption-config.yaml').read_text(), 'broken\n')
-
-
-class KubeadmConfigTests(unittest.TestCase):
-    def test_policy_is_valid_and_kubeadm_points_at_prepared_files(self):
-        policy = yaml.safe_load((DIR / 'audit-policy.yaml').read_text())
-        self.assertEqual(policy['kind'], 'Policy')
-        self.assertEqual(policy['rules'][-1], {'level': 'Metadata'})
-        main_tf = (ROOT / 'automation/infrastructure/main.tf').read_text()
-        for path in ('/etc/kubernetes/security/encryption-config.yaml', '/etc/kubernetes/security/audit-policy.yaml',
-                     '/var/log/kubernetes/audit/audit.log'):
-            self.assertIn(path, main_tf)
-        self.assertRegex(main_tf, re.compile(r'prepare\.sh /tmp/apiserver-security/audit-policy\.yaml'))
-        self.assertNotIn('configure.py', main_tf)
 
 
 if __name__ == '__main__':

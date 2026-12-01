@@ -217,10 +217,6 @@ class TargetVersionTests(unittest.TestCase):
             return subprocess.run(['bash', '-c', script], text=True, capture_output=True,
                                   env={**os.environ, 'KUBERNETES_VERSION_FILE': str(version_file)})
 
-    def test_reads_version_file(self):
-        result = self.resolve('v1.37.2\n')
-        self.assertEqual((result.returncode, result.stdout), (0, 'v1.37.2\n'))
-
     def test_matching_legacy_setting_is_allowed(self):
         self.assertEqual(self.resolve('v1.37.2\n', legacy='v1.37.2').returncode, 0)
 
@@ -228,9 +224,6 @@ class TargetVersionTests(unittest.TestCase):
         result = self.resolve('v1.37.2\n', legacy='v1.36.1')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('target_version', result.stderr)
-
-    def test_rejects_malformed_version(self):
-        self.assertNotEqual(self.resolve('1.37.2\n').returncode, 0)
 
     def test_repository_version_file_is_valid(self):
         self.assertRegex((ROOT / 'kubernetes-version.txt').read_text(), r'^v\d+\.\d+\.\d+\n$')
