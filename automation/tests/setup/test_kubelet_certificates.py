@@ -1,144 +1,47 @@
-"""証明書準備の失敗で後続処理を止め、検証のみの実行では適用しないことを確認する。"""
-import importlib.util
-import json
-import os
+"""kubelet の serving 証明書の確認が、承認をせず、control-plane での検証の結果をそのまま返すことを確かめる。"""
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[3]
-spec = importlib.util.spec_from_file_location('verify_serving', ROOT / 'automation/scripts/verify-kubelet-serving.py')
-verify = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(verify)
+SCRIPT = ROOT / 'automation/scripts/kubelet-serving-certificates.sh'
 
 
-class CertificateSetupTests(unittest.TestCase):
+class CertificateCheckTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.bin = self.root / 'bin'
         self.bin.mkdir()
-        self.trace = self.root / 'trace'
-        for command in ('bash', 'dirname'):
+        for command in ('bash', 'dirname', 'cat'):
             (self.bin / command).symlink_to(shutil.which(command))
-        path = self.root / 'automation/scripts/kubelet-serving-certificates.sh'
-        path.parent.mkdir(parents=True)
-        shutil.copy2(ROOT / 'automation/scripts/kubelet-serving-certificates.sh', path)
-        self.script = path
-        self.stub('scp', 'echo scp >> "$TRACE"\nexit "${COPY_STATUS:-0}"')
-        self.stub('ssh', r'''
-command="${!#}"
-echo "$command" >> "$TRACE"
-case "$command" in
-  'mktemp -d '*) echo /tmp/kubelet-certs.TEST ;;
-  'set -o pipefail; kubectl get csr '*) exit "${APPLY_STATUS:-0}" ;;
-  'python3 '*) exit "${VERIFY_STATUS:-0}" ;;
-  'rm -rf '*) exit 0 ;;
-  *) exit 99 ;;
-esac
-''')
+        # ssh は、渡された remote の本文を記録して、指定の終了コードで返す。
+        (self.bin / 'ssh').write_text('#!/usr/bin/env bash\necho "${!#}" > "$ROOT/command"\ncat > "$ROOT/body"\nexit "${SSH_STATUS:-0}"\n')
+        (self.bin / 'ssh').chmod(0o755)
 
-    def stub(self, name, body):
-        p = self.bin / name
-        p.write_text('#!/usr/bin/env bash\nset -euo pipefail\n' + body)
-        p.chmod(0o755)
-
-    def run_gate(self, mode='--prepare', **env):
-        self.trace.unlink(missing_ok=True)
-        result = subprocess.run(['bash', str(self.script), mode], env={
-            'PATH': str(self.bin), 'TRACE': str(self.trace), **env,
+    def run_check(self, *args, **env):
+        return subprocess.run(['bash', str(SCRIPT), *args], env={
+            'PATH': str(self.bin), 'ROOT': str(self.root), **env,
         }, text=True, capture_output=True, timeout=10)
-        events = self.trace.read_text().splitlines() if self.trace.exists() else []
-        return result, events
 
-    def test_prepare_verifies_after_apply(self):
-        result, events = self.run_gate()
+    def test_checks_with_cluster_ca_and_never_approves(self):
+        result = self.run_check(KUBELET_CERT_WAIT_SECONDS='60')
         self.assertEqual(result.returncode, 0, result.stderr)
-        apply = next(i for i, s in enumerate(events) if s.startswith('set -o pipefail; kubectl get csr'))
-        check = next(i for i, s in enumerate(events) if s.startswith('python3'))
-        self.assertLess(apply, check)
-        self.assertTrue(events[-1].startswith('rm -rf'))
+        self.assertEqual((self.root / 'command').read_text().strip(), 'WAIT_SECONDS=60 bash -s')
+        body = (self.root / 'body').read_text()
+        self.assertIn('-CAfile /etc/kubernetes/pki/ca.crt', body)
+        self.assertIn('-verify_ip "$ip" -verify_return_error', body)
+        self.assertNotIn('certificate approve', body)
 
-    def test_verify_only_never_applies(self):
-        result, events = self.run_gate('--verify-only')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse(any(s.startswith('set -o pipefail; kubectl get csr') for s in events))
-        self.assertTrue(any(s.startswith('python3') for s in events))
-
-    def test_copy_apply_and_tls_failure_propagate(self):
-        for var in ('COPY_STATUS', 'APPLY_STATUS', 'VERIFY_STATUS'):
-            with self.subTest(var=var):
-                result, events = self.run_gate(**{var: '42'})
-                self.assertEqual(result.returncode, 42, result.stderr)
-                if var != 'VERIFY_STATUS':
-                    self.assertFalse(any(s.startswith('python3') for s in events))
-                self.assertTrue(events[-1].startswith('rm -rf'))
+    def test_failure_propagates_and_bad_input_is_rejected(self):
+        self.assertNotEqual(self.run_check('--prepare').returncode, 0)
+        self.assertNotEqual(self.run_check(KUBELET_CERT_WAIT_SECONDS='1; rm -rf /').returncode, 0)
+        self.assertFalse((self.root / 'command').exists())
+        self.assertEqual(self.run_check(SSH_STATUS='42').returncode, 42)
 
 
-class CertificateApprovalTests(unittest.TestCase):
-    def test_only_pending_serving_requests_from_listed_nodes(self):
-        spec = importlib.util.spec_from_file_location('approve', ROOT / 'automation/scripts/approve-kubelet-serving.py')
-        approve = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(approve)
-
-        def csr(name, user='system:node:node1', signer='kubernetes.io/kubelet-serving', conditions=None):
-            return {'metadata': {'name': name}, 'spec': {'username': user, 'signerName': signer},
-                    'status': {'conditions': conditions} if conditions else {}}
-
-        csrs = {'items': [
-            csr('ok'),
-            csr('other-node', user='system:node:unknown'),
-            csr('not-a-node', user='system:serviceaccount:default:x'),
-            csr('client', signer='kubernetes.io/kube-apiserver-client-kubelet'),
-            csr('done', conditions=[{'type': 'Approved'}]),
-        ]}
-        self.assertEqual(approve.approvable(csrs, {'node1': '192.168.122.11'}), ['ok'])
-
-
-class CertificateVerificationTests(unittest.TestCase):
-    def setUp(self):
-        self.hosts = {'node1': '192.168.122.11'}
-        self.nodes = {'items': [{'metadata': {'name': 'node1'}, 'status': {
-            'addresses': [{'type': 'InternalIP', 'address': '192.168.122.11'}],
-            'conditions': [{'type': 'Ready', 'status': 'True'}],
-        }}]}
-        self.context = MagicMock()
-        self.context.wrap_socket.return_value.__enter__.return_value.getpeercert.return_value = {
-            'notAfter': 'Jan  1 00:00:00 2099 GMT',
-        }
-
-    @patch.object(verify.socket, 'create_connection')
-    def test_checks_ip_and_live_tls(self, connection):
-        verify.verify_nodes(self.hosts, self.nodes, self.context)
-        connection.assert_called_once_with(('192.168.122.11', 10250), timeout=5)
-        self.assertEqual(self.context.wrap_socket.call_args.kwargs['server_hostname'], '192.168.122.11')
-
-    @patch.object(verify.socket, 'create_connection')
-    def test_rejects_bad_ca_or_san(self, connection):
-        self.context.wrap_socket.side_effect = verify.ssl.SSLCertVerificationError('bad CA/IP')
-        with self.assertRaises(verify.ssl.SSLCertVerificationError):
-            verify.verify_nodes(self.hosts, self.nodes, self.context)
-
-    @patch.object(verify.socket, 'create_connection')
-    def test_rejects_expiring_certificate(self, connection):
-        self.context.wrap_socket.return_value.__enter__.return_value.getpeercert.return_value = {
-            'notAfter': 'Jan  1 00:00:00 2000 GMT',
-        }
-        with self.assertRaises(ValueError):
-            verify.verify_nodes(self.hosts, self.nodes, self.context)
-
-    def test_missing_node_wrong_ip_and_not_ready_fail(self):
-        for change in ('missing', 'IP', 'Ready'):
-            nodes = json.loads(json.dumps(self.nodes))
-            if change == 'missing':
-                nodes['items'] = []
-            elif change == 'IP':
-                nodes['items'][0]['status']['addresses'][0]['address'] = '192.168.122.12'
-            else:
-                nodes['items'][0]['status']['conditions'][0]['status'] = 'False'
-            with self.subTest(change=change), self.assertRaises(ValueError):
-                verify.verify_nodes(self.hosts, nodes, self.context)
+if __name__ == '__main__':
+    unittest.main()

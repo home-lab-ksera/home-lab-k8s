@@ -37,7 +37,7 @@ phase2 k8s:
 	@./automation/scripts/run.sh phase2
 
 kubelet-certificates:
-	@bash automation/scripts/kubelet-serving-certificates.sh --prepare
+	@bash automation/scripts/kubelet-serving-certificates.sh
 
 bootstrap:
 	@./automation/scripts/run.sh bootstrap

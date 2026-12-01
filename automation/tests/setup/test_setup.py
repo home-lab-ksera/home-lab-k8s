@@ -146,9 +146,10 @@ fi
         install = next(i for i, s in enumerate(events) if '/manifests/install.yaml' in s)
         secret = next(i for i, s in enumerate(events) if 'create secret generic pulumi-esc-token' in s)
         root = events.index('kubectl apply -f /tmp/k8s-myhome-bootstrap/app-of-apps.yaml')
-        self.assertLess(events.index("certificate-gate"), install)
         self.assertLess(install, secret)
         self.assertLess(secret, root)
+        # CSR は ArgoCD が入れる approver が承認するので、証明書の確認は root の適用のあと。
+        self.assertLess(root, events.index('certificate-gate'))
         self.assertIn('--from-literal=accessToken=' + token, events[secret])
         self.assertNotIn(token, result.stdout + result.stderr)
         self.assertFalse(any('argocd-ingress.yaml' in event or 'argocd.local' in event for event in events))
@@ -157,7 +158,6 @@ fi
         self.prepare_bootstrap()
         cases = [
             {'CONNECT_STATUS': '1'}, {'COPY_STATUS': '1'},
-            {'CERTIFICATE_STATUS': '1'},
             {'PULUMI_ACCESS_TOKEN': ''},
             {'FAIL_COMMAND': '/manifests/install.yaml'},
             {'FAIL_COMMAND': 'rollout status'},
@@ -170,6 +170,13 @@ fi
                                          **{'PULUMI_ACCESS_TOKEN': 'fake', **case})
                 self.assertNotEqual(result.returncode, 0)
                 self.assertNotIn('kubectl apply -f /tmp/k8s-myhome-bootstrap/app-of-apps.yaml', self.events())
+
+    def test_bootstrap_fails_when_certificates_do_not_appear(self):
+        self.prepare_bootstrap()
+        result = self.run_script('automation/scripts/run.sh', 'bootstrap',
+                                 PULUMI_ACCESS_TOKEN='fake', CERTIFICATE_STATUS='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('certificate-gate', self.events())
 
     def test_bootstrap_uses_gitops_version(self):
         self.prepare_bootstrap()

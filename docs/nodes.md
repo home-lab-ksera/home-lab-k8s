@@ -105,15 +105,14 @@ kubectl get csr <名前> -o jsonpath='{.spec.username}{"\n"}{.spec.signerName}{"
 kubectl certificate approve <名前>
 ```
 
-まとめて承認して検証するコマンドもあります。対象は [台帳](../automation/scripts/kubelet-serving-nodes.json) にあるノードが自分で出した CSR だけです。
+全ノードの証明書を確かめるコマンドもあります。control-plane で、各ノードの 10250 番がクラスタ CA の署名と InternalIP の SAN を持つ証明書を出しているかを、openssl で確かめます。承認はしません。
 
 ```bash
-make kubelet-certificates                                               # 未承認分を承認して検証
-bash automation/scripts/kubelet-serving-certificates.sh --verify-only   # 検証だけ
+make kubelet-certificates
 ```
 
 承認しないまま期限が切れると、メトリクスの収集と `kubectl top` が TLS 検証で失敗します（`KubeletVolumeScrapeUnavailable`）。
-Pod の実行には影響しません。ノード名や IP を変えるときは、台帳と Terraform の両方を直します。
+Pod の実行には影響しません。ノード名や IP を変えるときは、Terraform と kubelet-csr-approver の values の両方を直します。
 
 ## control-plane の証明書
 

@@ -11,7 +11,7 @@
 |---|---|---|
 | `make phase1` | [setup-host.sh](../automation/host-setup/setup-host.sh) | ホストに KVM / libvirt / Docker / Terraform / kubectl / Helm を入れ、グループとサービスを設定 |
 | `make phase2` | [clean-and-deploy.sh](../automation/infrastructure/clean-and-deploy.sh) | 名前に `k8s` を含む VM・イメージ・Terraform 状態を削除し、VM、kubeadm クラスタ、Flannel を構築 |
-| `make bootstrap` | [platform-deploy.sh](../automation/platform/platform-deploy.sh) | kubelet 証明書の承認、ArgoCD の初期導入、ESC の token、root Application の適用 |
+| `make bootstrap` | [platform-deploy.sh](../automation/platform/platform-deploy.sh) | ArgoCD の初期導入、ESC の token、root Application の適用、kubelet 証明書の確認 |
 | `make phase5` | [verify.sh](../automation/scripts/verify.sh) | kubeconfig を取得してクラスタの状態を確認 |
 
 `make all` は上から順に実行し、失敗したところで止まります。出力は `automation/run.log` に追記されます。
@@ -58,10 +58,10 @@ make phase5
 ### bootstrap がすること
 
 1. control-plane に SSH して `kubectl get nodes` を確認する。
-2. [kubelet の serving 証明書](nodes.md#kubelet-の-serving-証明書) の CSR を承認し、全ノードの TLS を検証する。失敗したらここで止まる。
-3. [upstream の定義](../manifests/platform/argocd-config/upstream/kustomization.yaml) と同じ版の ArgoCD を入れ、server の起動を待つ。
-4. `external-secrets-system/pulumi-esc-token`（キー `accessToken`）を作る。token は環境変数 `PULUMI_ACCESS_TOKEN` か `settings.toml` から読む。
-5. [bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) を適用する。
+2. [upstream の定義](../manifests/platform/argocd-config/upstream/kustomization.yaml) と同じ版の ArgoCD を入れ、server の起動を待つ。
+3. `external-secrets-system/pulumi-esc-token`（キー `accessToken`）を作る。token は環境変数 `PULUMI_ACCESS_TOKEN` か `settings.toml` から読む。
+4. [bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) を適用する。
+5. ArgoCD が入れる kubelet-csr-approver（wave 3）が [kubelet の serving 証明書](nodes.md#kubelet-の-serving-証明書) の CSR を承認するのを待ち、全ノードの TLS を検証する（20 分まで）。失敗したら bootstrap は失敗で終わる。
 
 ここから先は ArgoCD が [sync wave の順](gitops.md#application-一覧) に全 Application を入れます。
 bootstrap の終了は、全体の収束を意味しません。Gateway の準備ができるまで ArgoCD の画面を見るには port-forward を使います。
