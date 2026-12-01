@@ -16,7 +16,6 @@
     "custom.regex"
   ],
   "ignorePaths": [
-    "**/charts/**",
     "tasks/**",
     "automation/**"
   ],
@@ -127,7 +126,7 @@
       "enabled": false
     },
     {
-      "description": "Harbor と RustFS の chart は同梱している。renovate.yml が PR のブランチで charts/ を取り直す",
+      "description": "Harbor と RustFS の chart。ArgoCD が同期のたびに取得する",
       "matchManagers": [
         "kustomize"
       ],
@@ -136,7 +135,7 @@
         "rustfs"
       ],
       "prBodyNotes": [
-        "同梱の `charts/` は renovate.yml の `vendor-renovate-charts.py` が取り直します。描画結果の差分（patch が当たっているか、全コンテナの `resources`）を確かめてからマージします。Harbor は DB の migration を伴うことがあるので、先に [DB のバックアップ](https://github.com/home-lab-ksera/home-lab-k8s/blob/main/docs/postgresql.md#バックアップ) を取ります。"
+        "描画結果の差分（patch が当たっているか、全コンテナの `resources`）を `kustomize build --enable-helm` で確かめてからマージします。Harbor は DB の migration を伴うことがあるので、先に [DB のバックアップ](https://github.com/home-lab-ksera/home-lab-k8s/blob/main/docs/postgresql.md#バックアップ) を取ります。"
       ]
     },
     {
@@ -171,6 +170,16 @@
         "kubernetes/kubernetes"
       ],
       "automerge": false
+    },
+    {
+      "description": "CI の検証にだけ使う Renovate は更新が多いので、月に 1 回まとめる",
+      "matchPackageNames": [
+        "ghcr.io/renovatebot/renovate"
+      ],
+      "schedule": [
+        "* 0-8 1 * *"
+      ],
+      "automerge": true
     }
   ],
   "customManagers": [
@@ -199,6 +208,18 @@
       "depNameTemplate": "argoproj/argo-cd",
       "datasourceTemplate": "github-releases",
       "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "CI で Renovate の設定を検証するイメージ",
+      "managerFilePatterns": [
+        "/^automation/scripts/ci/validate-platform-configs\\.sh$/"
+      ],
+      "matchStrings": [
+        "RENOVATE_IMAGE=\"ghcr\\.io/renovatebot/renovate:(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "ghcr.io/renovatebot/renovate",
+      "datasourceTemplate": "docker"
     }
   ],
   "kustomize": {

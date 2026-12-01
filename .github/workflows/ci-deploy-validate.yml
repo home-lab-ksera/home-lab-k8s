@@ -27,7 +27,7 @@ jobs:
       - name: Install validation toolchain
         uses: ./.github/actions/setup-toolchain
       - name: Validate Loki, Alloy and Renovate with pinned runtime images
-        run: mise exec -- python3 automation/scripts/ci/validate-platform-configs.py
+        run: automation/scripts/ci/validate-platform-configs.sh
 
   setup-behavior:
     runs-on: ubuntu-latest

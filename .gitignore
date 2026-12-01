@@ -118,8 +118,6 @@ values-production.yaml
 *-secrets.yaml
 
 # 同梱 Harbor chart の Secret 定義は値を埋め込まない Helm テンプレート。
-!manifests/platform/harbor/charts/harbor-*/harbor/templates/**/*-secret.yaml
-!manifests/platform/harbor/charts/harbor-*/harbor/templates/**/*-secrets.yaml
 
 # External Secrets definitions are safe to commit
 !manifests/platform/secrets/external-secrets/*-secret.yaml
@@ -144,3 +142,6 @@ values-production.yaml
 # Known hosts files
 known_hosts
 known_hosts.old
+
+# kustomize build --enable-helm が取得する chart（ArgoCD も同期のたびに取得する）
+manifests/**/charts/
