@@ -161,6 +161,7 @@ A1 以外のリソースは作成済みで、残りは A1 の VM 2 台の空き�
   クラスタを作り直したら作り直しが必要です。
 - 通信は OCI の API と Slack への HTTPS だけです（`allow-oci-always-free-https`）。
 - Job は 120 秒ごとに再試行し、A1 2 台を含む全リソースがそろったら Slack に通知して完了します。
+  それまで Application は Progressing のままで、これが平常です（健全性ゲートは annotation `health-gate: allow-progressing` で通します）。
   Oracle が自動で止めた Autonomous DB（7 日間操作なし）は、Job が起動し直します。
 - 終了コード 78 は人の確認が要る安全停止で、Job が失敗になります（Application が Degraded になり通知が出ます）。
   原因はログの `Safety stop:` の行にあります。直したら ArgoCD で Job を作り直します（Replace で再作成されます）。
