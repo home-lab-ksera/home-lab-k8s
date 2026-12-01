@@ -24,7 +24,6 @@ validate.sh が順に実行するもの:
 | 回帰テスト | [automation/tests/](../automation/tests/) の unittest（構築スクリプト、NetworkPolicy、週次レポート、CI スクリプト、Harbor の設定ジョブ、DB 初期化）と、アラートルールの `promtool test rules` |
 | shellcheck / yamllint | `automation/` の shell、`manifests/` と `automation/infrastructure/` の YAML |
 | [gitops-check.py](../automation/scripts/ci/gitops-check.py) | Application の `HEAD`、source のパス、アプリと bootstrap Kustomization の登録漏れ |
-| [vendor-helm-charts.py](../automation/scripts/ci/vendor-helm-charts.py) `--check` | `helmCharts` の版と、同梱した `charts/<name>-<版>/` の食い違い |
 | [policy-check.py](../automation/scripts/ci/policy-check.py) | 下の表 |
 | kustomize + kubeconform | すべての `kustomization.yaml` を `--enable-helm` で描画して schema を検証 |
 | [consistency-check.py](../automation/scripts/ci/consistency-check.py) | bootstrap の `targetRevision`、ExternalSecret の整合 |
@@ -77,7 +76,6 @@ promtool test rules automation/tests/observability/*.test.yaml
 |---|---|---|
 | [ci-deploy-validate.yml](../.github/workflows/ci-deploy-validate.yml) | push、PR、手動 | `validate`（validate.sh）、`setup-behavior`（構築スクリプトの回帰テスト）、`platform-configs`（Loki / Alloy / Renovate の設定を実際のイメージで検証） |
 | [rebuild-drill.yml](../.github/workflows/rebuild-drill.yml) | 日曜 05:00 JST、手動、構築スクリプトを変える PR | 0 からの再構築訓練（[構築と再構築](bootstrap.md#再構築訓練)）。必須チェックではない |
-| [renovate.yml](../.github/workflows/renovate.yml) | 毎日 09:00 JST、手動 | 更新 PR の作成（[更新](updates.md)） |
 | [tailscale-policy.yml](../.github/workflows/tailscale-policy.yml) | `tailscale/` の変更、手動 | Tailnet の ACL を PR で検証し、`main` で適用（[アクセス経路](access.md#tailnet)） |
 | [publish-harbor.yml](../.github/workflows/publish-harbor.yml) | アプリリポジトリから呼ぶ | イメージの build と Harbor への push（[アプリ配布](app-delivery.md)） |
 | [rust-verify.yml](../.github/workflows/rust-verify.yml) | アプリリポジトリから呼ぶ | fmt、clippy、cargo-audit |
@@ -90,7 +88,7 @@ CI の job 名を変えるときは、ruleset の必須チェックも合わせ�
 `platform-configs` を手元で実行する場合（Docker が必要）:
 
 ```bash
-mise exec -- python3 automation/scripts/ci/validate-platform-configs.py
+automation/scripts/ci/validate-platform-configs.sh
 ```
 
 hitomi の Selenium sidecar は、一時的な kind クラスタで起動・終了を確かめるテストがあります（CI では実行しません）。
