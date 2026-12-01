@@ -5,15 +5,9 @@
 
 set -euo pipefail
 
-# 設定ファイル読み込み
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-AUTOMATION_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-if [[ -f "$AUTOMATION_DIR/scripts/settings-loader.sh" ]]; then
-    source "$AUTOMATION_DIR/scripts/settings-loader.sh" load 2>/dev/null || true
-fi
-
-# 共通色設定スクリプトを読み込み
-source "$SCRIPT_DIR/../scripts/common-logging.sh"
+# shellcheck source=automation/scripts/common.sh
+source "$SCRIPT_DIR/../scripts/common.sh"
 
 # Check if running as root
 if [[ $EUID -eq 0 ]]; then

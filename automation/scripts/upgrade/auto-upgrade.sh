@@ -12,15 +12,8 @@ set -euo pipefail
 UPGRADE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 UPGRADE_AUTOMATION_DIR="$(cd "$UPGRADE_DIR/../.." && pwd)"
 
-# shellcheck source=automation/scripts/common-logging.sh
-source "$UPGRADE_AUTOMATION_DIR/scripts/common-logging.sh"
-if [[ -f "$UPGRADE_AUTOMATION_DIR/settings.toml" ]]; then
-  # shellcheck source=automation/scripts/settings-loader.sh
-  QUIET_LOGS=true source "$UPGRADE_AUTOMATION_DIR/scripts/settings-loader.sh" load 2>/dev/null || true
-fi
-if ! declare -f get_config >/dev/null 2>&1; then
-  get_config() { printf '%s\n' "${3:-}"; }
-fi
+# shellcheck source=automation/scripts/common.sh
+source "$UPGRADE_AUTOMATION_DIR/scripts/common.sh"
 # shellcheck source=automation/scripts/upgrade/kubernetes-version.sh
 source "$UPGRADE_DIR/kubernetes-version.sh"
 
@@ -100,24 +93,13 @@ fi
 
 desired="$(read_kubernetes_version)" || stop_with_failure "kubernetes-version.txt を読めません"
 
-k8s_user="$(get_config kubernetes user "k8suser")"
-control_plane_ip="$(get_config network control_plane_ip "192.168.122.10")"
-ssh_key_path="$(get_config kubernetes ssh_key_path "")"
-ssh_cmd=(ssh -o StrictHostKeyChecking=no -o BatchMode=yes -o LogLevel=ERROR -o ConnectTimeout=15)
-[[ -z "$ssh_key_path" ]] || ssh_cmd+=(-i "$ssh_key_path")
-ssh_cmd+=("${k8s_user}@${control_plane_ip}")
-
-remote_kubectl() {
-  "${ssh_cmd[@]}" "sudo KUBECONFIG=/etc/kubernetes/admin.conf kubectl $*"
-}
-
 # 接続できないのは一時的な障害とみなし、次回に再判定する（クラスタの停止は監視が通知する）
-if ! version_json="$(remote_kubectl get --raw /version)"; then
+if ! version_json="$(cp_kubectl get --raw /version)"; then
   log_warning "control-plane の API に接続できません。次回に再判定します"
   exit 0
 fi
 server_version="$(sed -n 's/.*"gitVersion": *"\([^"]*\)".*/\1/p' <<<"$version_json")"
-node_versions="$(remote_kubectl "get nodes -o jsonpath='{range .items[*]}{.metadata.name} {.status.nodeInfo.kubeletVersion}{\"\\n\"}{end}'")"
+node_versions="$(cp_kubectl "get nodes -o jsonpath='{range .items[*]}{.metadata.name} {.status.nodeInfo.kubeletVersion}{\"\\n\"}{end}'")"
 
 if [[ ! "$server_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || [[ -z "$node_versions" ]]; then
   log_warning "クラスタの版を読めません（apiserver='${server_version}'）。次回に再判定します"
@@ -171,7 +153,7 @@ if [[ "$mode" == "dry-run" ]]; then
 fi
 
 # 事前ゲートは一時的に落ちうる（Renovate の反映中など）。止めずに次回へ回し、通知は版ごとに 1 回
-if ! gate_output="$("$UPGRADE_DIR/upgrade-gate-check.sh" --phase pre 2>&1)"; then
+if ! gate_output="$("$UPGRADE_AUTOMATION_DIR/scripts/cluster-check.sh" 2>&1)"; then
   printf '%s\n' "$gate_output"
   if [[ "$(cat "$gate_notice_file" 2>/dev/null)" != "$desired" ]]; then
     notify "${server_version} -> ${desired} を待っています。事前ゲートが通りません（通るまで 1 時間ごとに再判定）

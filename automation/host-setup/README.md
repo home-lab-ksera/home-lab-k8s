@@ -12,14 +12,13 @@ make phase1
 
 ## 実行内容
 
-- QEMU/KVM + libvirt のインストール
-- Docker と基本ツールのインストール
-- Terraform / Ansible / kubectl / Helm のインストール
+- QEMU/KVM + libvirt と基本ツールのインストール
+- Terraform（VM の構築）、Docker（検証の toolchain）、kubectl のインストール。kubectl の APT は [kubernetes-version.txt](../../kubernetes-version.txt) の minor に合わせる
 - `libvirt` / `kvm` / `docker` グループへのユーザー追加
 - `libvirtd` / `docker` サービスの有効化
 - 仮想化サポートの確認
 
-Terraform / Ansible / kubectl / Helm はホストへ直接導入します。検証用の mise toolchain は [検証手順](../../docs/validation.md) を参照してください。
+検証用の mise toolchain は [検証手順](../../docs/validation.md) を参照してください。
 
 ## ストレージ補助スクリプト
 
@@ -27,7 +26,7 @@ Terraform / Ansible / kubectl / Helm はホストへ直接導入します。検�
 
 ```bash
 automation/host-setup/setup-storage.sh
-automation/host-setup/verify-setup.sh
+automation/host-setup/verify-setup.sh   # 準備ができているかの確認（変更はしない）
 ```
 
 `setup-storage.sh` は対話式でストレージデバイスを選択し、パーティションや `/etc/fstab` を変更する可能性があります。実行前に対象デバイスとバックアップを確認してください。

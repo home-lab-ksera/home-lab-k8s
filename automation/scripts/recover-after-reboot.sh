@@ -4,16 +4,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# shellcheck source=automation/scripts/common-logging.sh
-source "${SCRIPT_DIR}/common-logging.sh"
+# shellcheck source=automation/scripts/common.sh
+source "${SCRIPT_DIR}/common.sh"
 
-if [[ -f "${SCRIPT_DIR}/settings-loader.sh" ]]; then
-  # shellcheck source=/dev/null
-  source "${SCRIPT_DIR}/settings-loader.sh" load 2>/dev/null || true
-fi
-
-CONTROL_PLANE_IP="${K8S_CONTROL_PLANE_IP:-192.168.122.10}"
-K8S_USER="${K8S_USER:-k8suser}"
 VM_PREFIX="${K8S_VM_PREFIX:-k8s}"
 MAX_WAIT_SECONDS="${RECOVER_MAX_WAIT_SECONDS:-300}"
 CHECK_INTERVAL_SECONDS="${RECOVER_CHECK_INTERVAL_SECONDS:-10}"
@@ -54,7 +47,7 @@ wait_for_api_ready() {
   deadline=$((SECONDS + MAX_WAIT_SECONDS))
 
   log_status "Kubernetes API 応答待ち (${MAX_WAIT_SECONDS}秒まで)"
-  until kubectl get nodes >/dev/null 2>&1; do
+  until cp_kubectl get nodes >/dev/null 2>&1; do
     if (( SECONDS >= deadline )); then
       log_error "タイムアウト: Kubernetes API に接続できません"
       return 1
@@ -70,10 +63,10 @@ wait_for_nodes_ready() {
 
   log_status "全ノード Ready 待ち (${MAX_WAIT_SECONDS}秒まで)"
   while true; do
-    local not_ready_count
-    not_ready_count="$(kubectl get nodes --no-headers 2>/dev/null | awk '$2 !~ /^Ready/ { count++ } END { print count + 0 }')"
-    local total_count
-    total_count="$(kubectl get nodes --no-headers 2>/dev/null | awk 'NF { count++ } END { print count + 0 }')"
+    local nodes not_ready_count total_count
+    nodes="$(cp_kubectl get nodes --no-headers 2>/dev/null || true)"
+    not_ready_count="$(awk '$2 !~ /^Ready/ { count++ } END { print count + 0 }' <<<"$nodes")"
+    total_count="$(awk 'NF { count++ } END { print count + 0 }' <<<"$nodes")"
 
     if [[ "$total_count" -gt 0 && "$not_ready_count" -eq 0 ]]; then
       log_success "全ノード Ready: ${total_count}"
@@ -82,7 +75,7 @@ wait_for_nodes_ready() {
 
     if (( SECONDS >= deadline )); then
       log_warning "ノードが Ready になりきっていません（未Ready: ${not_ready_count}/${total_count}）"
-      kubectl get nodes -o wide || true
+      cp_kubectl get nodes -o wide || true
       return 1
     fi
     sleep "$CHECK_INTERVAL_SECONDS"
@@ -94,16 +87,14 @@ print_post_status() {
   virsh list --all
 
   log_status "ノード状態"
-  kubectl get nodes -o wide
+  cp_kubectl get nodes -o wide
 
   log_status "主要 Pod 状態（Running/Completed 以外）"
-  ssh -o StrictHostKeyChecking=no "${K8S_USER}@${CONTROL_PLANE_IP}" \
-    "kubectl get pods -A --no-headers | awk '\$4 != \"Running\" && \$4 != \"Completed\" { print \$1, \$2, \$4 }'" || true
+  cp_kubectl "get pods -A --no-headers | awk '\$4 != \"Running\" && \$4 != \"Completed\" { print \$1, \$2, \$4 }'" || true
 }
 
 main() {
   require_command virsh
-  require_command kubectl
   require_command ssh
 
   log_status "=== Ubuntu再起動後の k8s 復旧開始 ==="

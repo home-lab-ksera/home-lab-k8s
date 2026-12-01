@@ -40,7 +40,6 @@ gate_retry_wait_seconds = 30
 
 [network]
 control_plane_ip = "192.168.122.10"
-worker_2_ip = "192.168.122.12"
 
 [auto_upgrade]
 slack_webhook_url = "${webhook_url}"

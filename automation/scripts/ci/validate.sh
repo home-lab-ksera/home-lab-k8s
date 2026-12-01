@@ -56,7 +56,6 @@ require_command yamllint
 mapfile -t yaml_files < <(
   find \
     "$ROOT_DIR/manifests" \
-    "$ROOT_DIR/automation/templates" \
     "$ROOT_DIR/automation/infrastructure" \
     -path '*/charts/*' -prune -o \
     -path '*/gateway-api/standard-install-*.yaml' -prune -o \

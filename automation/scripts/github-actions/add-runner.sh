@@ -6,8 +6,8 @@ set -euo pipefail
 unset GH_DEBUG DEBUG
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=/dev/null
-source "$SCRIPT_DIR/../common-logging.sh"
+# shellcheck source=automation/scripts/common.sh
+source "$SCRIPT_DIR/../common.sh"
 
 usage() {
     cat <<'USAGE'

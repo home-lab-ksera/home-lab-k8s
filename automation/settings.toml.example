@@ -1,36 +1,27 @@
 # home-lab-k8s 自動化設定ファイル（サンプル）
 # このファイルを automation/settings.toml としてコピーし、環境差分だけを設定します。
 # settings.toml は Git 管理外です。secret 本文はコミットしないでください。
+# 同じ名前の環境変数（[section] の key なら SECTION_KEY）があれば、そちらが優先されます。
 
 [kubernetes]
 # SSH 接続ユーザー
 user = "k8suser"
 # SSH 秘密鍵パス。未指定時は ssh の既定設定を使います。
-ssh_key_path = "/home/k8suser/.ssh/id_ed25519"
+ssh_key_path = ""
+
+[network]
+# control-plane の IP。worker はクラスタのノード一覧から求めます。
+control_plane_ip = "192.168.122.10"
 
 [upgrade]
-# Kubernetes upgrade 設定。目標の版は repo 直下の kubernetes-version.txt で決まります。
-# 未指定時は kubernetes-version.txt から minor channel を自動推定します。
-# 例: "v1.36"
-apt_channel = ""
+# Kubernetes の目標の版は repo 直下の kubernetes-version.txt で決まります。
+# upgrade-safe の前後の健全性ゲートの再試行
 gate_retries = 3
 gate_retry_wait_seconds = 30
-
-# containerd 更新設定
-containerd_package = "containerd.io"
-containerd_source_channel = "docker"
-containerd_current_version = "1.7.28-0ubuntu1~24.04.2"
-containerd_target_version = "2.2.3-1~ubuntu.24.04~noble"
-containerd_canary_node = "k8s-worker2"
 
 [auto_upgrade]
 # k8s-auto-upgrade.timer の通知先（ホストの自動更新専用 clone だけで使う）。空なら journald だけ。
 slack_webhook_url = ""
-
-[network]
-# Kubernetes ノードIP
-control_plane_ip = "192.168.122.10"
-worker_2_ip = "192.168.122.12"
 
 [host_setup]
 # setup-storage.sh を使う場合のみ指定します。
@@ -38,24 +29,8 @@ worker_2_ip = "192.168.122.12"
 usb_device_name = ""
 
 [pulumi]
-# External Secrets Operator bootstrap 用。環境変数 PULUMI_ACCESS_TOKEN でも指定できます。
+# External Secrets Operator bootstrap 用（環境変数 PULUMI_ACCESS_TOKEN でも指定できます）。
 access_token = ""
-organization = "ksera"
-project = "k8s"
-environment = "secret"
-
-[github]
-# 一括 workflow 生成先の GitHub 所有者名（ユーザーまたは Organization）
-# 個別生成は GITHUB_USERNAME または REPO=owner/repo で指定できます。
-username = "home-lab-ksera"
-
-# make add-runners-all で一括追加するリポジトリ
-# 形式: ["repo", min, max, "description", "latest"]
-# min/max は旧形式との互換用で、使用しません。GitHub-hosted runner + Tailscale OIDC で公開します。
-# arc_repositories = [
-#   ["blog", 0, 1, "blogアプリ", "latest"],
-#   ["cooklog", 0, 1, "cooklogアプリ", "latest"],
-# ]
 
 [automation]
 # setup-storage.sh のデバイス上書き確認を自動承認する場合のみ true。

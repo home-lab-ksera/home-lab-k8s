@@ -27,8 +27,7 @@ class SetupTests(unittest.TestCase):
             'TRACE': str(self.trace), 'LC_ALL': 'C',
         }
         for path in ('automation/scripts/run.sh',
-                     'automation/scripts/common-logging.sh',
-                     'automation/scripts/common-ssh.sh',
+                     'automation/scripts/common.sh',
                      'automation/scripts/verify.sh',
                      'automation/platform/platform-deploy.sh',
                      'manifests/bootstrap/app-of-apps.yaml',
@@ -111,19 +110,14 @@ class SetupTests(unittest.TestCase):
     def prepare_bootstrap(self):
         gate = self.root / "automation/scripts/kubelet-serving-certificates.sh"
         gate.write_text('echo certificate-gate >> "$TRACE"\nexit "${CERTIFICATE_STATUS:-0}"\n')
-        self.stub('scp', 'echo copy >> "$TRACE"\nexit "${COPY_STATUS:-0}"')
         self.stub('ssh', r'''
 command="${!#}"
 if [[ "$command" == 'kubectl get nodes' ]]; then
     echo connect >> "$TRACE"
     exit "${CONNECT_STATUS:-0}"
-elif [[ "$command" == 'mkdir -p /tmp/k8s-myhome-bootstrap' ]]; then
-    exit 0
-elif [[ "$command" == *' bash -s' ]]; then
-    # リモート heredoc も実際の Bash で評価する。kubectl は下の stub のみ。
+elif [[ "$command" == *' bash -s' || "$command" == 'kubectl '* ]]; then
+    # リモートのコマンドと heredoc も実際の Bash で評価する。kubectl は下の stub のみ。
     exec bash -c "$command"
-elif [[ "$command" == 'k8suser@192.168.122.10' ]]; then
-    exec bash -s
 fi
 echo "unexpected ssh: $command" >&2
 exit 99
@@ -133,7 +127,9 @@ echo "kubectl $*" >> "$TRACE"
 if [[ -n "${FAIL_COMMAND:-}" && "$*" == *"$FAIL_COMMAND"* ]]; then exit 43; fi
 # パイプ入力を消費する（実 API への適用はしない）。
 if [[ "$*" == *'-f -'* ]]; then
-    while IFS= read -r line; do :; done
+    root=false
+    while IFS= read -r line; do [[ "$line" != *'name: bootstrap-root'* ]] || root=true; done
+    if [[ "$root" == true ]]; then echo apply-root >> "$TRACE"; fi
 fi
 ''')
 
@@ -145,7 +141,7 @@ fi
         events = self.events()
         install = next(i for i, s in enumerate(events) if '/manifests/install.yaml' in s)
         secret = next(i for i, s in enumerate(events) if 'create secret generic pulumi-esc-token' in s)
-        root = events.index('kubectl apply -f /tmp/k8s-myhome-bootstrap/app-of-apps.yaml')
+        root = events.index('apply-root')
         self.assertLess(install, secret)
         self.assertLess(secret, root)
         # CSR は ArgoCD が入れる approver が承認するので、証明書の確認は root の適用のあと。
@@ -157,7 +153,7 @@ fi
     def test_bootstrap_failures_do_not_apply_root(self):
         self.prepare_bootstrap()
         cases = [
-            {'CONNECT_STATUS': '1'}, {'COPY_STATUS': '1'},
+            {'CONNECT_STATUS': '1'},
             {'PULUMI_ACCESS_TOKEN': ''},
             {'FAIL_COMMAND': '/manifests/install.yaml'},
             {'FAIL_COMMAND': 'rollout status'},
@@ -169,7 +165,7 @@ fi
                 result = self.run_script('automation/scripts/run.sh', 'bootstrap',
                                          **{'PULUMI_ACCESS_TOKEN': 'fake', **case})
                 self.assertNotEqual(result.returncode, 0)
-                self.assertNotIn('kubectl apply -f /tmp/k8s-myhome-bootstrap/app-of-apps.yaml', self.events())
+                self.assertNotIn('apply-root', self.events())
 
     def test_bootstrap_fails_when_certificates_do_not_appear(self):
         self.prepare_bootstrap()
