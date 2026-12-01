@@ -282,7 +282,7 @@ resource "null_resource" "k8s_control_plane_setup" {
   provisioner "remote-exec" {
     inline = [
       "set -eu",
-      "sudo python3 /tmp/apiserver-security/configure.py prepare"
+      "sudo bash /tmp/apiserver-security/prepare.sh /tmp/apiserver-security/audit-policy.yaml"
     ]
   }
 
@@ -334,11 +334,37 @@ controlPlaneEndpoint: "${var.control_plane_ip}:6443"
 networking:
   podSubnet: "${var.pod_network_cidr}"
   serviceSubnet: "${var.service_network_cidr}"
+# 保存時暗号化と監査ログ。ファイルは apiserver-security/prepare.sh が置く（docs/nodes.md）。
+apiServer:
+  extraArgs:
+    - name: encryption-provider-config
+      value: /etc/kubernetes/security/encryption-config.yaml
+    - name: audit-policy-file
+      value: /etc/kubernetes/security/audit-policy.yaml
+    - name: audit-log-path
+      value: /var/log/kubernetes/audit/audit.log
+    - name: audit-log-maxage
+      value: "30"
+    - name: audit-log-maxbackup
+      value: "10"
+    - name: audit-log-maxsize
+      value: "100"
+  extraVolumes:
+    - name: apiserver-security
+      hostPath: /etc/kubernetes/security
+      mountPath: /etc/kubernetes/security
+      readOnly: true
+      pathType: Directory
+    - name: apiserver-audit
+      hostPath: /var/log/kubernetes/audit
+      mountPath: /var/log/kubernetes/audit
+      readOnly: false
+      pathType: Directory
 ---
 apiVersion: kubelet.config.k8s.io/v1beta1
 kind: KubeletConfiguration
 cgroupDriver: systemd
-# serving CSR は bootstrap の台帳照合付き承認処理が初回・更新とも処理する。
+# serving CSR は ArgoCD が入れる kubelet-csr-approver が初回・更新とも承認する。
 serverTLSBootstrap: true
 EOL
       EOF
@@ -349,8 +375,7 @@ EOL
   provisioner "remote-exec" {
     inline = [
       "set -eu",
-      "sudo python3 /tmp/apiserver-security/configure.py kubeadm --input /tmp/kubeadm-config.yaml --output /tmp/kubeadm-config-secure.yaml",
-      "sudo kubeadm init --config=/tmp/kubeadm-config-secure.yaml --upload-certs",
+      "sudo kubeadm init --config=/tmp/kubeadm-config.yaml --upload-certs",
       "mkdir -p /home/${var.vm_user}/.kube",
       "sudo cp -i /etc/kubernetes/admin.conf /home/${var.vm_user}/.kube/config",
       "sudo chown ${var.vm_user}:${var.vm_user} /home/${var.vm_user}/.kube/config",

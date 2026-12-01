@@ -126,14 +126,16 @@ sudo kubeadm certs renew all   # 実行後、static Pod（apiserver など）を
 
 ## Secret の暗号化と監査ログ
 
-構築時に [configure.py](../automation/infrastructure/apiserver-security/configure.py) が control-plane で次を設定します。
+構築時に、[prepare.sh](../automation/infrastructure/apiserver-security/prepare.sh) が control-plane に鍵と監査ポリシーを置き、
+[main.tf](../automation/infrastructure/main.tf) の kubeadm の設定（`apiServer.extraArgs` / `extraVolumes`）が API サーバーに読ませます。
+この設定は `kube-system/kubeadm-config` に保存されるので、`kubeadm upgrade` でも消えません。
 
 - **保存時暗号化**: Secret を AES-CBC で暗号化して etcd に保存します。鍵は `/etc/kubernetes/security/encryption-config.yaml`
   （root のみ読める）にあり、Git・Terraform state・ログには出しません。
 - **監査ログ**: `/var/log/kubernetes/audit/audit.log` に Metadata レベルで記録します（本文や Secret の値は記録しません）。
   100MB × 10 世代、最大 30 日です。
 
-監査で記録するのは、すべての変更操作、人の操作、Secret へのアクセスです。
+監査で記録するのは、すべての変更操作、人の操作、Secret へのアクセスです（[audit-policy.yaml](../automation/infrastructure/apiserver-security/audit-policy.yaml)）。
 health 確認、metrics、lease の更新、ServiceAccount や kubelet などによる Secret 以外の読み取りは記録しません。
 
 注意点は次のとおりです。
@@ -141,8 +143,8 @@ health 確認、metrics、lease の更新、ServiceAccount や kubelet などに
 - 鍵を失うと etcd の snapshot から Secret を復元できません。snapshot とは別の場所に鍵を保管します。
 - 既存の鍵を消したり作り直したりしません。鍵を替えるときは、新しい鍵を追加して先頭に置き、API サーバーを再起動し、
   全 Secret を保存し直してから古い鍵を外します（[Kubernetes の手順](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/)）。
-- 監査ポリシーは API サーバーの起動時にしか読まれません。変えるときは control-plane で
-  `sudo python3 configure.py prepare` を実行してファイルを書き直し、API サーバーを再起動します。
+- 監査ポリシーは API サーバーの起動時にしか読まれません。変えるときは audit-policy.yaml を直して PR にし、
+  control-plane で `sudo bash prepare.sh audit-policy.yaml`（鍵には触らない）を実行してから、API サーバーを再起動します。
   変更前のファイルを退避し、`/livez` が戻らなければ元に戻します。
 - 監査ログはノードのローカルにしかありません。
 
