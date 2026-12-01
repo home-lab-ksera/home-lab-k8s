@@ -24,6 +24,7 @@ validate.sh が順に実行するもの:
 | 回帰テスト | [automation/tests/](../automation/tests/) の unittest（構築スクリプト、NetworkPolicy、週次レポート、CI スクリプト、DB 初期化）と、アラートルールの `promtool test rules` |
 | shellcheck / yamllint | `automation/` の shell、`manifests/` と `automation/infrastructure/` の YAML |
 | [gitops-check.py](../automation/scripts/ci/gitops-check.py) | Application の `HEAD`、source のパス、アプリと bootstrap Kustomization の登録漏れ |
+| [vendor-helm-charts.py](../automation/scripts/ci/vendor-helm-charts.py) `--check` | `helmCharts` の版と、同梱した `charts/<name>-<版>/` の食い違い |
 | [policy-check.py](../automation/scripts/ci/policy-check.py) | 下の表 |
 | kustomize + kubeconform | すべての `kustomization.yaml` を `--enable-helm` で描画して schema を検証 |
 | [consistency-check.py](../automation/scripts/ci/consistency-check.py) | bootstrap の `targetRevision`、ExternalSecret の整合 |
