@@ -84,8 +84,19 @@ kubelet の drop-in は `/etc/default/kubelet` の `--config-dir` で読み込�
 kubelet は `serverTLSBootstrap: true` で、クラスタ CA が署名した証明書を 10250 番で使います。
 VictoriaMetrics と metrics-server はこの証明書を検証して kubelet に接続します（`--kubelet-insecure-tls` は使いません）。
 
-この証明書の CSR は自動では承認されません。初回は `make bootstrap` が承認し、更新時（有効期間は 1 年）は手で承認します。
-`KubeletServingCSRPending` が届いたら、要求元を確認して承認します。
+初回の CSR は `make bootstrap` が承認します。更新（有効期間は 1 年）の CSR は、[kubelet-csr-approver](../manifests/bootstrap/applications/infrastructure/kubelet-csr-approver.yaml) が次の条件をすべて満たすときに承認します。
+
+- 要求元が `system:node:<ノード名>` で、signer が `kubernetes.io/kubelet-serving`
+- DNS の SAN がノード名と一致し、ノード名が `k8s-control-plane` か `k8s-worker<数字>`
+- IP の SAN が `192.168.122.0/24` の中
+
+ノード名はクラスタ DNS で引けないので、名前解決の確認は省いています。条件に合わない CSR は拒否せずに残すので、
+1 時間たっても残っていると `KubeletServingCSRPending` が通知します。approver のログで理由を見て、要求元が正しければ手で承認します。
+ノード名や VM のネットワークを変えたら、Application の values も直します。
+
+```bash
+kubectl -n kube-system logs deploy/kubelet-csr-approver
+```
 
 ```bash
 kubectl get csr | grep Pending

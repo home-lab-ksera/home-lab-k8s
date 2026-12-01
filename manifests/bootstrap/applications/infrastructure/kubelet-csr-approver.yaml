@@ -1,0 +1,49 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kubelet-csr-approver
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    # kubelet serving 証明書の更新（1 年ごと）の CSR を承認する。metrics-server と同じ wave。
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://postfinance.github.io/kubelet-csr-approver
+    targetRevision: 1.2.16
+    chart: kubelet-csr-approver
+    helm:
+      values: |
+        # 承認するのは、system:node:<ノード名> が出した kubelet-serving の CSR のうち、
+        # DNS SAN がノード名（k8s-control-plane / k8s-workerN）と一致し、IP SAN が VM のネットワークにあるものだけ。
+        # ノード名はクラスタ DNS で引けないので、名前解決の確認は省く（docs/nodes.md）。
+        providerRegex: ^k8s-(control-plane|worker[0-9]+)$
+        providerIpPrefixes:
+          - 192.168.122.0/24
+        bypassDnsResolution: true
+        # 条件に合わない CSR は拒否せず残す。KubeletServingCSRPending が知らせ、手で確かめる。
+        skipDenyStep: true
+        replicas: 1
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

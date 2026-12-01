@@ -59,7 +59,7 @@ kubectl -n <namespace> create job "<name>-manual-$(date +%s)" --from=cronjob/<cr
 
 | きっかけ | 作業 |
 |---|---|
-| `KubeletServingCSRPending`（年 1 回、ノードごと） | [CSR を承認する](nodes.md#kubelet-の-serving-証明書) |
+| `KubeletServingCSRPending`（自動承認の条件に合わなかったとき） | [CSR を確かめて承認する](nodes.md#kubelet-の-serving-証明書) |
 | `ControlPlaneCertificateExpiring` | Kubernetes を upgrade するか、[証明書を更新する](nodes.md#control-plane-の証明書) |
 | `HostRebootRequired` | ホストを再起動する（下記） |
 | Renovate の PR（自動マージの対象外のもの） | 確認してマージする（[更新](updates.md#自動マージ)） |
