@@ -1,17 +1,6 @@
-# Phase 2 VM構築用変数設定例
-# このファイルをterraform.tfvarsにコピーして編集してください
+# Phase 2 の変数を既定から変えるときだけ、terraform.tfvars にコピーして書く（既定は variables.tf）。
+# ssh_public_key は clean-and-deploy.sh が ~/.ssh/id_rsa.pub から渡す。
 
-# VM接続用ユーザー名
-vm_user = "k8suser"
-
-# SSH公開鍵（~/.ssh/id_rsa.pubの内容を設定）
-ssh_public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC... your-ssh-public-key"
-
-# VM IPアドレス設定
-control_plane_ip = "192.168.122.10"
-network_gateway  = "192.168.122.1"
-
-# VM仕様設定（デフォルト値をオーバーライドする場合）
 # control_plane_memory = 5120
 # control_plane_vcpu   = 2
 # workers = {

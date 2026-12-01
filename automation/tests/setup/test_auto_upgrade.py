@@ -1,5 +1,4 @@
 """auto-upgrade.sh の判定を、SSH / curl / upgrade-safe を stub にして検証する。"""
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -33,8 +32,7 @@ class AutoUpgradeTests(unittest.TestCase):
             source = shutil.which(command)
             self.assertIsNotNone(source, command)
             (self.bin / command).symlink_to(source)
-        for path in ('automation/scripts/common-logging.sh',
-                     'automation/scripts/settings-loader.sh',
+        for path in ('automation/scripts/common.sh',
                      'automation/scripts/upgrade/auto-upgrade.sh',
                      'automation/scripts/upgrade/kubernetes-version.sh'):
             target = self.root / path
@@ -42,7 +40,7 @@ class AutoUpgradeTests(unittest.TestCase):
             shutil.copy2(ROOT / path, target)
         self.fake_script('automation/scripts/run.sh',
                          'echo "run.sh $*" >> "$TRACE"\nexit "${UPGRADE_STATUS:-0}"')
-        self.fake_script('automation/scripts/upgrade/upgrade-gate-check.sh',
+        self.fake_script('automation/scripts/cluster-check.sh',
                          'echo "gate $*" >> "$TRACE"\n'
                          'if [[ "${GATE_STATUS:-0}" != 0 ]]; then echo "argocd/app sync=OutOfSync health=Healthy"; fi\n'
                          'exit "${GATE_STATUS:-0}"')
@@ -115,8 +113,8 @@ esac''')
         result = self.run_auto(PACKAGES_BODY=PACKAGES.format(v='1.37.2'))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         events = self.events()
-        self.assertIn('gate --phase pre', events)
-        self.assertLess(events.index('gate --phase pre'), events.index('run.sh upgrade-safe'))
+        self.assertIn('gate ', events)
+        self.assertLess(events.index('gate '), events.index('run.sh upgrade-safe'))
         self.assertTrue(any('pkgs.k8s.io/core:/stable:/v1.37/deb/Packages' in e for e in events))
         self.assertEqual(len(self.slack_messages()), 2)  # 開始と完了
         self.assertFalse((self.state / 'failed').exists())
@@ -201,30 +199,7 @@ esac''')
         self.assertTrue((self.state / 'failed').exists())
 
 
-class TargetVersionTests(unittest.TestCase):
-    """upgrade-*.sh が共有する resolve_target_version。"""
-
-    def resolve(self, file_text, legacy=''):
-        with tempfile.TemporaryDirectory() as tmp:
-            version_file = Path(tmp) / 'kubernetes-version.txt'
-            version_file.write_text(file_text)
-            script = (
-                'log_error() { echo "$*" >&2; }\n'
-                f'get_config() {{ [[ "$2" == target_version ]] && echo "{legacy}" || echo "$3"; }}\n'
-                f'source "{ROOT}/automation/scripts/upgrade/kubernetes-version.sh"\n'
-                'resolve_target_version\n'
-            )
-            return subprocess.run(['bash', '-c', script], text=True, capture_output=True,
-                                  env={**os.environ, 'KUBERNETES_VERSION_FILE': str(version_file)})
-
-    def test_matching_legacy_setting_is_allowed(self):
-        self.assertEqual(self.resolve('v1.37.2\n', legacy='v1.37.2').returncode, 0)
-
-    def test_conflicting_legacy_setting_fails(self):
-        result = self.resolve('v1.37.2\n', legacy='v1.36.1')
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('target_version', result.stderr)
-
+class VersionFileTests(unittest.TestCase):
     def test_repository_version_file_is_valid(self):
         self.assertRegex((ROOT / 'kubernetes-version.txt').read_text(), r'^v\d+\.\d+\.\d+\n$')
 

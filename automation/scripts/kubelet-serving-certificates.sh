@@ -5,24 +5,19 @@
 # KUBELET_CERT_WAIT_SECONDS で待ち時間を変えられる。
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [[ -f "$SCRIPT_DIR/settings-loader.sh" ]]; then
-  # shellcheck source=settings-loader.sh
-  source "$SCRIPT_DIR/settings-loader.sh" load 2>/dev/null || true
-fi
+# shellcheck source=automation/scripts/common.sh
+source "$SCRIPT_DIR/common.sh"
 if [[ $# -gt 0 ]]; then
   echo 'Usage: kubelet-serving-certificates.sh' >&2
   exit 1
 fi
-host="${K8S_USER:-k8suser}@${K8S_CONTROL_PLANE_IP:-192.168.122.10}"
-ssh_options=(-o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=no)
-if [[ -n "${K8S_SSH_KEY:-}" ]]; then
-  ssh_options+=(-i "$K8S_SSH_KEY")
-fi
+cp_ssh=()
+k8s_ssh cp_ssh "$(control_plane_ip)"
 wait_seconds="${KUBELET_CERT_WAIT_SECONDS:-1200}"
 [[ "$wait_seconds" =~ ^[0-9]+$ ]] || { echo 'KUBELET_CERT_WAIT_SECONDS は秒数で指定します' >&2; exit 1; }
 
 # control-plane で、クラスタ CA（/etc/kubernetes/pki/ca.crt。秘密鍵ではない）を使って各ノードの 10250 番を検証する。
-ssh -T "${ssh_options[@]}" "$host" "WAIT_SECONDS=$wait_seconds bash -s" <<'REMOTE'
+"${cp_ssh[@]}" "WAIT_SECONDS=$wait_seconds bash -s" <<'REMOTE'
 set -euo pipefail
 deadline=$((SECONDS + WAIT_SECONDS))
 check() {

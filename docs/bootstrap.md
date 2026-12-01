@@ -12,7 +12,7 @@
 | `make phase1` | [setup-host.sh](../automation/host-setup/setup-host.sh) | ホストに KVM / libvirt / Docker / Terraform / kubectl / Helm を入れ、グループとサービスを設定 |
 | `make phase2` | [clean-and-deploy.sh](../automation/infrastructure/clean-and-deploy.sh) | 名前に `k8s` を含む VM・イメージ・Terraform 状態を削除し、VM、kubeadm クラスタ、Flannel を構築 |
 | `make bootstrap` | [platform-deploy.sh](../automation/platform/platform-deploy.sh) | ArgoCD の初期導入、ESC の token、root Application の適用、kubelet 証明書の確認 |
-| `make phase5` | [verify.sh](../automation/scripts/verify.sh) | kubeconfig を取得してクラスタの状態を確認 |
+| `make phase5` | [verify.sh](../automation/scripts/verify.sh) | kubeconfig を取得し、[cluster-check.sh](../automation/scripts/cluster-check.sh) で Node・Pod・ArgoCD の状態を確認 |
 
 `make all` は上から順に実行し、失敗したところで止まります。出力は `automation/run.log` に追記されます。
 `phase1` は sudo を使いますが、root では起動できません。一般ユーザーで実行します。
@@ -36,11 +36,11 @@ ESC に入れるキーは [Secret 管理](secrets.md#一覧) を参照してく�
 cp automation/settings.toml.example automation/settings.toml
 ```
 
-`settings.toml`（Git 管理外）が効くのは、SSH の接続先、Pulumi の token、upgrade の対象版などスクリプトの動作だけです。
+`settings.toml`（Git 管理外）が効くのは、SSH の接続先、Pulumi の token、自動更新の通知先などスクリプトの動作だけです。
 クラスタの構成はこのファイルからは生成されません。次の値はそれぞれのファイルに固定されています。
 
 - VM の名前・IP・サイズ・Kubernetes の版: [variables.tf](../automation/infrastructure/variables.tf)。
-  `clean-and-deploy.sh` は `terraform.tfvars` を毎回作り直し、ユーザー `k8suser` と `~/.ssh/id_rsa.pub`（なければ生成）を使います。
+  `clean-and-deploy.sh` は `~/.ssh/id_rsa.pub`（なければ生成）を VM に渡します。既定を変えるときだけ `terraform.tfvars` を書きます（[例](../automation/infrastructure/terraform.tfvars.example)）。
 - Git の URL、ドメイン、NFS の場所、ESC の環境名: 各マニフェスト。
 
 Kubernetes の版は [kubernetes-version.txt](../kubernetes-version.txt)（稼働中の版）から読みます。`variables.tf` の `kubernetes_version` を指定したときだけ、そちらが優先されます（[更新](updates.md#kubernetes)）。

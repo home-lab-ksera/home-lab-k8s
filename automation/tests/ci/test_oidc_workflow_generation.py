@@ -42,17 +42,16 @@ class OidcWorkflowGenerationTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.scripts = self.root / "automation/scripts/github-actions"
         self.scripts.mkdir(parents=True)
-        for name in ("add-runner.sh", "add-runners-bulk.sh", "harbor-oidc.yml.tmpl"):
+        for name in ("add-runner.sh", "harbor-oidc.yml.tmpl"):
             shutil.copy(ROOT / "automation/scripts/github-actions" / name, self.scripts)
-        shutil.copy(ROOT / "automation/scripts/common-logging.sh", self.scripts.parent)
+        shutil.copy(ROOT / "automation/scripts/common.sh", self.scripts.parent)
         self.mock_bin = self.root / "bin"
         self.mock_bin.mkdir()
         gh = self.mock_bin / "gh"
         gh.write_text(MOCK_GH)
         gh.chmod(0o755)
         self.env = {k: v for k, v in os.environ.items()
-                    if k not in (*SECRETS, "WORKFLOW_DIR", "GITHUB_USERNAME", "LOG_FILE",
-                                 "LOGGING_LOG_DIR", "LOG_FORMAT")}
+                    if k not in (*SECRETS, "WORKFLOW_DIR", "GITHUB_USERNAME")}
         self.env.update(PATH=f"{self.mock_bin}:{self.env['PATH']}",
                         MOCK_LOG=str(self.root / "gh.jsonl"), GH_DEBUG="api")
         self.metadata = dict(name="Test.Repo", default_branch="main", private=False)
@@ -207,17 +206,6 @@ class OidcWorkflowGenerationTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(len(self.calls()), 1)
         self.assertFalse(self.workflow_path().exists())
-
-    def test_bulk_forwards_options_and_registers_private_secrets(self):
-        (self.root / "automation/settings.toml").write_text(
-            '[github]\narc_repositories = [\n'
-            '["Test.Repo", 0, 1, "test repo", "latest"],\n]\n')
-        for _ in range(2):
-            result = self.run_generator("--force", "--non-interactive", private=True, secrets=True,
-                                        script="add-runners-bulk.sh")
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(sum(c["args"][0] == "secret" for c in self.calls()), 8)
-        self.check_workflow("main")
 
 
 class PublishHarborWorkflowTests(unittest.TestCase):

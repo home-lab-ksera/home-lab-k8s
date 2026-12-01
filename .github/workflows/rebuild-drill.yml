@@ -12,6 +12,7 @@ on:
       - .github/workflows/rebuild-drill.yml
       - automation/scripts/ci/rebuild-drill.sh
       - automation/scripts/run.sh
+      - automation/scripts/common.sh
       - automation/host-setup/setup-host.sh
       - automation/infrastructure/**
       - automation/platform/**

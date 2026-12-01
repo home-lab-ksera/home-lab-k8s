@@ -9,17 +9,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUTOMATION_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 ROOT_DIR="$(cd "$AUTOMATION_DIR/.." && pwd)"
 
-# shellcheck source=../scripts/common-logging.sh
-source "$AUTOMATION_DIR/scripts/common-logging.sh"
+# shellcheck source=automation/scripts/common.sh
+source "$AUTOMATION_DIR/scripts/common.sh"
 
-if [[ -f "$AUTOMATION_DIR/scripts/settings-loader.sh" ]]; then
-  # shellcheck source=../scripts/settings-loader.sh
-  source "$AUTOMATION_DIR/scripts/settings-loader.sh" load 2>/dev/null || true
-fi
-
-CONTROL_PLANE_IP="${K8S_CONTROL_PLANE_IP:-192.168.122.10}"
-K8S_USER="${K8S_USER:-k8suser}"
-REMOTE_TMP="/tmp/k8s-myhome-bootstrap"
 APP_OF_APPS_SRC="$ROOT_DIR/manifests/bootstrap/app-of-apps.yaml"
 ARGOCD_UPSTREAM_KUSTOMIZATION="$ROOT_DIR/manifests/platform/argocd-config/upstream/kustomization.yaml"
 # 初回導入も GitOps と同じ固定版を使い、再 bootstrap での巻き戻しを防ぐ。
@@ -29,8 +21,8 @@ if [[ ! "$ARGOCD_BOOTSTRAP_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 1
 fi
 
-ssh_cmd=(ssh -T -o StrictHostKeyChecking=no -o BatchMode=yes -o LogLevel=ERROR "${K8S_USER}@${CONTROL_PLANE_IP}")
-scp_cmd=(scp -o StrictHostKeyChecking=no -o LogLevel=ERROR)
+ssh_cmd=()
+k8s_ssh ssh_cmd "$(control_plane_ip)"
 
 require_file() {
   local file_path="$1"
@@ -40,14 +32,8 @@ require_file() {
   fi
 }
 
-copy_manifest() {
-  local src="$1"
-  local dst_name="$2"
-  "${scp_cmd[@]}" "$src" "${K8S_USER}@${CONTROL_PLANE_IP}:${REMOTE_TMP}/${dst_name}"
-}
-
 log_status "=== GitOps bootstrap 開始 ==="
-log_status "対象 control-plane: ${K8S_USER}@${CONTROL_PLANE_IP}"
+log_status "対象 control-plane: ${ssh_cmd[-1]}"
 log_status "ArgoCD bootstrap version: ${ARGOCD_BOOTSTRAP_VERSION}"
 
 require_file "$APP_OF_APPS_SRC"
@@ -57,18 +43,10 @@ if ! "${ssh_cmd[@]}" 'kubectl get nodes' >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ -z "${PULUMI_ACCESS_TOKEN:-}" && -n "${PULUMI_PULUMI_ACCESS_TOKEN:-}" ]]; then
-  PULUMI_ACCESS_TOKEN="$PULUMI_PULUMI_ACCESS_TOKEN"
-  export PULUMI_ACCESS_TOKEN
-fi
-
 if [[ -z "${PULUMI_ACCESS_TOKEN:-}" ]]; then
   log_error "PULUMI_ACCESS_TOKEN が未設定です。automation/settings.toml または環境変数に設定してください。"
   exit 1
 fi
-
-"${ssh_cmd[@]}" "mkdir -p ${REMOTE_TMP}"
-copy_manifest "$APP_OF_APPS_SRC" "app-of-apps.yaml"
 
 log_status "ArgoCD を初期導入中..."
 "${ssh_cmd[@]}" "ARGOCD_BOOTSTRAP_VERSION=${ARGOCD_BOOTSTRAP_VERSION} bash -s" <<'REMOTE'
@@ -125,13 +103,8 @@ RBAC
 REMOTE
 
 log_status "root Application を適用中..."
-"${ssh_cmd[@]}" <<'REMOTE'
-set -euo pipefail
-
-kubectl apply -f /tmp/k8s-myhome-bootstrap/app-of-apps.yaml
-kubectl get application bootstrap-root -n argocd >/dev/null
-kubectl get applications -n argocd --no-headers 2>/dev/null | awk '{print "  - " $1 " (" $2 "/" $3 ")"}' || true
-REMOTE
+"${ssh_cmd[@]}" "kubectl apply -f -" <"$APP_OF_APPS_SRC"
+"${ssh_cmd[@]}" "kubectl get application bootstrap-root -n argocd >/dev/null"
 
 # CSR は ArgoCD が入れる kubelet-csr-approver（wave 3）が承認する。証明書が出るまで待って確かめる。
 log_status "kubelet serving 証明書の発行を待って検証中..."

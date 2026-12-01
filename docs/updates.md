@@ -161,8 +161,7 @@ git clone https://github.com/home-lab-ksera/home-lab-k8s.git ~/home-lab-k8s-auto
 
 ### 手で上げるとき
 
-入口は Makefile、実体は [upgrade/](../automation/scripts/upgrade/) です。版は kubernetes-version.txt から読みます
-（`settings.toml` の `[upgrade].target_version` は使いません。残っていて値が違うと止まります）。
+入口は `make upgrade-safe`、実体は [upgrade.sh](../automation/scripts/upgrade/upgrade.sh) です。版は kubernetes-version.txt から読みます。
 自動更新と同時に動かさないよう、先に timer を止めるか、kubernetes-version.txt の PR をマージしてから実行します。
 
 ```bash
@@ -172,44 +171,29 @@ make upgrade-safe
 
 `upgrade-safe` の順序:
 
-1. 事前ゲート: Node、異常な Pod、ArgoCD の状態を確認（失敗したら 30 秒おきに 3 回まで再試行）
-2. precheck: SSH、etcd の snapshot、`kubeadm upgrade plan`
-3. control-plane を更新
-4. worker を更新（drain は 10 分で打ち切り）
-5. postcheck（apiserver と全ノードが目標の版か）と事後ゲート
+1. 事前ゲート [cluster-check.sh](../automation/scripts/cluster-check.sh): Node の Ready、異常な Pod、ArgoCD の状態（失敗したら 30 秒おきに 3 回まで再試行）
+2. etcd の snapshot
+3. control-plane: kubeadm → `kubeadm upgrade plan` / `apply` → kubelet と kubectl
+4. worker を 1 台ずつ（control-plane のラベルがないノード）: drain（10 分で打ち切り）→ kubeadm → `kubeadm upgrade node` → kubelet と kubectl → uncordon
+5. apiserver と全ノードが目標の版かを確かめ、事後ゲート
 
-分けて実行することもできます。順序は守ります。
-
-```bash
-make upgrade-precheck
-make upgrade-control-plane
-make upgrade-workers
-make upgrade-postcheck
-```
-
-- `make upgrade` はゲートなしの同じ処理です。通常は `upgrade-safe` を使います。
-- precheck は etcd の snapshot を etcd の Pod の中（`/var/lib/etcd/etcd-snapshot-<時刻>.db`）に作ります。control-plane の外へは退避しません。
+- etcd の snapshot は etcd の Pod の中（`/var/lib/etcd/etcd-snapshot-<時刻>.db`）に作ります。control-plane の外へは退避しません。
 - 更新中、API サーバーは短く止まります。worker の更新中は、そのノードの Pod が止まります。
 - kubeadm の upgrade は control-plane の証明書も更新します。
 - 更新後、`kubeadm`、`kubelet`、`kubectl` は `apt-mark hold` で固定されます。
+- 途中で止まったら、原因を直してから `make upgrade-safe` をもう一度実行します（済んだ段階は同じ版への再実行になります）。
 - 終わったら [日々の確認](operations.md#日々の確認) に加えて、URL、Harbor の pull、DB を使うアプリを確かめます。
 
 ## containerd
 
-[containerd-upgrade-safe.sh](../automation/scripts/upgrade/containerd-upgrade-safe.sh) は、**指定した 1 ノードだけ** を処理します。
-
-`settings.toml` の `[upgrade]` に、`containerd_target_version`（上げ先）、`containerd_current_version`（戻し先）、
-`containerd_canary_node`（最初に試すノード）を書きます。戻し先は、実機の現在の版と一致させます。
+ノードの containerd は Docker の APT の `containerd.io` です。[containerd-upgrade.sh](../automation/scripts/upgrade/containerd-upgrade.sh) が **1 ノードずつ** 指定した版にします。
+戻すときも、戻し先の版を指定して同じように実行します。
 
 ```bash
-make containerd-precheck
-make containerd-safe                                                         # canary のノードだけ
-./automation/scripts/upgrade/containerd-upgrade-safe.sh --node <node>        # 残りのノード
+ssh k8suser@<node-ip> 'apt-cache madison containerd.io | head'     # 入れられる版
+make containerd NODE=k8s-worker2 VERSION=<版>                      # worker で試してから
+make containerd NODE=k8s-control-plane VERSION=<版>
 ```
 
-処理は、cordon → drain（emptyDir の中身は消える）→ パッケージの更新 → containerd と kubelet の再起動 → Ready の確認 → uncordon です。
+処理は、drain（emptyDir の中身は消える）→ パッケージの入れ替えと `apt-mark hold` → containerd と kubelet の再起動 → Ready の確認 → uncordon → [cluster-check.sh](../automation/scripts/cluster-check.sh) です。
 失敗しても、自動では戻りません。どの段階で止まったかを見て、必要なら戻します（戻すときも drain と再起動が起きます）。
-
-```bash
-./automation/scripts/upgrade/containerd-upgrade-safe.sh --rollback --node <node>
-```

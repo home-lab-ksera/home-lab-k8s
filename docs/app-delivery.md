@@ -123,7 +123,6 @@ make add-runner REPO=my-app RUNNER_ARGS=--non-interactive   # 4 つの値が環�
 ```
 
 イメージ名はリポジトリ名を小文字にしたもので、ルートの Dockerfile を build する前提です。違う場合は生成後に `with:` を直します。
-`make add-runners-all` は `settings.toml` の `arc_repositories` にあるリポジトリをまとめて処理します。
 
 ## 確認
 
