@@ -67,9 +67,6 @@ if [[ -z "${PULUMI_ACCESS_TOKEN:-}" ]]; then
   exit 1
 fi
 
-log_status "kubelet serving 証明書を準備・検証中..."
-bash "$AUTOMATION_DIR/scripts/kubelet-serving-certificates.sh" --prepare
-
 "${ssh_cmd[@]}" "mkdir -p ${REMOTE_TMP}"
 copy_manifest "$APP_OF_APPS_SRC" "app-of-apps.yaml"
 
@@ -135,6 +132,10 @@ kubectl apply -f /tmp/k8s-myhome-bootstrap/app-of-apps.yaml
 kubectl get application bootstrap-root -n argocd >/dev/null
 kubectl get applications -n argocd --no-headers 2>/dev/null | awk '{print "  - " $1 " (" $2 "/" $3 ")"}' || true
 REMOTE
+
+# CSR は ArgoCD が入れる kubelet-csr-approver（wave 3）が承認する。証明書が出るまで待って確かめる。
+log_status "kubelet serving 証明書の発行を待って検証中..."
+bash "$AUTOMATION_DIR/scripts/kubelet-serving-certificates.sh"
 
 log_status "✓ GitOps bootstrap 完了"
 log_status "以降の core / infrastructure / platform / access / apps 収束は ArgoCD child Application が管理します。"

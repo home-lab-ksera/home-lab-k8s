@@ -21,7 +21,7 @@ validate.sh が順に実行するもの:
 | 段階 | 内容 |
 |---|---|
 | actionlint | `.github/workflows/` の構文 |
-| 回帰テスト | [automation/tests/](../automation/tests/) の unittest（構築スクリプト、NetworkPolicy、CI スクリプト、Harbor の設定ジョブ、DB 初期化）と、アラートルールの `promtool test rules` |
+| 回帰テスト | [automation/tests/](../automation/tests/) の unittest（構築スクリプト、NetworkPolicy、CI スクリプト、DB 初期化）と、アラートルールの `promtool test rules` |
 | shellcheck / yamllint | `automation/` の shell、`manifests/` と `automation/infrastructure/` の YAML |
 | [gitops-check.py](../automation/scripts/ci/gitops-check.py) | Application の `HEAD`、source のパス、アプリと bootstrap Kustomization の登録漏れ |
 | [policy-check.py](../automation/scripts/ci/policy-check.py) | 下の表 |
