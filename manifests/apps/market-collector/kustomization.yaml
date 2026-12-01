@@ -7,4 +7,4 @@ images:
   - name: harbor.internal.qroksera.com/sandbox/market-collector
     newTag: latest
     newName: harbor.internal.qroksera.com/sandbox/market-collector
-    digest: sha256:17e053f53e3e681fb5566e4d58e09442453ec01823e9efabc54fd5dafa7399c1
+    digest: sha256:8d4c122a0e46ae3237ed5be734618b08f7e3fe892567faaf117c72c38d2d02b2
