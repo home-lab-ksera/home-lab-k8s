@@ -7,3 +7,4 @@ resources:
   - workload-networkpolicies.yaml
   - storage-classes/nfs-postgresql.yaml
   - application-networkpolicies.yaml
+  - admission

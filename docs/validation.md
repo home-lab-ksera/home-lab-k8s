@@ -23,21 +23,28 @@ validate.sh が順に実行するもの:
 | actionlint | `.github/workflows/` の構文 |
 | 回帰テスト | [automation/tests/](../automation/tests/) の unittest（構築スクリプト、NetworkPolicy、週次レポート、CI スクリプト、DB 初期化）と、アラートルールの `promtool test rules` |
 | shellcheck / yamllint | `automation/` の shell、`manifests/` と `automation/infrastructure/` の YAML |
-| [gitops-check.py](../automation/scripts/ci/gitops-check.py) | Application の `HEAD`、source のパス、アプリと bootstrap Kustomization の登録漏れ |
-| [policy-check.py](../automation/scripts/ci/policy-check.py) | 下の表 |
+| [gitops-check.py](../automation/scripts/ci/gitops-check.py) | Application の `HEAD`、source のパス（重複を含む）、アプリと bootstrap Kustomization の登録漏れ、ExternalSecret の置き場所、`prune: false`、同じリソースを 2 つの Application が持っていないか |
 | kustomize + kubeconform | すべての `kustomization.yaml` を `--enable-helm` で描画して schema を検証 |
-| [consistency-check.py](../automation/scripts/ci/consistency-check.py) | bootstrap の `targetRevision`、ExternalSecret の整合 |
+| [admission-check.sh](../automation/scripts/ci/admission-check.sh) | 描画結果に、クラスタと同じ ValidatingAdmissionPolicy を kyverno CLI で当てる（下記） |
 
-policy-check の主な規則:
+### admission の規則
 
-| 規則 | 落ちる条件 |
+[manifests/core/admission/](../manifests/core/admission/) の ValidatingAdmissionPolicy が、クラスタの API サーバーで次を止めます。
+CI は同じ定義を kyverno CLI で描画結果に当てるので、マージの前に分かります（kyverno CLI は CRD の kind を扱えないので、Application の規則は gitops-check.py が見ます）。
+
+| policy | 止めるもの |
 |---|---|
-| R-004 | 自作イメージの `:latest` を sandbox 以外で使っている |
-| R-005 | ExternalSecret を `platform/secrets/external-secrets/` の外に置いている |
-| R-006 | bootstrap の外で `targetRevision: HEAD` を使っている。許可していない `prune: false` がある |
-| R-007 | child Application の名前や source のパスが重複している |
-| R-009 | 描画した結果、同じリソースを 2 つの Application が持っている |
-| R-010 | `NodePort` / `LoadBalancer` / `externalIPs` の Service、または Ingress がある（許可リストは Split DNS だけ） |
+| `homelab-no-external-exposure` | `NodePort` / `LoadBalancer` / `externalIPs` の Service と、tailscale 以外の Ingress。許可は `nginx-gateway`（Gateway から作られる Service）と `tailscale/tailscale-split-dns` |
+| `homelab-first-party-latest-*` | sandbox 以外での、自作イメージ（`harbor.internal.qroksera.com/`）の `:latest` |
+| `homelab-application-prune` | `argocd-projects` と `argocd-core` 以外の Application の `prune: false` |
+
+Binding は今は `validationActions: [Warn, Audit]` で、止めずに警告と監査ログを残します。違反は次で見ます。
+
+```bash
+kubectl get events -A --field-selector reason=FailedAdmission   # Warn は kubectl / ArgoCD の応答にも出る
+# control-plane で
+sudo grep -h 'validation.policy.admission.k8s.io' /var/log/kubernetes/audit/audit.log | tail
+```
 
 静的検証で分からないこと:
 

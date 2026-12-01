@@ -126,4 +126,4 @@ kubectl -n <namespace> get svc,endpointslices
 curl --fail https://<名前>.internal.qroksera.com/
 ```
 
-`NodePort`・`LoadBalancer`・Ingress で公開する変更は CI が拒否します（[policy-check の R-010](validation.md#静的検証)）。
+`NodePort`・`LoadBalancer`・Ingress で公開する変更は、CI とクラスタの admission の規則が止めます（[admission の規則](validation.md#admission-の規則)）。

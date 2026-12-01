@@ -1,0 +1,102 @@
+# 自作イメージの :latest は sandbox でだけ使う（Image Updater が digest で追う前提）。基盤では版を固定する（R-004）。
+# Pod の書き方は kind ごとに違うので、policy を分ける。式の頭の kind の条件は、matchConstraints を見ない kyverno CLI（CI）のため。
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: homelab-first-party-latest-pod
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: images
+      expression: >-
+        object.spec.containers.map(c, c.image)
+        + (has(object.spec.initContainers) ? object.spec.initContainers.map(c, c.image) : [])
+  validations:
+    - expression: >-
+        object.kind != 'Pod'
+        || object.metadata.namespace == 'sandbox'
+        || !variables.images.exists(i, i.startsWith('harbor.internal.qroksera.com/') && i.endsWith(':latest'))
+      message: "自作イメージの :latest は sandbox だけで使います（R-004）"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: homelab-first-party-latest-workload
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: ["v1"]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets]
+      - apiGroups: [batch]
+        apiVersions: ["v1"]
+        operations: [CREATE, UPDATE]
+        resources: [jobs]
+  variables:
+    - name: images
+      expression: >-
+        object.spec.template.spec.containers.map(c, c.image)
+        + (has(object.spec.template.spec.initContainers) ? object.spec.template.spec.initContainers.map(c, c.image) : [])
+  validations:
+    - expression: >-
+        !(object.kind in ['Deployment', 'StatefulSet', 'DaemonSet', 'Job'])
+        || object.metadata.namespace == 'sandbox'
+        || !variables.images.exists(i, i.startsWith('harbor.internal.qroksera.com/') && i.endsWith(':latest'))
+      message: "自作イメージの :latest は sandbox だけで使います（R-004）"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: homelab-first-party-latest-cronjob
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [batch]
+        apiVersions: ["v1"]
+        operations: [CREATE, UPDATE]
+        resources: [cronjobs]
+  variables:
+    - name: images
+      expression: >-
+        object.spec.jobTemplate.spec.template.spec.containers.map(c, c.image)
+        + (has(object.spec.jobTemplate.spec.template.spec.initContainers)
+           ? object.spec.jobTemplate.spec.template.spec.initContainers.map(c, c.image) : [])
+  validations:
+    - expression: >-
+        object.kind != 'CronJob'
+        || object.metadata.namespace == 'sandbox'
+        || !variables.images.exists(i, i.startsWith('harbor.internal.qroksera.com/') && i.endsWith(':latest'))
+      message: "自作イメージの :latest は sandbox だけで使います（R-004）"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: homelab-first-party-latest-pod
+spec:
+  policyName: homelab-first-party-latest-pod
+  validationActions: [Warn, Audit]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: homelab-first-party-latest-workload
+spec:
+  policyName: homelab-first-party-latest-workload
+  validationActions: [Warn, Audit]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: homelab-first-party-latest-cronjob
+spec:
+  policyName: homelab-first-party-latest-cronjob
+  validationActions: [Warn, Audit]
