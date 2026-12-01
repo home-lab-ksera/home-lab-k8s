@@ -18,7 +18,8 @@ curl -fsSL "https://pkgs.k8s.io/core:/stable:/${kubernetes_minor}/deb/Release.ke
 echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/${kubernetes_minor}/deb/ /" \
   >/etc/apt/sources.list.d/kubernetes.list
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install -y "containerd.io=${containerd_package}" \
+# cri-tools（crictl）は kubeadm 1.36.6 から依存に含まれないので、明示して入れる
+DEBIAN_FRONTEND=noninteractive apt-get install -y "containerd.io=${containerd_package}" cri-tools \
   "kubelet=${kubernetes_package}" "kubeadm=${kubernetes_package}" "kubectl=${kubernetes_package}"
 # unattended-upgrades や手作業の apt upgrade で版が動かないよう固定する
 apt-mark hold containerd.io kubelet kubeadm kubectl

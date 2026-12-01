@@ -14,7 +14,11 @@ spec:
   jobTemplate:
     spec:
       activeDeadlineSeconds: 120
-      backoffLimit: 0
+      # RustFS の API が一時的に 30 秒で応答しないことがある。1 回だけ再試行する。
+      backoffLimit: 1
+      # 1 回の失敗は RustFSScannerMonitorMissing（1 時間送信なし）が拾うので、終わった Job は 1 日で消す。
+      # 失敗した Pod が残ると、upgrade の健全性ゲート（cluster-check.sh）を止めてしまう。
+      ttlSecondsAfterFinished: 86400
       template:
         metadata:
           labels:
