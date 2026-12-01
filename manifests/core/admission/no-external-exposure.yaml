@@ -1,10 +1,11 @@
 # 外への公開は共有 Gateway（と Tailscale）だけにする（docs/access.md）。
 # NodePort / LoadBalancer / externalIPs の Service と、tailscale 以外の Ingress を止める。
 # 許可するのは NGINX Gateway Fabric が Gateway から作る Service（nginx-gateway）と Split DNS。
+# kind ごとに型が違うので policy を分ける。式の頭の kind の条件は、matchConstraints を見ない kyverno CLI（CI）のため。
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
-  name: homelab-no-external-exposure
+  name: homelab-no-external-service
 spec:
   failurePolicy: Fail
   matchConstraints:
@@ -13,10 +14,6 @@ spec:
         apiVersions: ["v1"]
         operations: [CREATE, UPDATE]
         resources: [services]
-      - apiGroups: [networking.k8s.io]
-        apiVersions: ["v1"]
-        operations: [CREATE, UPDATE]
-        resources: [ingresses]
   validations:
     - expression: >-
         object.kind != 'Service'
@@ -25,6 +22,20 @@ spec:
         || ((!has(object.spec.type) || !(object.spec.type in ['NodePort', 'LoadBalancer']))
             && (!has(object.spec.externalIPs) || size(object.spec.externalIPs) == 0))
       message: "NodePort / LoadBalancer / externalIPs の Service は使わず、共有 Gateway の HTTPRoute で公開します（R-010）"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: homelab-no-ingress
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [networking.k8s.io]
+        apiVersions: ["v1"]
+        operations: [CREATE, UPDATE]
+        resources: [ingresses]
+  validations:
     - expression: >-
         object.kind != 'Ingress'
         || (has(object.spec.ingressClassName) && object.spec.ingressClassName == 'tailscale')
@@ -33,8 +44,16 @@ spec:
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
-  name: homelab-no-external-exposure
+  name: homelab-no-external-service
 spec:
-  policyName: homelab-no-external-exposure
+  policyName: homelab-no-external-service
   # 誤検知が無いことを確かめるまでは警告と監査ログだけ。
+  validationActions: [Warn, Audit]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: homelab-no-ingress
+spec:
+  policyName: homelab-no-ingress
   validationActions: [Warn, Audit]
