@@ -103,7 +103,7 @@ Alloy が 1 分ごとに、クラスタ内から次を確認します（[config.
 | 外形 | `EndpointProbeFailed`、`EndpointProbeMissing` | 応答や名前解決の失敗が 5 分、結果の欠損が 15 分 |
 | ホスト | `HostMetricsUnavailable`、`HostMemoryLow`、`HostSwapThrashing`、`HostCPUPressure`、`HostDiskSpaceLow` | [容量の考え方](nodes.md#容量の考え方) |
 | | `HostStorageUnavailable`、`HostStorageReadOnly`（critical）、`HostStorageSpaceLow` | NFS の実体の HDD。[HDD](nodes.md#hdd)、[戻し方](troubleshooting.md#hdd-が外れた) |
-| | `HostRebootRequired`、`HostSecurityUpdatesPending` | 7 日続く |
+| | `HostRebootRequired`、`HostSecurityUpdatesPending` | 7 日続く（再起動は[自動](operations.md#ホストの自動再起動)なので、見送りが続いたときだけ鳴る） |
 | データ | `PostgreSQLBackupStale` | dump が 26 時間成功していない |
 | | `RustFSScannerStalled`、`RustFSScannerMonitorMissing` | [scanner](storage.md#scanner) |
 | 監視自体 | `KubeStateMetricsUnavailable`、`KubeletVolumeScrapeUnavailable` | 収集の失敗 |

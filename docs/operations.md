@@ -62,9 +62,37 @@ kubectl -n <namespace> create job "<name>-manual-$(date +%s)" --from=cronjob/<cr
 |---|---|
 | `KubeletServingCSRPending`（自動承認の条件に合わなかったとき） | [CSR を確かめて承認する](nodes.md#kubelet-の-serving-証明書) |
 | `ControlPlaneCertificateExpiring` | Kubernetes を upgrade するか、[証明書を更新する](nodes.md#control-plane-の証明書) |
-| `HostRebootRequired` | ホストを再起動する（下記） |
+| `HostRebootRequired`（自動再起動が見送られ続けたとき） | Slack の `[k8s-auto-reboot]` の理由を見て、ホストを再起動する（下記） |
 | Renovate の PR（自動マージの対象外のもの） | 確認してマージする（[更新](updates.md#自動マージ)） |
 | 週次レポートの容量・memory limit に 🔴 / ⚠ | [容量の考え方](nodes.md#容量の考え方)、[リソースを見直す](#リソースを見直す) |
+
+## ホストの自動再起動
+
+unattended-upgrades がカーネルなどを入れて再起動が要るようになると、ホストの `k8s-auto-reboot.timer` が**毎週日曜 05:30** に再起動します。
+本体は [auto-reboot.sh](../automation/scripts/host/auto-reboot.sh) です。
+
+- 再起動が要らなければ何もしません。
+- Kubernetes の自動更新が動いている、API に届かない、CronJob の Job が 1 時間待っても終わらない、のどれかなら見送り、翌週に再判定します。
+  単独の Job（`oci-always-free` など、再試行を続けるもの）は待ちません。
+- 再起動の前と、起動後の確認の結果を Slack（`[k8s-auto-reboot]`）に送ります。起動後は `k8s-auto-reboot-check.service` が
+  `make recover` と同じ復旧を待ち、NFS の export、Node の Ready、全 Application の Healthy を確かめます。
+- ホストは Wi-Fi だけなので、起動後にネットワークが戻らないとホストに入れません。そのときはデッドマンスイッチが知らせます。
+
+```bash
+# ホストで
+journalctl -u k8s-auto-reboot -u k8s-auto-reboot-check -n 100 --no-pager
+sudo /usr/local/lib/k8s-auto-reboot/auto-reboot.sh --dry-run    # 次に何をするか
+systemctl list-timers k8s-auto-reboot.timer
+```
+
+**設置**（1 回だけ。[自動更新](updates.md#自動更新ホスト) と同じ clone から実行し、sudo のパスワードを聞かれます）:
+
+```bash
+~/home-lab-k8s-auto/automation/host-setup/install-auto-reboot.sh
+```
+
+root で動くので、スクリプトは root 所有の `/usr/local/lib/k8s-auto-reboot/` に写して使います。スクリプトを変えたら設置をもう一度実行します。
+止めるときは `sudo /usr/bin/systemctl disable --now k8s-auto-reboot.timer` です。
 
 ## ホストを再起動したあと
 

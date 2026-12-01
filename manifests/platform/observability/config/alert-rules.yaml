@@ -99,7 +99,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "ホストが7日以上、再起動待ちです（更新済みの kernel などが未反映）"
+          summary: "ホストが7日以上、再起動待ちです。自動再起動（日曜 05:30）が見送られています。journalctl -u k8s-auto-reboot で理由を確認してください"
       # セキュリティ更新は unattended-upgrades が毎日入れる。7日残るのは自動更新の停止。
       - alert: HostSecurityUpdatesPending
         expr: sum(apt_upgrades_pending{job="host-node",origin=~".*-security.*"}) > 0

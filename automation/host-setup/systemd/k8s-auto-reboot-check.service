@@ -1,0 +1,14 @@
+# auto-reboot.sh が再起動したあとに 1 回だけ動き、復旧を待って Slack に結果を送る。
+[Unit]
+Description=自動再起動のあとの復旧確認
+ConditionPathExists=/var/lib/k8s-auto-reboot/rebooted-at
+Wants=network-online.target
+After=network-online.target libvirtd.service nfs-server.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/k8s-auto-reboot/auto-reboot.sh --after-boot
+TimeoutStartSec=40min
+
+[Install]
+WantedBy=multi-user.target
