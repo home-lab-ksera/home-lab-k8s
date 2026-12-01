@@ -106,6 +106,17 @@ APPARMOR
       sudo nft list ruleset 2>/dev/null | grep -n -i -E 'chain|drop|reject|virbr' | head -80 || true
       exit 1
     fi
+    # kubeadm の設定（main.tf の apiServer.extraArgs）で、Secret の保存時暗号化と監査ログが効いているか。
+    ssh_cp 'set -euo pipefail
+      kubectl -n default create secret generic drill-encryption-check --from-literal=k=v >/dev/null
+      # この時点では kubelet の serving 証明書が未承認（approver は bootstrap で入る）で kubectl exec が使えないので、crictl で入る。
+      crictl=(sudo crictl --runtime-endpoint unix:///run/containerd/containerd.sock)
+      "${crictl[@]}" exec "$("${crictl[@]}" ps --name etcd -q | head -n 1)" etcdctl \
+        --cacert /etc/kubernetes/pki/etcd/ca.crt --cert /etc/kubernetes/pki/etcd/server.crt --key /etc/kubernetes/pki/etcd/server.key \
+        get /registry/secrets/default/drill-encryption-check --print-value-only | head -c 30 | grep -aq "^k8s:enc:aescbc:v1:key1"
+      sudo grep -q drill-encryption-check /var/log/kubernetes/audit/audit.log
+      kubectl -n default delete secret drill-encryption-check >/dev/null' \
+      || { echo '::error::Secret の保存時暗号化か監査ログが効いていません（automation/infrastructure/apiserver-security/）'; exit 1; }
     ;;
 
   bootstrap)

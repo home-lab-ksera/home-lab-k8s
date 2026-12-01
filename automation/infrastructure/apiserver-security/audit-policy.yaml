@@ -1,0 +1,47 @@
+# API サーバーの監査ポリシー。prepare.sh が /etc/kubernetes/security/ に置き、kubeadm の extraArgs で読ませる。
+# 先に一致した rule が使われる。変更（create / update / patch / delete）と、人の操作、Secret へのアクセスはすべて Metadata で残す。
+# 機械的な読み取りだけを除外し、ログの保持期間を確保する。本文・レスポンスは一切保存しない。
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages:
+  - RequestReceived
+rules:
+  # health 確認と metrics の取得。
+  - level: None
+    nonResourceURLs:
+      - /healthz*
+      - /livez*
+      - /readyz*
+      - /version
+      - /metrics
+  # leader election の lease 更新。
+  - level: None
+    resources:
+      - group: coordination.k8s.io
+        resources:
+          - leases
+  # Secret は誰が読んでも記録する（下の除外より前に置く）。
+  - level: Metadata
+    resources:
+      - group: ""
+        resources:
+          - secrets
+  # ServiceAccount・kubelet・control-plane コンポーネントの読み取り。
+  - level: None
+    verbs:
+      - get
+      - list
+      - watch
+    userGroups:
+      - system:serviceaccounts
+      - system:nodes
+  - level: None
+    verbs:
+      - get
+      - list
+      - watch
+    users:
+      - system:kube-controller-manager
+      - system:kube-scheduler
+      - system:apiserver
+  - level: Metadata
