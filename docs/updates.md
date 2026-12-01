@@ -11,7 +11,7 @@
 | アプリのリポジトリの依存 | 各リポジトリの Renovate の PR |
 | Kubernetes | Renovate の PR をマージすると、ホストの timer が自動で適用（下記） |
 | containerd | スクリプト（下記） |
-| ホストの OS | unattended-upgrades。再起動は手作業（[日常運用](operations.md#ホストを再起動したあと)） |
+| ホストの OS | unattended-upgrades。再起動は毎週日曜 05:30 に自動（[日常運用](operations.md#ホストの自動再起動)） |
 
 自動でマージされるのは、データを持たないものの patch だけです。Kubernetes は、マージがそのままクラスタへの適用になります。
 

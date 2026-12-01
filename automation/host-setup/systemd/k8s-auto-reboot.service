@@ -1,0 +1,12 @@
+# install-auto-reboot.sh が /etc/systemd/system に置く。再起動には root が要るので root で動かす。
+# 実行するのは install 時に /usr/local/lib/k8s-auto-reboot へ写した root 所有のスクリプト。
+[Unit]
+Description=ホストの再起動が要るときに、Job の切れ目で再起動する
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/k8s-auto-reboot/auto-reboot.sh
+# CronJob の Job を最大 1 時間待つ。
+TimeoutStartSec=90min
