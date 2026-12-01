@@ -83,3 +83,9 @@ variable "enable_nfs_mount" {
   type        = bool
   default     = true
 }
+
+variable "containerd_package" {
+  description = "ノードに入れる containerd.io（Docker の APT）の版。稼働中のノードの版に合わせる（docs/updates.md の containerd）"
+  type        = string
+  default     = "2.2.3-1~ubuntu.24.04~noble"
+}
