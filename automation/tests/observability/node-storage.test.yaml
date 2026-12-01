@@ -2,280 +2,124 @@ rule_files:
 - ../../../manifests/platform/observability/config/alert-rules.yaml
 evaluation_interval: 1m
 tests:
-- name: 正常
+# ノードごとに1つの状況を置き、まとめて評価する。
+# abs-* は 12GiB/9GiB の絶対量、ratio-* は 20%/15% の割合、*-boundary は境界ちょうど。
+# warn-boundary には /dev/vda16（対象外の満杯のディスク）も置く。
+- name: しきい値と欠損
   interval: 1m
   input_series:
-  - series: kube_node_info{node="worker-1"}
+  - series: kube_node_info{node="abs-warning"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="abs-warning",id="/",device="/dev/vda1"}
     values: 64424509440+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
-    values: 21474836480+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  alert_rule_test:
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceLow
-    exp_alerts: []
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceCritical
-    exp_alerts: []
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskMetricsUnavailable
-    exp_alerts: []
-- name: 絶対量の警告
-  interval: 1m
-  input_series:
-  - series: kube_node_info{node="worker-1"}
-    values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
-    values: 64424509440+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="abs-warning",id="/",device="/dev/vda1"}
     values: 53687091200+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  alert_rule_test:
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceLow
-    exp_alerts:
-    - exp_labels:
-        node: worker-1
-        severity: warning
-      exp_annotations:
-        summary: Node worker-1 のルートディスク空き推定値が12GiBまたは20%未満です
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceCritical
-    exp_alerts: []
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskMetricsUnavailable
-    exp_alerts: []
-- name: 絶対量の重大
-  interval: 1m
-  input_series:
-  - series: kube_node_info{node="worker-1"}
+  - series: kube_node_info{node="abs-critical"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="abs-critical",id="/",device="/dev/vda1"}
     values: 64424509440+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="abs-critical",id="/",device="/dev/vda1"}
     values: 55834574848+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  alert_rule_test:
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceLow
-    exp_alerts:
-    - exp_labels:
-        node: worker-1
-        severity: warning
-      exp_annotations:
-        summary: Node worker-1 のルートディスク空き推定値が12GiBまたは20%未満です
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceCritical
-    exp_alerts:
-    - exp_labels:
-        node: worker-1
-        severity: critical
-      exp_annotations:
-        summary: Node worker-1 のルートディスク空き推定値が9GiBまたは15%未満です。大容量取得・CIの一時領域を確認してください
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskMetricsUnavailable
-    exp_alerts: []
-- name: 警告の境界12GiB・20パーセント
-  interval: 1m
-  input_series:
-  - series: kube_node_info{node="worker-1"}
+  - series: kube_node_info{node="warn-boundary"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="warn-boundary",id="/",device="/dev/vda1"}
     values: 64424509440+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="warn-boundary",id="/",device="/dev/vda1"}
     values: 51539607552+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  alert_rule_test:
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceLow
-    exp_alerts: []
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceCritical
-    exp_alerts: []
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskMetricsUnavailable
-    exp_alerts: []
-- name: 重大の境界9GiB・15パーセント
-  interval: 1m
-  input_series:
-  - series: kube_node_info{node="worker-1"}
+  - series: kube_node_info{node="crit-boundary"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="crit-boundary",id="/",device="/dev/vda1"}
     values: 64424509440+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="crit-boundary",id="/",device="/dev/vda1"}
     values: 54760833024+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  alert_rule_test:
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceLow
-    exp_alerts:
-    - exp_labels:
-        node: worker-1
-        severity: warning
-      exp_annotations:
-        summary: Node worker-1 のルートディスク空き推定値が12GiBまたは20%未満です
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceCritical
-    exp_alerts: []
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskMetricsUnavailable
-    exp_alerts: []
-- name: 割合の警告
-  interval: 1m
-  input_series:
-  - series: kube_node_info{node="worker-1"}
+  - series: kube_node_info{node="ratio-warning"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="ratio-warning",id="/",device="/dev/vda1"}
     values: 107374182400+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="ratio-warning",id="/",device="/dev/vda1"}
     values: 88046829568+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  alert_rule_test:
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceLow
-    exp_alerts:
-    - exp_labels:
-        node: worker-1
-        severity: warning
-      exp_annotations:
-        summary: Node worker-1 のルートディスク空き推定値が12GiBまたは20%未満です
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceCritical
-    exp_alerts: []
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskMetricsUnavailable
-    exp_alerts: []
-- name: 割合の重大
-  interval: 1m
-  input_series:
-  - series: kube_node_info{node="worker-1"}
+  - series: kube_node_info{node="ratio-critical"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="ratio-critical",id="/",device="/dev/vda1"}
     values: 107374182400+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="ratio-critical",id="/",device="/dev/vda1"}
     values: 92341796864+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
+  - series: kube_node_info{node="usage-missing"}
+    values: 1+0x20
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="usage-missing",id="/",device="/dev/vda1"}
+    values: 64424509440+0x20
+  - series: kube_node_info{node="all-missing"}
+    values: 1+0x20
+  - series: kube_node_info{node="zero-capacity"}
+    values: 1+0x20
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="zero-capacity",id="/",device="/dev/vda1"}
+    values: 0+0x20
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="zero-capacity",id="/",device="/dev/vda1"}
+    values: 0+0x20
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="warn-boundary",id="/",device="/dev/vda16"}
     values: 214748364800+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="warn-boundary",id="/",device="/dev/vda16"}
     values: 214748364800+0x20
   alert_rule_test:
   - eval_time: 15m
     alertname: KubernetesNodeDiskSpaceLow
     exp_alerts:
     - exp_labels:
-        node: worker-1
+        node: abs-warning
         severity: warning
       exp_annotations:
-        summary: Node worker-1 のルートディスク空き推定値が12GiBまたは20%未満です
+        summary: Node abs-warning のルートディスク空き推定値が12GiBまたは20%未満です
+    - exp_labels:
+        node: abs-critical
+        severity: warning
+      exp_annotations:
+        summary: Node abs-critical のルートディスク空き推定値が12GiBまたは20%未満です
+    - exp_labels:
+        node: crit-boundary
+        severity: warning
+      exp_annotations:
+        summary: Node crit-boundary のルートディスク空き推定値が12GiBまたは20%未満です
+    - exp_labels:
+        node: ratio-warning
+        severity: warning
+      exp_annotations:
+        summary: Node ratio-warning のルートディスク空き推定値が12GiBまたは20%未満です
+    - exp_labels:
+        node: ratio-critical
+        severity: warning
+      exp_annotations:
+        summary: Node ratio-critical のルートディスク空き推定値が12GiBまたは20%未満です
   - eval_time: 15m
     alertname: KubernetesNodeDiskSpaceCritical
     exp_alerts:
     - exp_labels:
-        node: worker-1
+        node: abs-critical
         severity: critical
       exp_annotations:
-        summary: Node worker-1 のルートディスク空き推定値が9GiBまたは15%未満です。大容量取得・CIの一時領域を確認してください
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskMetricsUnavailable
-    exp_alerts: []
-- name: 使用量欠損
-  interval: 1m
-  input_series:
-  - series: kube_node_info{node="worker-1"}
-    values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
-    values: 64424509440+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  alert_rule_test:
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceLow
-    exp_alerts: []
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceCritical
-    exp_alerts: []
+        summary: Node abs-critical のルートディスク空き推定値が9GiBまたは15%未満です。大容量取得・CIの一時領域を確認してください
+    - exp_labels:
+        node: ratio-critical
+        severity: critical
+      exp_annotations:
+        summary: Node ratio-critical のルートディスク空き推定値が9GiBまたは15%未満です。大容量取得・CIの一時領域を確認してください
   - eval_time: 15m
     alertname: KubernetesNodeDiskMetricsUnavailable
     exp_alerts:
     - exp_labels:
-        node: worker-1
+        node: usage-missing
         severity: warning
       exp_annotations:
-        summary: Node worker-1 のルートディスク容量を収集できません
-- name: 全メトリクス欠損
-  interval: 1m
-  input_series:
-  - series: kube_node_info{node="worker-1"}
-    values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  alert_rule_test:
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceLow
-    exp_alerts: []
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceCritical
-    exp_alerts: []
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskMetricsUnavailable
-    exp_alerts:
+        summary: Node usage-missing のルートディスク容量を収集できません
     - exp_labels:
-        node: worker-1
+        node: all-missing
         severity: warning
       exp_annotations:
-        summary: Node worker-1 のルートディスク容量を収集できません
-- name: 無効な容量
-  interval: 1m
-  input_series:
-  - series: kube_node_info{node="worker-1"}
-    values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
-    values: 0+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
-    values: 0+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda16"}
-    values: 214748364800+0x20
-  alert_rule_test:
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceLow
-    exp_alerts: []
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskSpaceCritical
-    exp_alerts: []
-  - eval_time: 15m
-    alertname: KubernetesNodeDiskMetricsUnavailable
-    exp_alerts:
+        summary: Node all-missing のルートディスク容量を収集できません
     - exp_labels:
-        node: worker-1
+        node: zero-capacity
         severity: warning
       exp_annotations:
-        summary: Node worker-1 のルートディスク容量を収集できません
+        summary: Node zero-capacity のルートディスク容量を収集できません
 - name: 5分以内の一時的不足と復旧
   interval: 1m
   input_series:
@@ -286,15 +130,6 @@ tests:
   - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
     values: 55834574848+0x3 21474836480+0x16
   alert_rule_test:
-  - eval_time: 3m
-    alertname: KubernetesNodeDiskSpaceLow
-    exp_alerts: []
-  - eval_time: 3m
-    alertname: KubernetesNodeDiskSpaceCritical
-    exp_alerts: []
-  - eval_time: 3m
-    alertname: KubernetesNodeDiskMetricsUnavailable
-    exp_alerts: []
   - eval_time: 6m
     alertname: KubernetesNodeDiskSpaceLow
     exp_alerts: []

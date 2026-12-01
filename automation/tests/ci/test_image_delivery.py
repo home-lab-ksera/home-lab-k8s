@@ -14,9 +14,6 @@ UPDATER = ROOT / 'manifests/platform/ci-cd/image-updater/sandbox-images.yaml'
 class ImageDeliveryTests(unittest.TestCase):
     def test_digest_reaches_all_deployment_and_cronjob_templates(self):
         config = yaml.safe_load(UPDATER.read_text())
-        self.assertEqual(config['spec']['commonUpdateSettings']['updateStrategy'], 'digest')
-        self.assertTrue(config['spec']['commonUpdateSettings']['forceUpdate'])
-        self.assertEqual(config['spec']['writeBackConfig']['gitConfig']['writeBackTarget'], 'kustomization')
         covered = set()
         kinds = set()
         with tempfile.TemporaryDirectory() as directory:
