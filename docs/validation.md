@@ -34,7 +34,7 @@ CI は同じ定義を kyverno CLI で描画結果に当てるので、マージ�
 
 | policy | 止めるもの |
 |---|---|
-| `homelab-no-external-exposure` | `NodePort` / `LoadBalancer` / `externalIPs` の Service と、tailscale 以外の Ingress。許可は `nginx-gateway`（Gateway から作られる Service）と `tailscale/tailscale-split-dns` |
+| `homelab-no-external-service`、`homelab-no-ingress` | `NodePort` / `LoadBalancer` / `externalIPs` の Service と、tailscale 以外の Ingress。許可は `nginx-gateway`（Gateway から作られる Service）と `tailscale/tailscale-split-dns` |
 | `homelab-first-party-latest-*` | sandbox 以外での、自作イメージ（`harbor.internal.qroksera.com/`）の `:latest` |
 | `homelab-application-prune` | `argocd-projects` と `argocd-core` 以外の Application の `prune: false` |
 
