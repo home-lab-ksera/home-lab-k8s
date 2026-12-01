@@ -93,7 +93,7 @@ ssh -L 127.0.0.1:8080:127.0.0.1:8080 ksera@192.168.10.11 \
    Harbor は DB に復元済みの印があるまで起動しません。印は dump に含まれています。
 3. NFS の PV は新しい名前で作られます。Harbor のイメージ、RustFS のオブジェクト、録画の spool は、
    古いディレクトリ（`<namespace>-<pvc>-pvc-<uid>`）から新しいディレクトリへ移します（[ストレージ](storage.md#nfs-のディレクトリ)）。
-4. Harbor を作り直した場合は、project `sandbox`、Robot Account、保持ルールを設定し直す（[Harbor](storage.md#harbor)）。
+4. Harbor を作り直した場合は、CronJob `harbor-config` から Job を作って設定を揃え、CI 用の Robot Account の secret を登録し直す（[Harbor](storage.md#harbor)）。
    Harbor が空の間はアプリのイメージを pull できないため、各アプリの CI を再実行してイメージを公開します。
 5. アプリの動作は [日常運用](operations.md#日々の確認) の項目で確認する。
 
