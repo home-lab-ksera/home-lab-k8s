@@ -292,7 +292,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "kubelet serving 証明書の CSR が未承認です。kubectl get csr で要求元ノードを確認し kubectl certificate approve で承認してください"
+          summary: "kubelet serving 証明書の CSR が 1 時間承認されていません。kubelet-csr-approver のログで却下の理由を確かめ、要求元ノードが正しければ kubectl certificate approve で承認してください"
       - alert: KubeStateMetricsUnavailable
         expr: >-
           up{job="kube-state-metrics"} == 0 or absent(up{job="kube-state-metrics"})

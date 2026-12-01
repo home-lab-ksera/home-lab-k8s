@@ -75,6 +75,7 @@ wave は root が Application を作る順番です。別の Application の中�
 | 2 | core | core | `core` | （各リソースが指定） |
 | 3 | kube-network-policies | infrastructure | `infrastructure/networking/kube-network-policies` | kube-system |
 | 3 | metallb | infrastructure | Helm `metallb` | metallb-system |
+| 3 | kubelet-csr-approver | infrastructure | Helm `kubelet-csr-approver` | kube-system |
 | 3 | metrics-server | infrastructure | Helm `metrics-server` | kube-system |
 | 4 | metallb-config | infrastructure | `infrastructure/networking/metallb` | metallb-system |
 | 5 | gateway-api | infrastructure | `infrastructure/networking/nginx-gateway-fabric/gateway-api` | nginx-gateway |
