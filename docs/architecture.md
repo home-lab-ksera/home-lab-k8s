@@ -84,6 +84,6 @@ Internet に公開している経路はありません。利用者は LAN また
 - Cloudflare の API token と DNS ゾーン（証明書の DNS-01 用）
 - Tailscale の OAuth クライアント、Split DNS の設定、CI 用の trust credential
 - GitHub の OAuth App（ArgoCD ログイン）、Deploy Key（Image Updater）、Actions の Secret
-- Harbor の CI 用 Robot Account の secret（GitHub の Organization Secret にだけある）
+- Harbor の project・Robot Account・保持ルール・GC（Harbor の DB に保存。DB の dump に含まれる）
 - ホストの OS 設定（NFS export、ufw、node_exporter）
 - NFS 上のデータと PostgreSQL のデータ

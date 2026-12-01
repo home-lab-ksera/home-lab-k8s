@@ -114,29 +114,19 @@ RustFS は更新時に必ず停止します（replica 1、`maxUnavailable: 1`）
 自作イメージのレジストリです。DB は [共通の PostgreSQL](postgresql.md) の `registry`、イメージの実体は NFS の `harbor-registry` です。
 脆弱性スキャン（Trivy）は無効で、スキャンは各アプリの CI が push の前に行います。
 
-次の設定は Harbor の DB にあります。宣言は [harbor-config.json](../manifests/platform/harbor/config/harbor-config.json) で、
-CronJob `harbor-config`（毎日 02:40 JST）が [harbor-config.py](../manifests/platform/harbor/scripts/harbor-config.py) で違うところだけを直します。
-UI で変えても翌日には宣言に戻るので、変えるときは JSON を直して PR にします。
+次の設定は Harbor の DB（共通 PostgreSQL の `registry`）にあり、Git にはありません。
+DB は毎日 dump され、毎週復元を試しているので、Harbor を作り直しても [DB を復元](postgresql.md#復元) すれば戻ります。
+DB を戻さずに作り直したときは、UI で次のとおり設定し直します。
 
 | 項目 | 値 |
 |---|---|
 | project | `sandbox`（非公開）、quota 4GiB。超えると push が失敗する |
 | 保持ルール | 全 repository で「直近に push された 5 件を残す」。毎日 03:00 JST |
 | GC | 毎日 03:30 JST。タグなしの artifact は消さない設定 |
-| Robot Account | `ci-push`（CI 用、`sandbox` の push / pull）、`image-updater-pull`（Image Updater 用、pull のみ） |
+| Robot Account | `ci-push`（CI 用、`sandbox` の push / pull）、`image-updater-pull`（Image Updater 用、pull のみ）。期限なし |
 
-Robot Account の secret:
-
-- `image-updater-pull` は ESC の `harbor.image_updater_password` に揃えます（ExternalSecret `harbor-robot-secrets`）。
-- `ci-push` の secret は ESC に無く、GitHub の Organization Secret `HARBOR_PASSWORD` にだけあります。ジョブは、無ければ作るだけで secret には触りません。
-  作り直したときは、UI（Projects → sandbox → Robot Accounts → Refresh Secret）で secret を作り直し、`gh secret set HARBOR_PASSWORD --org home-lab-ksera` で登録します。
-
-Harbor を作り直したあとや、JSON を直してすぐ揃えたいときは、手で Job を作ります。違いだけを見るなら `--dry-run` を付けて同じスクリプトを実行します（違いがあれば終了コード 2）。
-
-```bash
-kubectl -n harbor create job "harbor-config-manual-$(date +%s)" --from=cronjob/harbor-config
-kubectl -n harbor logs job/<job>
-```
+Robot Account を作り直したら、secret を使う側にも登録し直します。`ci-push` は GitHub の Organization Secret `HARBOR_PASSWORD`
+（`gh secret set HARBOR_PASSWORD --org home-lab-ksera`）、`image-updater-pull` は ESC の `harbor.image_updater_password` です。
 
 保持と GC の履歴は、UI の Projects → sandbox → Policy と、Administration → Clean Up → History で見られます。
 稼働中のイメージは、その repository の直近 5 件に入っている限り消えません。
