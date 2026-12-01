@@ -19,7 +19,7 @@ class ReportTests(unittest.TestCase):
         def broken(*_):
             raise RuntimeError('https://hooks.slack.com/services/SECRET')
         text, errors = module.report(broken, dt.datetime(2026, 10, 19, tzinfo=dt.timezone.utc))
-        self.assertEqual(len(errors), 12)
+        self.assertEqual(len(errors), 14)
         self.assertIn('不完全', text)
         self.assertNotIn('SECRET', text)
         self.assertIn('2026-10-19 09:00', text)
@@ -159,6 +159,65 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn('apps/', text)
         missing = '\n'.join(module.pvc_report(lambda expr: fetch(expr) if expr == module.PVC_INFO else []))
         self.assertIn('容量取得不可 — 容量取得 0/3 PVC', missing)
+
+    def test_capacity_forecast_and_host_resources(self):
+        avail_host, size_host = module.DISKS[0][2], module.DISKS[0][3]
+        avail_vm, size_vm = module.DISKS[1][2], module.DISKS[1][3]
+
+        def row(value, **labels):
+            return {'metric': labels, 'value': [0, str(value)]}
+
+        values = {
+            avail_host: [row(50 * 2**30, mountpoint='/'), row(900 * 2**30, mountpoint='/mnt/k8s-storage')],
+            size_host: [row(100 * 2**30, mountpoint='/'), row(1000 * 2**30, mountpoint='/mnt/k8s-storage')],
+            f'deriv(({avail_host})[7d:1h]) * 86400': [row(-5 * 2**30, mountpoint='/'),
+                                                     row(2**30, mountpoint='/mnt/k8s-storage')],
+            avail_vm: [], size_vm: [], f'deriv(({avail_vm})[7d:1h]) * 86400': [],
+            module.HOST['mem_min']: [row(512 * 2**20)],
+            module.HOST['mem_total']: [row(15 * 2**30)],
+            module.HOST['swap_max']: [row(2**30)],
+            module.HOST['swap_total']: [row(4 * 2**30)],
+            module.HOST['swap_io']: [row(600)],
+            module.HOST['cpu_psi']: [row(.01)],
+            module.HOST['mem_psi']: [row(0)],
+            module.NODE_REQUESTS.format('memory'): [row(.9, node='worker')],
+            module.NODE_REQUESTS.format('cpu'): [row(.4, node='worker')],
+        }
+        text = '\n'.join(module.capacity_report(lambda expr, at=None: values[expr]))
+        self.assertIn('🔴 ホスト /: 空き 50.0 GiB (50.0%) / -5.00 GiB/日、満杯まで約 10 日', text)
+        self.assertIn('• ホスト /mnt/k8s-storage: 空き 900.0 GiB (90.0%) / +1.00 GiB/日\n', text + '\n')
+        self.assertIn('⚠ VM のディスク: データなし', text)
+        self.assertIn('⚠ ホストのメモリ: 空きの最小 512 MiB', text)
+        self.assertIn('⚠ ホストの swap: 使用の最大 1.0 GiB / 4.0 GiB、出入りの最大 600 ページ/秒', text)
+        self.assertIn('⚠ memory requests / allocatable: worker 90%', text)
+        self.assertIn('• CPU requests / allocatable: worker 40%', text)
+
+    def test_memory_limits_use_seven_daily_peaks_and_report_oom(self):
+        end = dt.datetime(2026, 10, 26, tzinfo=dt.timezone.utc)
+
+        def row(namespace, container, value):
+            return {'metric': {'namespace': namespace, 'container': container}, 'value': [0, str(value)]}
+
+        def fetch(expr, at=end):
+            if expr == module.MEMORY_PEAK:
+                # 6 日前だけ山がある。
+                peak = 120 if at == end - dt.timedelta(days=6) else 50
+                return [row('apps', 'app', peak * 2**20), row('apps', 'calm', 10 * 2**20)]
+            if expr == module.MEMORY_LIMIT:
+                return [row('apps', 'app', 128 * 2**20), row('apps', 'calm', 128 * 2**20), row('apps', 'gone', 64 * 2**20)]
+            if expr == module.OOM_KILLED:
+                return [row('apps', 'app', 1), row('apps', 'calm', 0)]
+            raise AssertionError(expr)
+
+        text = '\n'.join(module.limits_report(fetch, end))
+        self.assertIn('⚠ apps/app: 94%（最大 120 MiB / limit 128 MiB）', text)
+        self.assertNotIn('calm:', text)
+        self.assertIn('🔴 OOMKilled で再起動したコンテナ: apps/app（', text)
+
+    def test_memory_limits_without_data_are_not_healthy(self):
+        text = '\n'.join(module.limits_report(lambda expr, at=None: [], dt.datetime.now(dt.timezone.utc)))
+        self.assertIn('⚠ データなし', text)
+        self.assertNotIn('• なし', text)
 
 
 if __name__ == '__main__':

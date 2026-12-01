@@ -48,6 +48,15 @@ groups:
           severity: warning
         annotations:
           summary: "Node {{ $labels.node }} のルートディスク容量を収集できません"
+      - alert: KubernetesNodeDiskFillingUp
+        expr: >-
+          predict_linear((max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"})
+          - max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"}))[3d:30m], 14 * 86400) < 0
+        for: 6h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node {{ $labels.node }} のルートディスクが今の減り方だと 2 週間以内に埋まります。イメージや emptyDir の増え方を確認してください"
   - name: home-lab-host
     interval: 1m
     rules:
@@ -138,6 +147,15 @@ groups:
           severity: warning
         annotations:
           summary: "ホストの HDD（/mnt/k8s-storage）の空きが 15% 未満です"
+      # 残りの割合ではなく減り方で、2 週間以内に埋まりそうなら早めに知らせる。3 日の傾きなので、一時的な大きい書き込みでは鳴らない。
+      - alert: HostDiskFillingUp
+        expr: >-
+          predict_linear(node_filesystem_avail_bytes{job="host-node",mountpoint=~"/|/mnt/k8s-storage"}[3d], 14 * 86400) < 0
+        for: 6h
+        labels:
+          severity: warning
+        annotations:
+          summary: "ホストの {{ $labels.mountpoint }} が今の減り方だと 2 週間以内に埋まります。週次レポートの容量の見通しを確認してください"
   - name: home-lab-endpoints
     interval: 1m
     rules:

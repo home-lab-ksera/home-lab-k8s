@@ -101,6 +101,126 @@ def pvc_report(fetch):
     return lines
 
 
+# ディスクの見通し。空き・総容量・空きの 1 日あたりの増減（7 日の傾き）を同じキーで引く。
+NODE_FS = 'job="kubelet-node-filesystem",id="/",device="/dev/vda1"'
+DISKS = [
+    ('ホスト', 'mountpoint',
+     'max by(mountpoint) (node_filesystem_avail_bytes{job="host-node",mountpoint=~"/|/mnt/k8s-storage"})',
+     'max by(mountpoint) (node_filesystem_size_bytes{job="host-node",mountpoint=~"/|/mnt/k8s-storage"})'),
+    ('VM', 'node',
+     f'max by(node) (container_fs_limit_bytes{{{NODE_FS}}}) - max by(node) (container_fs_usage_bytes{{{NODE_FS}}})',
+     f'max by(node) (container_fs_limit_bytes{{{NODE_FS}}})'),
+]
+# ホストの資源。VM の合計がホストの実メモリに近いので、手で測っていた値を毎週出す（docs/nodes.md）。
+HOST = {
+    'mem_min': 'min_over_time(node_memory_MemAvailable_bytes{job="host-node"}[7d])',
+    'mem_total': 'node_memory_MemTotal_bytes{job="host-node"}',
+    'swap_max': 'max_over_time((node_memory_SwapTotal_bytes{job="host-node"} - node_memory_SwapFree_bytes{job="host-node"})[7d:5m])',
+    'swap_total': 'node_memory_SwapTotal_bytes{job="host-node"}',
+    'swap_io': 'max_over_time((rate(node_vmstat_pswpin{job="host-node"}[10m]) + rate(node_vmstat_pswpout{job="host-node"}[10m]))[7d:10m])',
+    'cpu_psi': 'rate(node_pressure_cpu_waiting_seconds_total{job="host-node"}[7d])',
+    'mem_psi': 'rate(node_pressure_memory_waiting_seconds_total{job="host-node"}[7d])',
+}
+# HostSwapThrashing と同じしきい値（ページ/秒）。
+SWAP_IO_WARN = 500
+NODE_REQUESTS = ('sum by(node) (kube_pod_container_resource_requests{{resource="{0}"}}'
+                 ' and on(namespace,pod) (kube_pod_status_phase{{phase=~"Running|Pending"}} == 1))'
+                 ' / on(node) max by(node) (kube_node_status_allocatable{{resource="{0}"}})')
+# memory limit の見直し。7 日の最大使用量を日ごとに引き、今の limit と比べる。
+MEMORY_PEAK = ('max by(namespace,container) (max_over_time('
+               'container_memory_working_set_bytes{job="kubelet-resources",container!=""}[1d]))')
+MEMORY_LIMIT = 'max by(namespace,container) (kube_pod_container_resource_limits{resource="memory"})'
+LIMIT_WARN = .8
+OOM_KILLED = ('sum by(namespace,container) ((increase(kube_pod_container_status_restarts_total[7d]) > 0)'
+              ' and on(namespace,pod,container) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1))')
+
+
+def gib(value):
+    return f'{value / 2**30:.1f} GiB'
+
+
+def keyed(rows, key):
+    return {r.get('metric', {}).get(key, '?'): float(r['value'][1]) for r in rows}
+
+
+def capacity_report(fetch):
+    lines = ['*容量の見通し（7 日の傾向）*']
+    for prefix, key, avail_expr, size_expr in DISKS:
+        avail = keyed(fetch(avail_expr), key)
+        size = keyed(fetch(size_expr), key)
+        slope = keyed(fetch(f'deriv(({avail_expr})[7d:1h]) * 86400'), key)
+        if not avail:
+            lines.append(f'⚠ {prefix} のディスク: データなし')
+        for name in sorted(avail):
+            free, total, per_day = avail[name], size.get(name), slope.get(name)
+            if not total:
+                lines.append(f'⚠ {prefix} {html.escape(name)}: 総容量なし')
+                continue
+            ratio = free / total
+            days = free / -per_day if per_day is not None and per_day < 0 else None
+            badge = ('🔴' if ratio < .1 or (days is not None and days < 14)
+                     else '⚠' if ratio < .2 or (days is not None and days < 60) else '•')
+            trend = '傾向なし' if per_day is None else f'{per_day / 2**30:+.2f} GiB/日'
+            if days is not None:
+                trend += f'、満杯まで約 {days:.0f} 日' if days < 365 else '、満杯まで 1 年以上'
+            lines.append(f'{badge} {prefix} {html.escape(name)}: 空き {gib(free)} ({ratio:.1%}) / {trend}')
+
+    host = {}
+    for name, expr in HOST.items():
+        rows = fetch(expr)
+        host[name] = float(rows[0]['value'][1]) if rows else None
+    if host['mem_min'] is not None and host['mem_total']:
+        badge = '⚠' if host['mem_min'] < 768 * 2**20 else '•'
+        lines.append(f'{badge} ホストのメモリ: 空きの最小 {host["mem_min"] / 2**20:.0f} MiB / {gib(host["mem_total"])}')
+    else:
+        lines.append('⚠ ホストのメモリ: データなし')
+    if host['swap_max'] is not None and host['swap_io'] is not None:
+        badge = '⚠' if host['swap_io'] > SWAP_IO_WARN else '•'
+        total = f' / {gib(host["swap_total"])}' if host['swap_total'] else ''
+        lines.append(f'{badge} ホストの swap: 使用の最大 {gib(host["swap_max"])}{total}、'
+                     f'出入りの最大 {host["swap_io"]:.0f} ページ/秒（10 分平均、警告は {SWAP_IO_WARN}）')
+    if host['cpu_psi'] is not None and host['mem_psi'] is not None:
+        badge = '⚠' if host['cpu_psi'] > .25 or host['mem_psi'] > .05 else '•'
+        lines.append(f'{badge} ホストの待ち（PSI、7 日平均）: CPU {host["cpu_psi"]:.1%}、メモリ {host["mem_psi"]:.2%}')
+
+    for resource, title in (('memory', 'memory'), ('cpu', 'CPU')):
+        rows = keyed(fetch(NODE_REQUESTS.format(resource)), 'node')
+        if rows:
+            text = '、'.join(f'{html.escape(node)} {ratio:.0%}' for node, ratio in sorted(rows.items()))
+            badge = '⚠' if max(rows.values()) > .85 else '•'
+            lines.append(f'{badge} {title} requests / allocatable: {text}')
+    return lines
+
+
+def limits_report(fetch, end):
+    peaks = {}
+    for day in range(7):
+        for row in fetch(MEMORY_PEAK, end - dt.timedelta(days=day)):
+            key = (row.get('metric', {}).get('namespace', '?'), row.get('metric', {}).get('container', '?'))
+            peaks[key] = max(peaks.get(key, 0), float(row['value'][1]))
+    limits = {(r.get('metric', {}).get('namespace', '?'), r.get('metric', {}).get('container', '?')): float(r['value'][1])
+              for r in fetch(MEMORY_LIMIT, end)}
+    near = sorted(((peaks[key] / limit, key) for key, limit in limits.items()
+                   if limit > 0 and key in peaks and peaks[key] / limit >= LIMIT_WARN), reverse=True)
+    lines = [f'*memory limit の {LIMIT_WARN:.0%} 以上を使ったコンテナ（7 日の最大 / 今の limit）*']
+    if not limits or not peaks:
+        lines.append('⚠ データなし')
+    for ratio, (namespace, container) in near[:MAX_NAMES]:
+        badge = '🔴' if ratio >= .95 else '⚠'
+        lines.append(f'{badge} {html.escape(namespace)}/{html.escape(container)}: {ratio:.0%}'
+                     f'（最大 {peaks[(namespace, container)] / 2**20:.0f} MiB / limit {limits[(namespace, container)] / 2**20:.0f} MiB）')
+    if len(near) > MAX_NAMES:
+        lines.append(f'• ほか {len(near) - MAX_NAMES} 件')
+    if limits and peaks and not near:
+        lines.append('• なし')
+    oom = sorted('/'.join((r.get('metric', {}).get('namespace', '?'), r.get('metric', {}).get('container', '?')))
+                 for r in fetch(OOM_KILLED, end) if float(r['value'][1]) > 0)
+    if oom:
+        lines.append(f'🔴 OOMKilled で再起動したコンテナ: {names_text(oom)}（limit を上げる。docs/operations.md）')
+    lines.append('使用量は 30 秒間隔の観測です。短い山は見えないので、OOMKilled があれば比率が低くても limit を上げます。')
+    return lines
+
+
 def query(base, expression, end, timeout=20):
     params = urllib.parse.urlencode({'query': expression, 'time': end.timestamp()})
     with urllib.request.urlopen(base.rstrip('/') + '/api/v1/query?' + params, timeout=timeout) as response:
@@ -232,6 +352,16 @@ def report(fetch, end):
     except Exception:
         errors.append('PVC 容量')
         lines.append('⚠ PVC 容量: 取得失敗')
+    try:
+        lines.extend(capacity_report(fetch))
+    except Exception:
+        errors.append('容量の見通し')
+        lines.append('⚠ 容量の見通し: 取得失敗')
+    try:
+        lines.extend(limits_report(fetch, end))
+    except Exception:
+        errors.append('memory limit')
+        lines.append('⚠ memory limit: 取得失敗')
     lines.append('状態は 5 分間隔、アラートは 1 分間隔の観測です（継続時間は概算）。短い異常・収集停止中の異常・欠損 condition は検出できません。'
                  '対象数は期間中に観測できたリソース数で、同名 Pod の再作成はまとめます。')
     if errors:
