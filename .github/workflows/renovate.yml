@@ -2,7 +2,7 @@ name: Renovate
 
 on:
   schedule:
-    # 毎日 JST 09:00。マージは手動。
+    # 毎日 JST 09:00。patch の多くは必須チェックが通ると auto-merge される（renovate.json）。
     - cron: "0 0 * * *"
   workflow_dispatch:
 
@@ -37,6 +37,13 @@ jobs:
             ghcr.io/renovatebot/renovate:44.166.0
       - name: Install validation toolchain
         uses: ./.github/actions/setup-toolchain
+      - name: Vendor bumped Helm charts into Renovate PRs
+        # kustomization.yaml の helmCharts の版だけが変わった PR に、同梱の charts/ を足す。
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 automation/scripts/ci/vendor-renovate-charts.py
       - name: Dispatch validation for Renovate PRs
         # GITHUB_TOKEN で作った PR のイベントは CI を起動しない。
         if: always()

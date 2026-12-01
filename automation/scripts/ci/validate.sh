@@ -78,6 +78,9 @@ fi
 log_section "GitOps references and registration"
 python3 "$ROOT_DIR/automation/scripts/ci/gitops-check.py"
 
+log_section "Vendored Helm charts"
+python3 "$ROOT_DIR/automation/scripts/ci/vendor-helm-charts.py" --check
+
 log_section "Policy checks"
 "$ROOT_DIR/automation/scripts/ci/policy-check.sh"
 

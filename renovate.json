@@ -11,11 +11,12 @@
   "enabledManagers": [
     "kubernetes",
     "argocd",
+    "kustomize",
+    "github-actions",
     "custom.regex"
   ],
   "ignorePaths": [
     "**/charts/**",
-    "**/upstream/**",
     "tasks/**",
     "automation/**"
   ],
@@ -38,7 +39,7 @@
     {
       "description": "private Harbor のアプリ配布はアプリ側 workflow が管理",
       "matchPackageNames": [
-        "/^harbor\\.qroksera\\.com\\//"
+        "/^harbor\\.(internal\\.)?qroksera\\.com\\//"
       ],
       "enabled": false
     },
@@ -114,6 +115,62 @@
         "**マージすると、ホストの `k8s-auto-upgrade.timer` が 1 時間以内（毎時 15 分）にクラスタを更新します。** API サーバーと worker の Pod が一時的に止まります。",
         "マージの前に: [CHANGELOG](https://github.com/kubernetes/kubernetes/tree/master/CHANGELOG) の Urgent Upgrade Notes と削除される API、Flannel・NGINX Gateway Fabric・ArgoCD・metrics-server が新しい版に対応しているか。手順と止まったときの対処は [docs/updates.md](https://github.com/home-lab-ksera/home-lab-k8s/blob/main/docs/updates.md#kubernetes)。"
       ]
+    },
+    {
+      "description": "GitHub Actions は tag で追従する。共通 workflow（@main）は対象外",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "home-lab-ksera/home-lab-k8s"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Harbor と RustFS の chart は同梱している。renovate.yml が PR のブランチで charts/ を取り直す",
+      "matchManagers": [
+        "kustomize"
+      ],
+      "matchDepNames": [
+        "harbor",
+        "rustfs"
+      ],
+      "prBodyNotes": [
+        "同梱の `charts/` は renovate.yml の `vendor-renovate-charts.py` が取り直します。描画結果の差分（patch が当たっているか、全コンテナの `resources`）を確かめてからマージします。Harbor は DB の migration を伴うことがあるので、先に [DB のバックアップ](https://github.com/home-lab-ksera/home-lab-k8s/blob/main/docs/postgresql.md#バックアップ) を取ります。"
+      ]
+    },
+    {
+      "description": "ArgoCD は自分自身を更新する。argocd-core は prune: false なので、不要になったリソースは手で消す",
+      "matchPackageNames": [
+        "argoproj/argo-cd"
+      ],
+      "commitMessageTopic": "ArgoCD",
+      "prBodyNotes": [
+        "`argocd-core` は `prune: false` です。リリースノートで消えたリソースを確かめ、反映後に手で消します（[docs/updates.md](https://github.com/home-lab-ksera/home-lab-k8s/blob/main/docs/updates.md#argocd)）。"
+      ]
+    },
+    {
+      "description": "patch は必須チェック（validate、platform-configs、setup-behavior）が通れば GitHub の auto-merge で入れる",
+      "matchUpdateTypes": [
+        "patch"
+      ],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
+    },
+    {
+      "description": "データを持つもの、自分自身を更新するもの、マージがそのまま適用になるものは patch でも手でマージする",
+      "matchPackageNames": [
+        "postgres",
+        "grafana/loki",
+        "grafana/grafana",
+        "/^victoriametrics\\//",
+        "argoproj/argo-cd",
+        "harbor",
+        "rustfs",
+        "kubernetes/kubernetes"
+      ],
+      "automerge": false
     }
   ],
   "customManagers": [
@@ -129,6 +186,24 @@
       "depNameTemplate": "kubernetes/kubernetes",
       "datasourceTemplate": "github-releases",
       "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "ArgoCD 本体。platform-deploy.sh も同じファイルから版を読む",
+      "managerFilePatterns": [
+        "/^manifests/platform/argocd-config/upstream/kustomization\\.yaml$/"
+      ],
+      "matchStrings": [
+        "https://raw\\.githubusercontent\\.com/argoproj/argo-cd/(?<currentValue>v\\d+\\.\\d+\\.\\d+)/manifests/install\\.yaml"
+      ],
+      "depNameTemplate": "argoproj/argo-cd",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver"
     }
-  ]
+  ],
+  "kustomize": {
+    "managerFilePatterns": [
+      "/^manifests/platform/(harbor|rustfs)/kustomization\\.yaml$/"
+    ]
+  }
 }

@@ -2,32 +2,49 @@
 
 | 対象 | 方法 |
 |---|---|
-| 公開イメージ、外部の Helm chart | Renovate の PR を手でマージ |
+| 公開イメージ、外部の Helm chart、GitHub Actions | Renovate の PR。patch の多くは自動マージ（下記） |
 | PostgreSQL | minor は Renovate、major は手作業 |
-| Harbor、RustFS の chart | 手作業 |
-| ArgoCD、Gateway API の CRD | 手作業 |
+| Harbor、RustFS の chart | Renovate の PR を手でマージ（chart は workflow が取り直す） |
+| ArgoCD | Renovate の PR を手でマージ |
+| Gateway API の CRD | 手作業 |
 | 自作アプリのイメージ | 自動（[アプリ配布](app-delivery.md)） |
 | アプリのリポジトリの依存 | 各リポジトリの Renovate の PR |
 | Kubernetes | Renovate の PR をマージすると、ホストの timer が自動で適用（下記） |
 | containerd | スクリプト（下記） |
 | ホストの OS | unattended-upgrades。再起動は手作業（[日常運用](operations.md#ホストを再起動したあと)） |
 
-自動でマージされる更新はありません。Kubernetes だけは、マージがそのままクラスタへの適用になります。
+自動でマージされるのは、データを持たないものの patch だけです。Kubernetes は、マージがそのままクラスタへの適用になります。
 
 ## Renovate（このリポジトリ）
 
 [renovate.yml](../.github/workflows/renovate.yml) が毎日 09:00 JST に動き、[renovate.json](../renovate.json) の設定で PR を作ります。
 
-- 対象は `manifests/` のコンテナイメージと、bootstrap の Application が指す Helm chart の版です。
+- 対象は `manifests/` のコンテナイメージ、bootstrap の Application が指す Helm chart、Harbor と RustFS の同梱 chart、ArgoCD 本体、`.github/` の GitHub Actions です。
 - 公開から 3 日待ちます。同時に開く PR は 3 件までです。
 - major の更新は、Dependency Dashboard（issue）でチェックを入れてから PR が作られます。
 - Loki と Alloy、VictoriaMetrics と vmalert、PostgreSQL は、それぞれ 1 つの PR にまとまります。
 - [kubernetes-version.txt](../kubernetes-version.txt)（Kubernetes の版）も対象です。minor は 1 つずつ PR になり、公開から 7 日待ちます。
-- `targetRevision: HEAD`、自作イメージの `latest`、同梱した chart、upstream の取り込み、`automation/` は対象外です。
-  GitHub Actions の版も更新しません。
+- `targetRevision: HEAD`、自作イメージの `latest`、Gateway API の CRD、共通 workflow（`@main`）、`automation/` は対象外です。
 
 Renovate の PR には、workflow が検証を明示的に起動します（[dispatch-renovate-validation.py](../automation/scripts/ci/dispatch-renovate-validation.py)）。
 検証が最新の commit で通っていることを見てからマージします。
+
+Harbor と RustFS の chart の PR では、Renovate が版だけを書き換えます。同じ workflow が [vendor-renovate-charts.py](../automation/scripts/ci/vendor-renovate-charts.py) で
+同梱の `charts/<name>-<版>/` を取り直して PR に push してから、検証を起動します。手で取り直すときは `python3 automation/scripts/ci/vendor-helm-charts.py` です。
+
+### 自動マージ
+
+patch の PR は、Renovate が GitHub の auto-merge を有効にして作り、必須チェック（`validate`、`platform-configs`、`setup-behavior`）が通るとそのままマージされます。
+公開から 3 日待つ設定は自動マージにも効きます。
+
+次のものは patch でも手でマージします（[renovate.json](../renovate.json) の最後の packageRule）。
+
+- データを持つもの: PostgreSQL、Loki（logging stack の PR ごと）、VictoriaMetrics と vmalert、Grafana、Harbor、RustFS
+- 自分自身を更新するもの: ArgoCD
+- マージがそのまま適用になるもの: Kubernetes
+
+自動マージを止めたいときは、Dependency Dashboard の issue か PR で auto-merge を外すか、該当のパッケージを最後の packageRule に足します。
+自動でマージされた更新も、壊れていれば Slack のアラートで分かります。戻すときは、その commit を revert する PR を作ります。
 
 ### マージの前に見ること
 
@@ -60,10 +77,10 @@ kubectl -n database exec postgresql-0 -- psql -U postgres -Atc 'show server_vers
 
 ## Harbor、RustFS の chart
 
-chart は `manifests/platform/<name>/charts/` に同梱しています。
+chart は `manifests/platform/<name>/charts/` に同梱しています。通常は Renovate の PR を確かめてマージします。手で上げるときの手順です。
 
 1. `kustomization.yaml` の `helmCharts[].version` を上げる。
-2. 古い `charts/<name>-<旧版>/` を消し、`kustomize build --enable-helm manifests/platform/<name>` を実行して新しい版を取得する。
+2. `python3 automation/scripts/ci/vendor-helm-charts.py` で新しい版を取得し、古い版を消す（CI は `--check` で食い違いを落とす）。
 3. 描画結果の差分を見る。特に、patch が当たっているか（Harbor の DB 待機、ConfigMap）、`resources` が全コンテナに残っているか。
 4. `make validate` を通し、PR にする。
 
@@ -72,7 +89,7 @@ RustFS は更新時に必ず止まります。
 
 ## ArgoCD
 
-[upstream/kustomization.yaml](../manifests/platform/argocd-config/upstream/kustomization.yaml) の URL の版を書き換えます。
+Renovate が [upstream/kustomization.yaml](../manifests/platform/argocd-config/upstream/kustomization.yaml) の URL の版を上げる PR を作ります。手でマージします。
 ArgoCD が自分自身を更新するので、bootstrap の再実行は要りません。
 [platform-deploy.sh](../automation/platform/platform-deploy.sh) は同じファイルから版を読むため、別に直すところはありません。
 
