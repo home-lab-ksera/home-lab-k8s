@@ -1,0 +1,61 @@
+rule_files:
+  - ../../../manifests/platform/observability/config/alert-rules.yaml
+evaluation_interval: 1m
+tests:
+  - name: limit に近いメモリ、OOMKilled、requests の偏り
+    interval: 1m
+    input_series:
+      - series: container_memory_working_set_bytes{job="kubelet-resources",namespace="apps",pod="p",container="app",node="n"}
+        values: 950+0x60
+      - series: kube_pod_container_resource_limits{resource="memory",namespace="apps",pod="p",container="app",unit="byte"}
+        values: 1000+0x60
+      - series: container_memory_working_set_bytes{job="kubelet-resources",namespace="apps",pod="q",container="calm",node="n"}
+        values: 100+0x60
+      - series: kube_pod_container_resource_limits{resource="memory",namespace="apps",pod="q",container="calm",unit="byte"}
+        values: 1000+0x60
+      - series: kube_pod_container_status_restarts_total{namespace="apps",pod="p",container="app"}
+        values: 0+0x30 1+0x30
+      - series: kube_pod_container_status_last_terminated_reason{namespace="apps",pod="p",container="app",reason="OOMKilled"}
+        values: _x30 1+0x30
+      - series: kube_pod_container_resource_requests{resource="memory",namespace="apps",pod="p",container="app",node="n",unit="byte"}
+        values: 900+0x90
+      - series: kube_pod_status_phase{namespace="apps",pod="p",phase="Running"}
+        values: 1+0x90
+      - series: kube_node_status_allocatable{resource="memory",node="n",unit="byte"}
+        values: 1000+0x90
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: ContainerMemoryNearLimit
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: apps
+              pod: p
+              container: app
+            exp_annotations:
+              summary: "apps/app のメモリが limit の 90% を超えています（95%）。limit を見直してください"
+      - eval_time: 35m
+        alertname: ContainerOOMKilled
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: apps
+              pod: p
+              container: app
+            exp_annotations:
+              summary: "apps/app が OOMKilled で再起動しました。グラフに山が見えなくても memory limit を上げてください"
+      - eval_time: 20m
+        alertname: ContainerOOMKilled
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: NodeRequestsHigh
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: NodeRequestsHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              node: n
+              resource: memory
+            exp_annotations:
+              summary: "Node n の memory requests が allocatable の 90% です。新しい Pod が入らなくなる前に見直してください"

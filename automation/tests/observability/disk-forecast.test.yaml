@@ -40,7 +40,7 @@ tests:
               instance: ksera-T100
               mountpoint: /mnt/k8s-storage
             exp_annotations:
-              summary: "ホストの /mnt/k8s-storage が今の減り方だと 2 週間以内に埋まります。週次レポートの容量の見通しを確認してください"
+              summary: "ホストの /mnt/k8s-storage が今の減り方だと 2 週間以内に埋まります。Grafana の「振り返り」で減り方を確認してください"
       - eval_time: 4d
         alertname: KubernetesNodeDiskFillingUp
         exp_alerts:

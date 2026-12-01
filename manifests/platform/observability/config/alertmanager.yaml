@@ -1,7 +1,7 @@
 global:
   resolve_timeout: 5m
 route:
-  # warning は Slack に送らない。週次レポートか vmalert / Alertmanager の画面で見る。
+  # どれにも当たらないもの（severity なしなど）は送らない。
   receiver: discard
   group_by: [alertname, namespace]
   group_wait: 30s
@@ -16,6 +16,22 @@ route:
       repeat_interval: 1m
     - receiver: slack
       matchers: [severity="critical"]
+    # warning は、毎朝 09:00〜09:30 の間にだけ、発火中のものを 1 通にまとめて送る。
+    # 窓の外で発火したものは翌朝に届く。23 時間は、翌朝の窓の最初の評価で送るため（24 時間だと窓の後ろへずれうる）。
+    - receiver: slack-digest
+      matchers: [severity="warning"]
+      group_by: [severity]
+      group_wait: 1m
+      group_interval: 5m
+      repeat_interval: 23h
+      active_time_intervals: [morning-digest]
+time_intervals:
+  - name: morning-digest
+    time_intervals:
+      - times:
+          - start_time: "09:00"
+            end_time: "09:30"
+        location: Asia/Tokyo
 receivers:
   - name: discard
   - name: heartbeat
@@ -34,3 +50,14 @@ receivers:
           *{{ .Labels.severity }}* / {{ .Labels.cluster }} {{ .Labels.namespace }}
           {{ .Annotations.summary }}
           {{ end }}
+  - name: slack-digest
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/webhook-url
+        send_resolved: false
+        title: '[warning] 発火中 {{ len .Alerts.Firing }} 件'
+        title_link: ''
+        text: |-
+          {{ range .Alerts.Firing }}
+          • *{{ .Labels.alertname }}* {{ .Labels.namespace }} — {{ .Annotations.summary }}
+          {{ end }}
+          7 日の振り返りは Grafana の「振り返り」ダッシュボード。
