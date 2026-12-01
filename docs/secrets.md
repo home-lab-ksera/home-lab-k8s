@@ -23,7 +23,6 @@ flowchart LR
 | | `image-updater-git`、`image-updater-harbor`（argocd） | `image_updater.git_ssh_private_key`、`harbor.image_updater_username` / `_password` |
 | `harbor/` | `harbor-admin-secret`（harbor） | `harbor.admin_password` |
 | | `harbor-internal-secret`（harbor） | `harbor.core_secret` ほか（下記） |
-| | `harbor-robot-secrets`（harbor） | `harbor.image_updater_password`（Robot Account の secret を揃える） |
 | | `harbor-registry`（sandbox、argocd、default） | `harbor.admin_password`（イメージの pull 用） |
 | `networking/` | `cloudflare-api-token`（cert-manager） | `dns-01` |
 | | `operator-oauth`（tailscale） | `tailscale.client_id` / `client_secret` |

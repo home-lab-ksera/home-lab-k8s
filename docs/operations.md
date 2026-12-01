@@ -29,7 +29,6 @@ kubectl get events -A --sort-by='.lastTimestamp' | tail -20
 
 | CronJob | 時刻（JST） | 内容 |
 |---|---|---|
-| harbor / `harbor-config` | 毎日 02:40 | Harbor の project・保持ルール・GC・Robot Account を宣言に揃える |
 | database / `postgresql-backup` | 毎日 03:00 | DB の dump |
 | database / `postgresql-restore-drill` | 日曜 04:30 | 最新の dump の復元訓練 |
 | observability / `weekly-observability-report` | 月曜 09:00 | 週次レポートを Slack へ |
