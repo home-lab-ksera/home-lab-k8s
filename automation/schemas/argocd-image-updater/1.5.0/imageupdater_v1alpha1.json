@@ -28,7 +28,6 @@
                     "type": "string"
                   },
                   "forceUpdate": {
-                    "default": false,
                     "description": "ForceUpdate specifies whether updates should be forced.\nThis acts as the default if not overridden.",
                     "type": "boolean"
                   },
@@ -53,8 +52,7 @@
                     "type": "string"
                   },
                   "updateStrategy": {
-                    "default": "semver",
-                    "description": "UpdateStrategy defines the update strategy to apply.\nExamples: \"semver\", \"latest\", \"digest\", \"name\".\nThis acts as the default if not overridden at a more specific level.",
+                    "description": "UpdateStrategy defines the update strategy to apply.\nExamples: \"semver\", \"newest-build\", \"alphabetical\", \"digest\", \"calver\".\nThis acts as the default if not overridden at a more specific level.",
                     "type": "string"
                   }
                 },
@@ -78,7 +76,6 @@
                           "type": "string"
                         },
                         "forceUpdate": {
-                          "default": false,
                           "description": "ForceUpdate specifies whether updates should be forced.\nThis acts as the default if not overridden.",
                           "type": "boolean"
                         },
@@ -103,8 +100,7 @@
                           "type": "string"
                         },
                         "updateStrategy": {
-                          "default": "semver",
-                          "description": "UpdateStrategy defines the update strategy to apply.\nExamples: \"semver\", \"latest\", \"digest\", \"name\".\nThis acts as the default if not overridden at a more specific level.",
+                          "description": "UpdateStrategy defines the update strategy to apply.\nExamples: \"semver\", \"newest-build\", \"alphabetical\", \"digest\", \"calver\".\nThis acts as the default if not overridden at a more specific level.",
                           "type": "string"
                         }
                       },
@@ -337,6 +333,14 @@
                       "pullRequest": {
                         "description": "PullRequest configures creation of pull requests when writing back image updates to Git.\nWhen set, the controller opens a PR instead of pushing to the branch.\nIf not specified write back config method is `git`.",
                         "properties": {
+                          "azuredevops": {
+                            "description": "AzureDevOps configures PR creation via the Azure DevOps API.",
+                            "type": "object"
+                          },
+                          "gitea": {
+                            "description": "Gitea configures PR creation via the Gitea API (also used for Forgejo).",
+                            "type": "object"
+                          },
                           "github": {
                             "description": "GitHub configures PR creation via the GitHub API.",
                             "type": "object"
@@ -344,13 +348,24 @@
                           "gitlab": {
                             "description": "GitLab configures MR creation via the GitLab API.",
                             "type": "object"
+                          },
+                          "labels": {
+                            "description": "Labels to apply to the created pull/merge request.\nGitLab sets them on creation; GitHub, Azure DevOps and Gitea apply them\nin follow-up API calls, so a labelling failure does not fail the update.",
+                            "items": {
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "maxItems": 100,
+                            "type": "array",
+                            "x-kubernetes-list-type": "atomic"
                           }
                         },
                         "type": "object",
                         "x-kubernetes-validations": [
                           {
-                            "message": "Exactly one of github or gitlab must be set",
-                            "rule": "(has(self.github) ? 1 : 0) + (has(self.gitlab) ? 1 : 0) == 1"
+                            "message": "Exactly one of github, gitlab, azuredevops, or gitea must be set",
+                            "rule": "(has(self.github) ? 1 : 0) + (has(self.gitlab) ? 1 : 0) + (has(self.azuredevops) ? 1 : 0) + (has(self.gitea) ? 1 : 0) == 1"
                           }
                         ]
                       },
@@ -400,7 +415,6 @@
               "type": "string"
             },
             "forceUpdate": {
-              "default": false,
               "description": "ForceUpdate specifies whether updates should be forced.\nThis acts as the default if not overridden.",
               "type": "boolean"
             },
@@ -425,8 +439,7 @@
               "type": "string"
             },
             "updateStrategy": {
-              "default": "semver",
-              "description": "UpdateStrategy defines the update strategy to apply.\nExamples: \"semver\", \"latest\", \"digest\", \"name\".\nThis acts as the default if not overridden at a more specific level.",
+              "description": "UpdateStrategy defines the update strategy to apply.\nExamples: \"semver\", \"newest-build\", \"alphabetical\", \"digest\", \"calver\".\nThis acts as the default if not overridden at a more specific level.",
               "type": "string"
             }
           },
@@ -480,6 +493,14 @@
                 "pullRequest": {
                   "description": "PullRequest configures creation of pull requests when writing back image updates to Git.\nWhen set, the controller opens a PR instead of pushing to the branch.\nIf not specified write back config method is `git`.",
                   "properties": {
+                    "azuredevops": {
+                      "description": "AzureDevOps configures PR creation via the Azure DevOps API.",
+                      "type": "object"
+                    },
+                    "gitea": {
+                      "description": "Gitea configures PR creation via the Gitea API (also used for Forgejo).",
+                      "type": "object"
+                    },
                     "github": {
                       "description": "GitHub configures PR creation via the GitHub API.",
                       "type": "object"
@@ -487,13 +508,24 @@
                     "gitlab": {
                       "description": "GitLab configures MR creation via the GitLab API.",
                       "type": "object"
+                    },
+                    "labels": {
+                      "description": "Labels to apply to the created pull/merge request.\nGitLab sets them on creation; GitHub, Azure DevOps and Gitea apply them\nin follow-up API calls, so a labelling failure does not fail the update.",
+                      "items": {
+                        "maxLength": 255,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "maxItems": 100,
+                      "type": "array",
+                      "x-kubernetes-list-type": "atomic"
                     }
                   },
                   "type": "object",
                   "x-kubernetes-validations": [
                     {
-                      "message": "Exactly one of github or gitlab must be set",
-                      "rule": "(has(self.github) ? 1 : 0) + (has(self.gitlab) ? 1 : 0) == 1"
+                      "message": "Exactly one of github, gitlab, azuredevops, or gitea must be set",
+                      "rule": "(has(self.github) ? 1 : 0) + (has(self.gitlab) ? 1 : 0) + (has(self.azuredevops) ? 1 : 0) + (has(self.gitea) ? 1 : 0) == 1"
                     }
                   ]
                 },

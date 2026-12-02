@@ -1,7 +1,7 @@
 # Image Updater の検証スキーマ
 
-`1.3.2/imageupdater_v1alpha1.json` は公式 Helm chart `argocd-image-updater` 1.3.2
-（appVersion v1.3.1）の CRD から抽出した `openAPIV3Schema` です。
+`1.5.0/imageupdater_v1alpha1.json` は公式 Helm chart `argocd-image-updater` 1.5.0
+（appVersion v1.5.0）の CRD から抽出した `openAPIV3Schema` です。
 旧版用の汎用 CRD カタログと異なり、`spec.namespace` はありません。
 
 取得元: https://argoproj.github.io/argo-helm （chart: argocd-image-updater）
