@@ -173,6 +173,7 @@ make upgrade-safe
 `upgrade-safe` の順序:
 
 1. 事前ゲート [cluster-check.sh](../automation/scripts/cluster-check.sh): Node の Ready、異常な Pod、ArgoCD の状態（失敗したら 30 秒おきに 3 回まで再試行）
+   - 終わらない Job など Progressing が平常の Application は、annotation `health-gate: allow-progressing` で通す（今は oci-always-free）
 2. etcd の snapshot
 3. control-plane: kubeadm → `kubeadm upgrade plan` / `apply` → kubelet と kubectl
 4. worker を 1 台ずつ（control-plane のラベルがないノード）: drain（10 分で打ち切り）→ kubeadm → `kubeadm upgrade node` → kubelet と kubectl → uncordon

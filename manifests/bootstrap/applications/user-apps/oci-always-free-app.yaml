@@ -7,6 +7,8 @@ metadata:
     - resources-finalizer.argocd.argoproj.io
   annotations:
     argocd.argoproj.io/sync-wave: "12"
+    # 空き枠を待ち続ける Job なので Progressing が平常。健全性ゲート（cluster-check.sh）はこれを異常としない。
+    health-gate: allow-progressing
 spec:
   project: apps
   source:

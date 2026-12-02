@@ -38,6 +38,8 @@ if [[ -z "$package_version" ]]; then
 fi
 packages=()
 for package in "$@"; do packages+=("${package}=${package_version}"); done
+# cri-tools（crictl）は kubeadm 1.36.6 から依存に含まれないので、明示して入れる（autoremove で消えないよう手動の扱いになる）
+if [[ " $* " == *" kubeadm "* ]]; then packages+=(cri-tools); fi
 apt-get install -y --allow-change-held-packages "${packages[@]}"
 # unattended-upgrades や手作業の apt upgrade で版が動かないよう固定する
 apt-mark hold "$@"
