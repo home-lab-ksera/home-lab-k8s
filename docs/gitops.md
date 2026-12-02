@@ -1,7 +1,7 @@
 # GitOps
 
 クラスタ内のリソースは、このリポジトリの `main` を ArgoCD が同期して作ります。
-[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 37 個の child Application を作り、各 Application が実際のリソースを管理します。
+[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 41 個の child Application を作り、各 Application が実際のリソースを管理します。
 
 ## マニフェストの配置
 

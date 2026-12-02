@@ -87,7 +87,7 @@ kustomize build --enable-helm manifests/<path> >/dev/null     # 手元で描画�
 
 - 新しい CRD や PriorityClass を参照する変更は、定義した Application より先に同期されると失敗します。
   定義側の Application を Refresh して同期させれば、自動で再試行されます。
-- PreSync の migration Job が失敗すると、そのアプリの同期は止まります。Job（`api-hub-migration`、`hitomi-migration`、`media-migration`）のログを見ます。
+- PreSync の migration Job が失敗すると、そのアプリの同期は止まります。Job（`api-hub-migration`、`cooklog-migration`、`hitomi-migration`、`media-migration`）のログを見ます。
 - 手で直したリソースは selfHeal で戻ります。直すなら Git を直します。
 
 ## URL

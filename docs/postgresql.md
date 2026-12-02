@@ -140,7 +140,7 @@ kubectl -n database logs -f job/<作った Job の名前>
 
 ## 復元
 
-1. DB に書き込むものを止める（api-hub、hitomi-outbox、media-api、media-worker、Harbor。CronJob は suspend）。
+1. DB に書き込むものを止める（api-hub、cooklog、hitomi-outbox、media-api、media-worker、Harbor。CronJob は suspend）。
    ArgoCD の selfHeal が戻すため、対象の Application の自動同期を一時的に止めるか、Git で replica を 0 にします。
 2. 使う dump を選ぶ。
 3. 復元する。dump は `--clean --if-exists` 付きで、既存の DB を作り直します。

@@ -12,7 +12,8 @@ kubectl get pods -A | grep -vE 'Running|Completed'
 kubectl get events -A --sort-by='.lastTimestamp' | tail -20
 ```
 
-正常な状態は、Node が Ready、38 個の Application がすべて Synced / Healthy、Slack で発火中のアラートがないことです。
+正常な状態は、Node が Ready、42 個の Application（root の `bootstrap-root` を含む）がすべて Synced / Healthy、Slack で発火中のアラートがないことです。
+oci-always-free だけは、枠の確保が終わるまで Progressing が平常です（[oci-always-free](apps.md#oci-always-free)）。
 
 目的別の確認先:
 
@@ -36,6 +37,9 @@ kubectl get events -A --sort-by='.lastTimestamp' | tail -20
 | sandbox / `hitomi-pdf-monitor` | 00:50、07:50 | メディアの取得計画 |
 | sandbox / `media-reconcile` | 毎時 20 分 | 期限の整理 |
 | sandbox / `media-verify-objects` | 毎日 04:40 | S3 の実在確認 |
+| sandbox / `home-camera-summary` | 毎日 09:30 | 前の晩の動きの区間を Slack へ |
+| sandbox / `market-collector-sp500` | 火〜土 07:30 | S&P500 の構成銘柄と日足 |
+| sandbox / `market-collector-nikkei225` | 月〜金 17:30 | 日経225 の構成銘柄と日足 |
 
 このほか、Harbor の保持ルール（03:00）と GC（03:30）が Harbor の中で動きます。
 

@@ -2,7 +2,7 @@
 
 ## 前提
 - 応答・コードコメントは日本語を優先。
-- 実行フローの正は `Makefile` と `automation/scripts/run.sh`。`automation/*/README.md` には旧手順が残るため、挙動確認はスクリプトを優先する。
+- 実行フローの正は `Makefile` と `automation/scripts/run.sh`。`automation/*/README.md` と食い違ったらスクリプトを優先し、README を直す。
 - GitOps が正。Kubernetes リソース変更は原則 `manifests/`、`automation/` はローカル bootstrap / 運用スクリプト用。
 - `tasks/` には進行中の計画を置く（なければ空）。計画には未実装の path や名前が含まれる場合がある。実装や挙動確認では現行 repo の実体を優先し、その計画の作業をするときだけ計画の文脈を使う。終わった計画は消す（経緯は git の履歴に残る）。
 
@@ -30,12 +30,12 @@
 - 全体/個別: `make all`, `make phase1`, `make phase2`, `make bootstrap`, `make phase5`。
 - 保守: `make recover`, `make upgrade-safe`, `make containerd NODE=<node> VERSION=<版>`
 - Kubernetes の版は `kubernetes-version.txt` だけが正（Renovate が PR、マージ後にホストの `k8s-auto-upgrade.timer` が `upgrade-safe` を自動実行）。worker はクラスタのノード一覧から求める。
-- `make add-runner REPO=<name>` は GitHub-hosted runner + Tailscale OIDC の workflow を生成する。GitHub API で公開範囲・既定ブランチを取得し、private repo は4つの repository Secrets を非表示入力または環境変数から登録する。生成されるのは共通 workflow `.github/workflows/publish-harbor.yml` を呼ぶ雛形で、各アプリリポジトリに commit する（このリポジトリでは追跡しない）。クラスタ内 runner（ARC）は撤去済みで、ScaleSet / runner group 設定は不要。
+- `make add-runner REPO=<name>` は GitHub-hosted runner + Tailscale OIDC の workflow を生成する。GitHub API で公開範囲・既定ブランチを取得し、private repo は4つの repository Secrets を非表示入力または環境変数から登録する。生成されるのは共通 workflow `.github/workflows/publish-harbor.yml` を呼ぶ雛形で、各アプリリポジトリに commit する（このリポジトリでは追跡しない）。
 - `make all` と `make phase1` は `sudo` 前提。`make all` は `phase1 -> phase2 -> bootstrap -> phase5` の順に実行する。実行ログは `automation/run.log`。
 
 ## 検証
 - CI 相当: `automation/scripts/ci/validate.sh`
-- `validate.sh` は actionlint、setup / 監視レポート / GitOps 検証の回帰テスト、shellcheck、yamllint、GitOps 参照・登録チェック、policy check、全 `manifests/**/kustomization.yaml` の Kustomize + kubeconform、consistency check を実行する。
+- `validate.sh` は actionlint、setup / 監視レポート / GitOps 検証 / PostgreSQL の回帰テスト、アラートルールの `promtool test rules`、shellcheck、yamllint、GitOps 参照・登録チェック、全 `manifests/**/kustomization.yaml` の Kustomize + kubeconform、admission policy の検査（kyverno CLI）、consistency check を実行する。
 - `automation/scripts/ci/gitops-check.py` はローカル Application の HEAD / source path / directory.include と、アプリの所有定義・bootstrap Kustomize への登録漏れを検証する。directory.include は現行構成の単一ファイル指定のみ対応。
 - 個別確認: `shellcheck -S error -x automation/scripts/<file>.sh`, `yamllint -f parsable -c .yamllint.yml manifests/<dir-or-file>`, `kustomize build manifests/<kustomize-dir>`
 - `make phase5` は既定で `k8suser@192.168.122.10` に SSH し、`/etc/kubernetes/admin.conf` をローカル `~/.kube/config` に同期してから検証する。CI または `VERIFY_SKIP_SSH=true` ではライブ検証をスキップして終了する。
