@@ -70,7 +70,7 @@ kubectl -n <namespace> describe externalsecret <name>
 
 | 対象 | 再起動のきっかけ |
 |---|---|
-| api-hub、hitomi-outbox、media-api、media-worker、home-camera | 参照しているすべての Secret / ConfigMap（`reloader.stakater.com/auto`） |
+| api-hub、cooklog、hitomi-outbox、media-api、media-worker、home-camera | 参照しているすべての Secret / ConfigMap（`reloader.stakater.com/auto`） |
 | Alertmanager | `alertmanager-slack`、`alertmanager-heartbeat` |
 | Grafana | `grafana-postgresql` |
 | PostgreSQL | `postgresql-server-tls`（サーバー証明書の更新、年 1 回） |

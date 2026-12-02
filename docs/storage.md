@@ -27,6 +27,7 @@ PVC の要求サイズは上限ではありません。local-path も NFS も、
 | rustfs / `rustfs-logs` | nfs-external | 10Gi | RustFS のログ |
 | sandbox / `home-camera-spool` | nfs-external | 100Gi | 送信前の録画 |
 | sandbox / `nature-remo-data` | nfs-external | 1Gi | 登録したリモコン信号 |
+| sandbox / `oci-always-free-state` | nfs-external | 1Gi | OCI の作成記録・ロック（[oci-always-free](apps.md#oci-always-free)） |
 
 ## データの保護
 

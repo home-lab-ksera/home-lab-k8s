@@ -201,7 +201,7 @@ API・取り込みの規則・Slack の設定は [cookLog の README](https://gi
 
 [DB の復元](postgresql.md#復元) をしたら、次を確認します。
 
-1. api-hub、hitomi、media の migration Job が成功している。
+1. api-hub、cooklog、hitomi、media の migration Job が成功している。
 2. 各キューの状態を Grafana か VMUI で見る（[キューの監視](observability.md#アプリのキュー)）。
 3. 通知の sending / uncertain を一括で pending に戻したり、全件を再送したりしない。DB が巻き戻った分の重複通知は許容します。
 4. home-camera の spool と S3 は DB と無関係なので、触りません。

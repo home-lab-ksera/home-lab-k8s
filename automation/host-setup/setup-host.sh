@@ -1,5 +1,5 @@
 #!/bin/bash
-# Phase 1: Ubuntu 24.04 のホストに、VM と Kubernetes の構築に要るものを入れる。
+# Phase 1: Ubuntu のホストに、VM と Kubernetes の構築に要るものを入れる。
 #   QEMU/KVM と libvirt、Terraform（VM の構築）、Docker（検証の toolchain）、kubectl（kubernetes-version.txt の minor）
 set -euo pipefail
 
