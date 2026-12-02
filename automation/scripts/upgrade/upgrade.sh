@@ -17,37 +17,12 @@ control_plane="$(control_plane_ip)"
 cp_ssh=()
 k8s_ssh cp_ssh "$control_plane"
 
-# ノードの APT を目標の minor に向け、指定したパッケージを目標の版で入れて固定する。
-# 使い方: install_packages <IP> <package...>
+# ノードで node-packages.sh を実行する。使い方: install_packages <IP> <package...>
 install_packages() {
   local node_ssh=()
   k8s_ssh node_ssh "$1"
   shift
-  "${node_ssh[@]}" "sudo bash -s -- ${target#v} $(kubernetes_minor "$target") $*" <<'REMOTE'
-set -euo pipefail
-version="$1" minor="$2"
-shift 2
-echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v${minor}/deb/ /" \
-  >/etc/apt/sources.list.d/kubernetes.list
-apt-get update -y
-# apt の版は 1.36.0-1.1 のように後ろに番号が付く
-package_version="$(apt-cache madison "$1" | awk -F'|' -v v="${version}-" '{gsub(/ /, "", $2)} index($2, v) == 1 {print $2; exit}')"
-if [[ -z "$package_version" ]]; then
-  echo "$1 ${version} が pkgs.k8s.io にありません" >&2
-  exit 1
-fi
-packages=()
-for package in "$@"; do packages+=("${package}=${package_version}"); done
-# cri-tools（crictl）は kubeadm 1.36.6 から依存に含まれないので、明示して入れる（autoremove で消えないよう手動の扱いになる）
-if [[ " $* " == *" kubeadm "* ]]; then packages+=(cri-tools); fi
-apt-get install -y --allow-change-held-packages "${packages[@]}"
-# unattended-upgrades や手作業の apt upgrade で版が動かないよう固定する
-apt-mark hold "$@"
-if [[ " $* " == *" kubelet "* ]]; then
-  systemctl daemon-reload
-  systemctl restart kubelet
-fi
-REMOTE
+  "${node_ssh[@]}" "sudo bash -s -- ${target#v} $(kubernetes_minor "$target") $*" <"$UPGRADE_DIR/node-packages.sh"
 }
 
 log_status "=== Kubernetes upgrade: ${target} ==="
