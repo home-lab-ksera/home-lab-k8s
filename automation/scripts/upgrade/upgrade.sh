@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # クラスタを kubernetes-version.txt の版に上げる（kubeadm の手順）。前後の健全性ゲートは run.sh upgrade-safe が行う。
 #   1. etcd の snapshot と kubeadm upgrade plan
-#   2. control-plane: kubeadm → kubeadm upgrade apply → kubelet/kubectl
+#   2. control-plane: kubeadm → kubeadm upgrade apply → kubelet/kubectl → API の応答を待つ
 #   3. worker を 1 台ずつ: drain → kubeadm → kubeadm upgrade node → kubelet/kubectl → uncordon
 #   4. apiserver と全ノードの kubelet が目標の版か確かめる
 set -euo pipefail
@@ -25,6 +25,19 @@ install_packages() {
   "${node_ssh[@]}" "sudo bash -s -- ${target#v} $(kubernetes_minor "$target") $*" <"$UPGRADE_DIR/node-packages.sh"
 }
 
+# control-plane の kubelet を入れ替えると、API サーバーの static Pod も作り直されて数十秒応答しない。
+# 次の kubectl の前に、/readyz が通るまで待つ（5 分まで）。
+wait_for_api() {
+  local deadline=$((SECONDS + 300))
+  until cp_kubectl get --raw /readyz >/dev/null 2>&1; do
+    if (( SECONDS >= deadline )); then
+      log_error "Kubernetes API が 5 分たっても応答しません"
+      return 1
+    fi
+    sleep 5
+  done
+}
+
 log_status "=== Kubernetes upgrade: ${target} ==="
 
 log_status "etcd の snapshot を取得中..."
@@ -41,6 +54,8 @@ install_packages "$control_plane" kubeadm
 "${cp_ssh[@]}" "sudo kubeadm upgrade plan ${target}"
 "${cp_ssh[@]}" "sudo kubeadm upgrade apply ${target} -y"
 install_packages "$control_plane" kubelet kubectl
+log_status "kubelet の再起動後、API サーバーの応答を待っています..."
+wait_for_api
 
 # worker は control-plane のラベルがないノード。IP はノードの InternalIP を使う。
 workers="$(cp_kubectl "get nodes -l '!node-role.kubernetes.io/control-plane' -o jsonpath='{range .items[*]}{.metadata.name} {.status.addresses[?(@.type==\"InternalIP\")].address}{\"\\n\"}{end}'")"
