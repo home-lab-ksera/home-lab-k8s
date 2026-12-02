@@ -22,7 +22,7 @@ configMapGenerator:
 helmCharts:
   - name: rustfs
     repo: https://charts.rustfs.com
-    version: 1.0.2
+    version: 1.0.7
     releaseName: rustfs
     namespace: rustfs
     valuesFile: values.yaml
