@@ -7,7 +7,7 @@
 | Gateway API の CRD | 手作業 |
 | Flannel | Renovate がイメージの版の PR を作る。RBAC などが変わる版は、upstream の `kube-flannel.yml` を [manifest.yaml](../manifests/infrastructure/networking/flannel/manifest.yaml) に取り直す |
 | 自作アプリのイメージ | 自動（[アプリ配布](app-delivery.md)） |
-| アプリのリポジトリの依存 | 各リポジトリの Renovate の PR |
+| アプリのリポジトリの依存 | 各リポジトリの Renovate の PR。major 以外は CI が通れば自動マージ（下記） |
 | Kubernetes | Renovate の PR が自動でマージされ、ホストの timer が自動で適用（下記） |
 | containerd | スクリプト（下記） |
 | ホストの OS | unattended-upgrades。再起動は毎週日曜 05:30 に自動（[日常運用](operations.md#ホストの自動再起動)） |
@@ -91,13 +91,15 @@ ArgoCD が自分自身を更新するので、bootstrap の再実行は要りま
 
 ## アプリのリポジトリ
 
-8 つのリポジトリには Mend Renovate の GitHub App が入っていて、共通の preset を参照します。
+アプリのリポジトリには Mend Renovate の GitHub App が入っていて、共通の preset を参照します。
 
 ```json
 { "extends": ["github>home-lab-ksera/home-lab-k8s//.github/renovate/app"] }
 ```
 
-[preset](../.github/renovate/app.json) は、週 1 回、major 以外をリポジトリごとに 1 つの PR にまとめます。major は Dependency Dashboard で承認してからです。
+[preset](../.github/renovate/app.json) は、週 1 回、major 以外をリポジトリごとに 1 つの PR にまとめ、PR の CI がすべて通れば Renovate 自身がマージします。
+major は Dependency Dashboard で承認してから PR が作られ、手でマージします。
+private のリポジトリは必須チェックを設定できず、GitHub の auto-merge では CI を待たずにマージされるので、Renovate 側でマージします（`platformAutomerge: false`）。
 共通の publish workflow（`@main`）と Harbor の自作イメージは対象から外しています。
 マージすると、通常の配布の流れでクラスタに出ます。
 
