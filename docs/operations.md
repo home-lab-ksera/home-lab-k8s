@@ -61,7 +61,7 @@ kubectl -n <namespace> create job "<name>-manual-$(date +%s)" --from=cronjob/<cr
 | `KubeletServingCSRPending`（自動承認の条件に合わなかったとき） | [CSR を確かめて承認する](nodes.md#kubelet-の-serving-証明書) |
 | `ControlPlaneCertificateExpiring` | Kubernetes を upgrade するか、[証明書を更新する](nodes.md#control-plane-の証明書) |
 | `HostRebootRequired`（自動再起動が見送られ続けたとき） | Slack の `[k8s-auto-reboot]` の理由を見て、ホストを再起動する（下記） |
-| Renovate の PR（自動マージの対象外のもの） | 確認してマージする（[更新](updates.md#自動マージ)） |
+| Renovate の major の PR（自動マージの対象外） | 確認してマージする（[更新](updates.md#自動マージ)） |
 | 朝のまとめに `ContainerMemoryNearLimit`、`ContainerOOMKilled`、`NodeRequestsHigh`、`*DiskFillingUp` | [容量の考え方](nodes.md#容量の考え方)、[リソースを見直す](#リソースを見直す) |
 
 ## ホストの自動再起動

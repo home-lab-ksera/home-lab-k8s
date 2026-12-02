@@ -2,19 +2,17 @@
 
 | 対象 | 方法 |
 |---|---|
-| 公開イメージ、外部の Helm chart、GitHub Actions | Renovate の PR。patch の多くは自動マージ（下記） |
-| PostgreSQL | minor は Renovate、major は手作業 |
-| Harbor、RustFS の chart | Renovate の PR を手でマージ（chart は workflow が取り直す） |
-| ArgoCD | Renovate の PR を手でマージ |
+| 公開イメージ、外部の Helm chart（Harbor、RustFS を含む）、ArgoCD、GitHub Actions | Renovate の PR。minor・patch は自動マージ、major は手でマージ（下記） |
+| PostgreSQL | minor は Renovate の自動マージ、major は手作業（dump / restore） |
 | Gateway API の CRD | 手作業 |
 | Flannel | Renovate がイメージの版の PR を作る。RBAC などが変わる版は、upstream の `kube-flannel.yml` を [manifest.yaml](../manifests/infrastructure/networking/flannel/manifest.yaml) に取り直す |
 | 自作アプリのイメージ | 自動（[アプリ配布](app-delivery.md)） |
 | アプリのリポジトリの依存 | 各リポジトリの Renovate の PR |
-| Kubernetes | Renovate の PR をマージすると、ホストの timer が自動で適用（下記） |
+| Kubernetes | Renovate の PR が自動でマージされ、ホストの timer が自動で適用（下記） |
 | containerd | スクリプト（下記） |
 | ホストの OS | unattended-upgrades。再起動は毎週日曜 05:30 に自動（[日常運用](operations.md#ホストの自動再起動)） |
 
-自動でマージされるのは、データを持たないものの patch だけです。Kubernetes は、マージがそのままクラスタへの適用になります。
+major 以外（minor・patch）は CI が通ると自動でマージされます。データを持つもの、ArgoCD、Kubernetes も同じです。major だけは手で確かめてマージします。
 
 ## Renovate（このリポジトリ）
 
@@ -33,16 +31,13 @@ App の動きは [Renovate の画面](https://developer.mend.io/github/home-lab-
 
 ### 自動マージ
 
-patch の PR は、Renovate が GitHub の auto-merge を有効にして作り、必須チェック（`validate`、`platform-configs`、`setup-behavior`）が通るとそのままマージされます。
-公開から 3 日待つ設定は自動マージにも効きます。
+minor・patch の PR は、Renovate が GitHub の auto-merge を有効にして作り、必須チェック（`validate`、`platform-configs`、`setup-behavior`）が通るとそのままマージされます。
+公開から 3 日待つ設定は自動マージにも効きます。major は Dependency Dashboard で承認してから PR が作られ、手でマージします。
 
-次のものは patch でも手でマージします（[renovate.json](../renovate.json) の、`automerge: false` を付けた packageRule）。
+データを持つもの（PostgreSQL、Loki、VictoriaMetrics、Grafana、Harbor、RustFS）、ArgoCD、Kubernetes も、minor・patch は自動でマージされます。
+Kubernetes はマージから 1 時間以内にクラスタの更新が始まり（API サーバーの短い停止と worker の drain）、ArgoCD は `argocd-core` が `prune: false` なので、不要になったリソースを後で手で消します。
 
-- データを持つもの: PostgreSQL、Loki（logging stack の PR ごと）、VictoriaMetrics と vmalert、Grafana、Harbor、RustFS
-- 自分自身を更新するもの: ArgoCD
-- マージがそのまま適用になるもの: Kubernetes
-
-自動マージを止めたいときは、Dependency Dashboard の issue か PR で auto-merge を外すか、該当のパッケージを最後の packageRule に足します。
+自動マージを止めたいときは、Dependency Dashboard の issue か PR で auto-merge を外すか、該当のパッケージに `"automerge": false` の packageRule を足します。
 自動でマージされた更新も、壊れていれば Slack のアラートで分かります。戻すときは、その commit を revert する PR を作ります。
 
 ### マージの前に見ること
@@ -76,7 +71,7 @@ kubectl -n database exec postgresql-0 -- psql -U postgres -Atc 'show server_vers
 
 ## Harbor、RustFS の chart
 
-chart は同梱せず、ArgoCD が同期のたびに chart のリポジトリから取得します（`kustomize.buildOptions: --enable-helm`）。通常は Renovate の PR を確かめてマージします。手で上げるときの手順です。
+chart は同梱せず、ArgoCD が同期のたびに chart のリポジトリから取得します（`kustomize.buildOptions: --enable-helm`）。通常は Renovate の PR が自動でマージされます（major は手で）。手で上げるときの手順です。
 
 1. `kustomization.yaml` の `helmCharts[].version` を上げる。
 2. `kustomize build --enable-helm manifests/platform/<name>` で描画し、前の版との差分を見る（取得した chart は `charts/` に置かれ、Git には入らない）。
@@ -88,7 +83,7 @@ RustFS は更新時に必ず止まります。
 
 ## ArgoCD
 
-Renovate が [upstream/kustomization.yaml](../manifests/platform/argocd-config/upstream/kustomization.yaml) の URL の版を上げる PR を作ります。手でマージします。
+Renovate が [upstream/kustomization.yaml](../manifests/platform/argocd-config/upstream/kustomization.yaml) の URL の版を上げる PR を作ります。minor・patch は自動でマージされます。
 ArgoCD が自分自身を更新するので、bootstrap の再実行は要りません。
 [platform-deploy.sh](../automation/platform/platform-deploy.sh) は同じファイルから版を読むため、別に直すところはありません。
 
@@ -123,7 +118,7 @@ flowchart LR
 
 - [CHANGELOG](https://github.com/kubernetes/kubernetes/tree/master/CHANGELOG) の Urgent Upgrade Notes と、削除される API。
 - Flannel、NGINX Gateway Fabric、ArgoCD、metrics-server、kube-state-metrics が新しい版に対応しているか。
-- マージすると 1 時間以内に始まります。API サーバーは短く止まり、worker の Pod は drain で止まります。見ていられる時間にマージします。
+- minor・patch の PR は CI が通ると自動でマージされ、1 時間以内に始まります。API サーバーは短く止まり、worker の Pod は drain で止まります。時刻を選びたいときは PR の auto-merge を外します。
 
 ### 自動更新（ホスト）
 
