@@ -22,7 +22,7 @@ spec:
         kubernetes.io/os: linux
       containers:
         - name: hosts
-          image: busybox:1.37.0
+          image: busybox:1.38.0
           command: ["sh", "/config/reconcile-hosts.sh"]
           securityContext:
             runAsUser: 0
