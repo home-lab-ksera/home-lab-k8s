@@ -212,7 +212,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: victoria-metrics
-          image: victoriametrics/victoria-metrics:v1.154.0
+          image: victoriametrics/victoria-metrics:v1.157.0
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

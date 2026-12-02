@@ -39,7 +39,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: vmalert
-          image: victoriametrics/vmalert:v1.154.0
+          image: victoriametrics/vmalert:v1.157.0
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
