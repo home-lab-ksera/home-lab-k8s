@@ -80,15 +80,14 @@
       "overridePackageName": "ghcr.io/nginx/charts/nginx-gateway-fabric"
     },
     {
-      "description": "PostgreSQL は StatefulSet・バックアップ・Harbor の待機用クライアントを同じ版に揃える。major 更新は dump / restore が要るため自動では行わない",
+      "description": "PostgreSQL は StatefulSet・バックアップ・Harbor の待機用クライアントを同じ版に揃える。major 更新は dump / restore が要るため Dependency Dashboard の承認と手作業で行う",
       "matchManagers": [
         "kubernetes"
       ],
       "matchPackageNames": [
         "postgres"
       ],
-      "groupName": "PostgreSQL",
-      "automerge": false
+      "groupName": "PostgreSQL"
     },
     {
       "matchManagers": [
@@ -149,27 +148,14 @@
       ]
     },
     {
-      "description": "patch は必須チェック（validate、platform-configs、setup-behavior）が通れば GitHub の auto-merge で入れる",
+      "description": "major 以外（minor・patch）は必須チェック（validate、platform-configs、setup-behavior）が通れば GitHub の auto-merge で入れる。major は Dependency Dashboard で承認してから PR を作り、手でマージする",
       "matchUpdateTypes": [
+        "minor",
         "patch"
       ],
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": true
-    },
-    {
-      "description": "データを持つもの、自分自身を更新するもの、マージがそのまま適用になるものは patch でも手でマージする",
-      "matchPackageNames": [
-        "postgres",
-        "grafana/loki",
-        "grafana/grafana",
-        "/^victoriametrics\\//",
-        "argoproj/argo-cd",
-        "harbor",
-        "rustfs",
-        "kubernetes/kubernetes"
-      ],
-      "automerge": false
     },
     {
       "description": "CI の検証にだけ使う Renovate は更新が多いので、月に 1 回まとめる",
