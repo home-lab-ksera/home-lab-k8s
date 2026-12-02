@@ -23,6 +23,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y "containerd.io=${containerd_pa
   "kubelet=${kubernetes_package}" "kubeadm=${kubernetes_package}" "kubectl=${kubernetes_package}"
 # unattended-upgrades や手作業の apt upgrade で版が動かないよう固定する
 apt-mark hold containerd.io kubelet kubeadm kubectl
+apt-mark manual cri-tools
 
 # カーネルモジュールと sysctl
 printf '%s\n' br_netfilter overlay >/etc/modules-load.d/k8s.conf

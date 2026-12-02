@@ -26,11 +26,9 @@ ensure_sudo() {
   fi
 }
 
-# 健全性ゲート。Renovate の反映中などで一時的に落ちるので、間をおいて再試行する。
+# 健全性ゲート。一時的に落ちるので、間をおいて再試行する。使い方: run_gate_with_retry <名前> <回数> <間隔（秒）>
 run_gate_with_retry() {
-  local label="$1" retries wait_seconds attempt
-  retries="$(get_config upgrade gate_retries 3)"
-  wait_seconds="$(get_config upgrade gate_retry_wait_seconds 30)"
+  local label="$1" retries="$2" wait_seconds="$3" attempt
   for ((attempt = 1; attempt <= retries; attempt++)); do
     if run_step "$label (${attempt}/${retries})" "$SCRIPT_DIR/cluster-check.sh"; then
       return 0
@@ -68,9 +66,11 @@ case "${1:-all}" in
   bootstrap) bootstrap ;;
   phase5|verify) phase5 ;;
   upgrade-safe)
-    run_gate_with_retry "Upgrade Gate: Pre"
+    # 事前: Renovate の反映中などの一時的な失敗を待つ
+    run_gate_with_retry "Upgrade Gate: Pre" "$(get_config upgrade gate_retries 3)" "$(get_config upgrade gate_retry_wait_seconds 30)"
     run_step "Upgrade" "$SCRIPT_DIR/upgrade/upgrade.sh"
-    run_gate_with_retry "Upgrade Gate: Post"
+    # 事後: worker は 1 台なので、drain で止まった Harbor・DB とそれに頼る Pod の回復に数分かかる
+    run_gate_with_retry "Upgrade Gate: Post" "$(get_config upgrade post_gate_retries 10)" "$(get_config upgrade post_gate_retry_wait_seconds 60)"
     ;;
   -h|--help|help) usage ;;
   *)

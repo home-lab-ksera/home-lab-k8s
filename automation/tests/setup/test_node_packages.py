@@ -45,6 +45,7 @@ for i in $(seq 1 5000); do echo " kubeadm | 1.35.${i}-1.1 | https://pkgs.k8s.io/
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('apt-get install -y --allow-change-held-packages kubeadm=1.36.6-1.1 cri-tools', events)
         self.assertIn('apt-mark hold kubeadm', events)
+        self.assertIn('apt-mark manual cri-tools', events)
         self.assertNotIn('systemctl restart kubelet', events)
         self.assertIn('/core:/stable:/v1.36/deb/', (self.root / 'kubernetes.list').read_text())
 

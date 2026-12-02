@@ -15,9 +15,12 @@ control_plane_ip = "192.168.122.10"
 
 [upgrade]
 # Kubernetes の目標の版は repo 直下の kubernetes-version.txt で決まります。
-# upgrade-safe の前後の健全性ゲートの再試行
+# upgrade-safe の健全性ゲートの再試行。事前は一時的な失敗を待つ。
 gate_retries = 3
 gate_retry_wait_seconds = 30
+# 事後は drain で止まった Harbor・DB とそれに頼る Pod の回復を待つ（既定で約 10 分）
+post_gate_retries = 10
+post_gate_retry_wait_seconds = 60
 
 [auto_upgrade]
 # k8s-auto-upgrade.timer の通知先（ホストの自動更新専用 clone だけで使う）。空なら journald だけ。

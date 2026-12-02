@@ -171,10 +171,11 @@ make upgrade-safe
 
 1. 事前ゲート [cluster-check.sh](../automation/scripts/cluster-check.sh): Node の Ready、異常な Pod、ArgoCD の状態（失敗したら 30 秒おきに 3 回まで再試行）
    - 終わらない Job など Progressing が平常の Application は、annotation `health-gate: allow-progressing` で通す（今は oci-always-free）
+   - 失敗して終わった Job の Pod は数えない（`KubernetesCronJobFailed` のアラートが知らせる）
 2. etcd の snapshot
 3. control-plane: kubeadm → `kubeadm upgrade plan` / `apply` → kubelet と kubectl
 4. worker を 1 台ずつ（control-plane のラベルがないノード）: drain（10 分で打ち切り）→ kubeadm → `kubeadm upgrade node` → kubelet と kubectl → uncordon
-5. apiserver と全ノードが目標の版かを確かめ、事後ゲート
+5. apiserver と全ノードが目標の版かを確かめ、事後ゲート（60 秒おきに 10 回まで。worker は 1 台なので、drain で止まった Harbor と DB、それに頼る Pod の回復を待つ）
 
 - etcd の snapshot は etcd の Pod の中（`/var/lib/etcd/etcd-snapshot-<時刻>.db`）に作ります。control-plane の外へは退避しません。
 - 更新中、API サーバーは短く止まります。worker の更新中は、そのノードの Pod が止まります。
