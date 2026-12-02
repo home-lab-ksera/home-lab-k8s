@@ -12,7 +12,7 @@
   "minimumReleaseAge": "3 days",
   "packageRules": [
     {
-      "description": "major 以外はリポジトリごとに1つの PR にまとめる",
+      "description": "major 以外はリポジトリごとに1つの PR にまとめ、PR の CI がすべて通れば Renovate 自身がマージする。アプリのリポジトリは private で必須チェックを設定できないため、GitHub の auto-merge（CI を待たない）は使わない",
       "matchUpdateTypes": [
         "minor",
         "patch",
@@ -20,7 +20,10 @@
         "pin"
       ],
       "groupName": "non-major dependencies",
-      "groupSlug": "non-major"
+      "groupSlug": "non-major",
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": false
     },
     {
       "description": "major 更新は Dependency Dashboard で承認してから PR を作る",
