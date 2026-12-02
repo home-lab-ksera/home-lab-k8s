@@ -8,7 +8,7 @@ operator は使っていません。`k8s-worker2` に固定され、データは
 | 項目 | 値 |
 |---|---|
 | 接続先 | `postgresql.database.svc:5432` |
-| DB | `registry`（Harbor）、`api_hub`、`hitomi`、`media`、`market`、`cooklog`（レシピ）。`camera` は使っていない古い DB |
+| DB | `registry`（Harbor）、`api_hub`、`hitomi`、`media`、`market`、`cooklog`（レシピ） |
 | role | アプリ共用の `app`（接続上限 80）、管理用の `postgres` |
 | TLS | 必須。クライアントは `verify-full` で接続する |
 | 接続できる Pod | database 内、Harbor、Grafana、sandbox でラベル `database.k8s-myhome.local/shared-postgresql: "true"` を持つ Pod |
