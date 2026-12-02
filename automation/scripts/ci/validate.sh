@@ -79,22 +79,12 @@ python3 "$ROOT_DIR/automation/scripts/ci/gitops-check.py"
 
 log_section "Kubeconform"
 require_command kubeconform
+require_command helm
 
 schema_dir="$(mktemp -d)"
 trap 'rm -rf "$schema_dir"' EXIT
-python3 - "$ROOT_DIR" "$schema_dir" <<'PY'
-import json
-from pathlib import Path
-import sys
-import yaml
-
-root, output = map(Path, sys.argv[1:])
-# 汎用 CRD カタログは旧 Image Updater の spec.namespace を要求するため、採用 chart と一致させる。
-application = yaml.safe_load((root / "manifests/bootstrap/applications/platform/image-updater.yaml").read_text())
-chart = next(source for source in application["spec"]["sources"] if source.get("chart") == "argocd-image-updater")
-schema = root / "automation/schemas/argocd-image-updater" / chart["targetRevision"] / "imageupdater_v1alpha1.json"
-(output / "imageupdater_v1alpha1.json").write_text(schema.read_text())
-PY
+# Application が指す Helm chart の CRD を、その版のまま取り出して使う。
+python3 "$ROOT_DIR/automation/scripts/ci/chart-crd-schemas.py" "$ROOT_DIR" "$schema_dir"
 
 kubeconform_schema_locations=(
   -schema-location "$schema_dir/{{ .ResourceKind }}_{{ .ResourceAPIVersion }}.json"
