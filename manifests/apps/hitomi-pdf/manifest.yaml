@@ -113,6 +113,8 @@ spec:
             env:
             - name: WRAPPER_API_BASE_URL
               value: http://api-hub.sandbox.svc:3000
+            - name: API_HUB_URL
+              value: http://api-hub.sandbox.svc:3000
             - name: RUSTFS_S3_BUCKET
               value: pdfs
             - name: TZ
@@ -201,6 +203,8 @@ spec:
         - --serve
         env:
         - name: WRAPPER_API_BASE_URL
+          value: http://api-hub.sandbox.svc:3000
+        - name: API_HUB_URL
           value: http://api-hub.sandbox.svc:3000
         - name: RUSTFS_S3_BUCKET
           value: pdfs
@@ -300,6 +304,8 @@ spec:
         - name: SPOOL_MIN_FREE_BYTES
           value: '4294967296'
         - name: WRAPPER_API_BASE_URL
+          value: http://api-hub.sandbox.svc:3000
+        - name: API_HUB_URL
           value: http://api-hub.sandbox.svc:3000
         - name: RUSTFS_S3_BUCKET
           value: pdfs
@@ -410,6 +416,8 @@ spec:
             env:
             - name: WRAPPER_API_BASE_URL
               value: http://api-hub.sandbox.svc:3000
+            - name: API_HUB_URL
+              value: http://api-hub.sandbox.svc:3000
             - name: RUSTFS_S3_BUCKET
               value: pdfs
             - name: TZ
@@ -499,6 +507,8 @@ spec:
             - --verify-objects
             env:
             - name: WRAPPER_API_BASE_URL
+              value: http://api-hub.sandbox.svc:3000
+            - name: API_HUB_URL
               value: http://api-hub.sandbox.svc:3000
             - name: RUSTFS_S3_BUCKET
               value: pdfs
