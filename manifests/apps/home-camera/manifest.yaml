@@ -65,8 +65,6 @@ spec:
         args:
         - --record
         env:
-        - name: API_HUB_BASE_URL
-          value: http://api-hub.sandbox.svc:3000
         - name: API_HUB_URL
           value: http://api-hub.sandbox.svc:3000
         - name: SPOOL_DIR
@@ -132,8 +130,6 @@ spec:
         args:
         - --upload
         env:
-        - name: API_HUB_BASE_URL
-          value: http://api-hub.sandbox.svc:3000
         - name: API_HUB_URL
           value: http://api-hub.sandbox.svc:3000
         - name: SPOOL_DIR
@@ -218,8 +214,6 @@ spec:
             args:
             - --summary
             env:
-            - name: API_HUB_BASE_URL
-              value: http://api-hub.sandbox.svc:3000
             - name: API_HUB_URL
               value: http://api-hub.sandbox.svc:3000
             - name: CAMERA_ID
