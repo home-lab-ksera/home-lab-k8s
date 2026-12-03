@@ -29,6 +29,7 @@ push からの所要時間は、CI の時間に加えて、Image Updater の確�
       image_name: my-app        # Harbor の sandbox/<image_name>
       # dockerfile: apps/x/Dockerfile   context: .   test_target: test   build_args: KEY=VALUE
       # smoke_command: bash scripts/smoke.sh my-app:ci
+      # platforms: linux/amd64,linux/arm64   # OCI の A1（arm64）でも動かすときだけ
 ```
 
 [publish-harbor.yml](../.github/workflows/publish-harbor.yml) がすること:
@@ -38,6 +39,11 @@ push からの所要時間は、CI の時間に加えて、Image Updater の確�
 3. 既定ブランチへの push のときだけ、Tailscale に OIDC で接続して Harbor に push する。PR と手動実行は 2 まで。
 4. `build-<run-id>-<attempt>-<sha>` タグで push し、その commit が既定ブランチの先頭と一致するときだけ `latest` を付け替える。
 5. push したイメージの digest が、build したものと一致することを確かめる。
+
+`platforms` に `linux/arm64` を含めると、arm64 も QEMU で build し、アーキテクチャごとに push して digest を確かめてから、
+1 つの manifest list（`<タグ>`、中身は `<タグ>-amd64` と `<タグ>-arm64`）にまとめます。smoke と Trivy は amd64 だけです。
+QEMU の build は遅いので、Dockerfile の build 段は `FROM --platform=$BUILDPLATFORM` で amd64 のまま動かし、
+Rust は `TARGETARCH` に合わせてクロスコンパイルします。
 
 Rust のリポジトリは [rust-verify.yml](../.github/workflows/rust-verify.yml) も呼びます。fmt、clippy、cargo-audit のどれかに指摘があると失敗し、
 publish はその成功を待ちます。ビルドに含まれない crate への指摘は、理由を添えて各リポジトリの `.cargo/audit.toml` で除外します。

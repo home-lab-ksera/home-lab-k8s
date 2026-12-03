@@ -12,6 +12,7 @@
 #     secrets: inherit
 #     with:
 #       image_name: nature-remo
+#       platforms: linux/amd64,linux/arm64   # OCI の A1（arm64）でも動かすアプリだけ
 
 name: Publish to Harbor
 
@@ -47,6 +48,11 @@ on:
         required: false
         type: string
         default: ""
+      platforms:
+        description: 公開するプラットフォーム。`linux/amd64` か `linux/amd64,linux/arm64`。smoke と Trivy は amd64 だけで行う
+        required: false
+        type: string
+        default: linux/amd64
 
 permissions:
   contents: read
@@ -65,6 +71,7 @@ jobs:
       HARBOR_URL: harbor.internal.qroksera.com
       HARBOR_PROJECT: sandbox
       IMAGE_NAME: ${{ inputs.image_name }}
+      ARM64: ${{ contains(inputs.platforms, 'linux/arm64') }}
       # OIDC の信頼条件に合わせ、既定ブランチへの push のみ公開する。
       PUBLISH: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
 
@@ -96,6 +103,24 @@ jobs:
         load: true
         cache-from: type=gha,scope=${{ inputs.image_name }}
         cache-to: type=gha,scope=${{ inputs.image_name }},mode=max
+
+    # arm64 は QEMU で build する。Dockerfile で `--platform=$BUILDPLATFORM` の段を使えば、その段は amd64 のまま速く動く。
+    - name: Set up QEMU
+      if: env.ARM64 == 'true'
+      uses: docker/setup-qemu-action@v4
+
+    - name: Build arm64 image
+      if: env.ARM64 == 'true'
+      uses: docker/build-push-action@v7
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.dockerfile }}
+        build-args: ${{ inputs.build_args }}
+        platforms: linux/arm64
+        tags: ${{ inputs.image_name }}:ci-arm64
+        load: true
+        cache-from: type=gha,scope=${{ inputs.image_name }}-arm64
+        cache-to: type=gha,scope=${{ inputs.image_name }}-arm64,mode=max
 
     - name: Smoke test image
       if: inputs.smoke_command != ''
@@ -178,16 +203,34 @@ jobs:
         export DOCKER_CONFIG="$RUNNER_TEMP/harbor-auth"
         VERSION="build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA"
         IMAGE="$HARBOR_URL/$HARBOR_PROJECT/$IMAGE_NAME:$VERSION"
-        docker tag "$IMAGE_NAME:ci" "$IMAGE"
-        docker push "$IMAGE"
-        expected=$(docker image inspect "$IMAGE_NAME:ci" --format '{{.Id}}')
-        # containerd image store では .Id がタグの manifest digest、従来の image store では config digest になる。
-        published=$(docker buildx imagetools inspect "$IMAGE" --format '{{json .Manifest}}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])')
-        config=$(docker buildx imagetools inspect "$IMAGE" --raw | python3 -c 'import json, sys; print(json.load(sys.stdin).get("config", {}).get("digest", ""))')
-        if [[ "$expected" != "$published" && "$expected" != "$config" ]]; then
-          echo "::error::Published image config digest does not match the build (local=$expected manifest=$published config=$config)."
-          exit 1
+        # ローカルの build を push し、公開された digest が build と一致することを確かめる。
+        push_verified() {
+          local local_tag=$1 remote=$2 expected published config
+          docker tag "$local_tag" "$remote"
+          docker push "$remote"
+          expected=$(docker image inspect "$local_tag" --format '{{.Id}}')
+          # containerd image store では .Id がタグの manifest digest、従来の image store では config digest になる。
+          published=$(docker buildx imagetools inspect "$remote" --format '{{json .Manifest}}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])')
+          config=$(docker buildx imagetools inspect "$remote" --raw | python3 -c 'import json, sys; print(json.load(sys.stdin).get("config", {}).get("digest", ""))')
+          if [[ "$expected" != "$published" && "$expected" != "$config" ]]; then
+            echo "::error::Published image config digest does not match the build (local=$expected manifest=$published config=$config)."
+            exit 1
+          fi
+        }
+        if [[ "$ARM64" == true ]]; then
+          # アーキテクチャごとに push して確かめてから、1 つの manifest list にまとめる。
+          push_verified "$IMAGE_NAME:ci" "$IMAGE-amd64"
+          push_verified "$IMAGE_NAME:ci-arm64" "$IMAGE-arm64"
+          docker buildx imagetools create -t "$IMAGE" "$IMAGE-amd64" "$IMAGE-arm64"
+          platforms=$(docker buildx imagetools inspect "$IMAGE" --raw | python3 -c 'import json, sys; print(" ".join(sorted(m["platform"]["architecture"] for m in json.load(sys.stdin)["manifests"])))')
+          if [[ "$platforms" != "amd64 arm64" ]]; then
+            echo "::error::Manifest list must contain amd64 and arm64 (got: $platforms)."
+            exit 1
+          fi
+        else
+          push_verified "$IMAGE_NAME:ci" "$IMAGE"
         fi
+        published=$(docker buildx imagetools inspect "$IMAGE" --format '{{json .Manifest}}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])')
         {
           echo '### Harbor publication via Tailscale OIDC'
           # Markdown のバッククォートはコマンド置換せず、そのまま出力する。
@@ -215,6 +258,19 @@ jobs:
         set -euo pipefail
         export DOCKER_CONFIG="$RUNNER_TEMP/harbor-auth"
         IMAGE="$HARBOR_URL/$HARBOR_PROJECT/$IMAGE_NAME:latest"
+        if [[ "$ARM64" == true ]]; then
+          # 確かめ済みの versioned の manifest list に latest を付ける。
+          VERSIONED="$HARBOR_URL/$HARBOR_PROJECT/$IMAGE_NAME:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA"
+          docker buildx imagetools create -t "$IMAGE" "$VERSIONED"
+          digest() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])'; }
+          if [[ "$(digest "$IMAGE")" != "$(digest "$VERSIONED")" ]]; then
+            echo "::error::latest does not point to the verified manifest list."
+            exit 1
+          fi
+          # shellcheck disable=SC2016
+          printf '\nPromoted and verified: `%s`\n' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+        fi
         docker tag "$IMAGE_NAME:ci" "$IMAGE"
         docker push "$IMAGE"
         expected=$(docker image inspect "$IMAGE_NAME:ci" --format '{{.Id}}')
