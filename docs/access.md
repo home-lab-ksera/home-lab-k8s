@@ -93,13 +93,15 @@ PostgreSQL 用のクラスタ内 CA は別です（[PostgreSQL](postgresql.md#�
   [tailscale-policy.yml](../.github/workflows/tailscale-policy.yml) が PR で構文と `tests` を検証し、`main` への push で適用します。
   管理画面で直接編集しても、次の適用で上書きされます。
 
-許可している通信は 3 つだけです。
+許可している通信は次のとおりです。
 
 | 送信元 | 宛先 |
 |---|---|
 | tailnet の利用者 | 共有 Gateway の 80 / 443 |
 | tailnet の利用者 | Split DNS の 53 |
 | `tag:ci-harbor`（アプリの CI の一時端末） | 共有 Gateway の 443 |
+| `tag:oci-k8s`（OCI の A1 の k3s ノード） | 共有 Gateway の 443、Split DNS の 53 |
+| tailnet の管理者 | `tag:oci-k8s` の 22 / 6443 |
 
 経路を増減するときは `tests` も直します。許可を誤ると、CI から Harbor、端末から Gateway への経路を塞ぎます。
 workflow は `policy_file` スコープだけの OAuth クライアントを使います（repository secret の `TS_POLICY_CLIENT_ID` / `TS_POLICY_CLIENT_SECRET`）。

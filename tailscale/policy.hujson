@@ -9,6 +9,8 @@
 		"tag:k8s-subnet-router": ["tag:k8s-operator"],
 		// アプリリポジトリの CI が Harbor へ push するときの一時端末。
 		"tag:ci-harbor": ["autogroup:admin"],
+		// OCI の A1 の k3s ノード（tasks/oci-cluster.md）。認証キーは管理者が発行する。
+		"tag:oci-k8s": ["autogroup:admin"],
 	},
 
 	"autoApprovers": {
@@ -36,6 +38,23 @@
 			"dst": ["192.168.122.101"],
 			"ip":  ["udp:53", "tcp:53"],
 		},
+		// OCI のノードは Harbor（共有 Gateway の HTTPS）と Split DNS に届く。
+		{
+			"src": ["tag:oci-k8s"],
+			"dst": ["192.168.122.100"],
+			"ip":  ["tcp:443"],
+		},
+		{
+			"src": ["tag:oci-k8s"],
+			"dst": ["192.168.122.101"],
+			"ip":  ["udp:53", "tcp:53"],
+		},
+		// 管理者は OCI のノードに SSH と kubectl で入る（公開 IP の SSH は閉じる）。
+		{
+			"src": ["autogroup:admin"],
+			"dst": ["tag:oci-k8s"],
+			"ip":  ["tcp:22", "tcp:6443"],
+		},
 	],
 
 	// 適用前に検証される。失敗すると tailnet は変更されない。
@@ -44,6 +63,11 @@
 			"src":    "tag:ci-harbor",
 			"accept": ["192.168.122.100:443"],
 			"deny":   ["192.168.122.100:80", "192.168.122.101:53"],
+		},
+		{
+			"src":    "tag:oci-k8s",
+			"accept": ["192.168.122.100:443", "192.168.122.101:53"],
+			"deny":   ["192.168.122.100:80", "192.168.122.10:6443", "192.168.122.12:22"],
 		},
 	],
 }
