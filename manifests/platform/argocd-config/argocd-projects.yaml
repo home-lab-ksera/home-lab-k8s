@@ -40,6 +40,7 @@ spec:
   description: クラスタ基盤（Networking/Ingress/Cert/Storage）
   sourceRepos:
     - https://github.com/home-lab-ksera/home-lab-k8s.git
+    - https://helm.cilium.io
     - https://metallb.github.io/metallb
     - oci://ghcr.io/nginx/charts/nginx-gateway-fabric
     - https://charts.jetstack.io
@@ -63,8 +64,9 @@ spec:
       namespace: tailscale
     - server: https://kubernetes.default.svc
       namespace: nfs-storage
+    # Cilium の chart が作る TLS の Secret 置き場（Pod は動かない）。
     - server: https://kubernetes.default.svc
-      namespace: kube-flannel
+      namespace: cilium-secrets
     # 共通 PostgreSQL のサーバー証明書と、利用側 namespace に置く CA（cert-manager-config が所有）。
     - server: https://kubernetes.default.svc
       namespace: database

@@ -24,6 +24,10 @@ locals {
   kubernetes_version = coalesce(var.kubernetes_version, trimspace(file("${path.module}/../../kubernetes-version.txt")))
   kubernetes_minor   = regex("^v[0-9]+\\.[0-9]+", local.kubernetes_version)
   kubernetes_package = "${trimprefix(local.kubernetes_version, "v")}-1.1"
+  # Cilium は ArgoCD の Application と同じ版・values で入れる（以後は ArgoCD が管理する）。
+  cilium_version = regex("chart: cilium\\s+targetRevision: ([0-9.]+)", file("${path.module}/../../manifests/bootstrap/applications/infrastructure/cilium.yaml"))[0]
+  # 初回構築で Cilium の chart を描画するためだけに control-plane へ置く Helm。
+  helm_version = "v3.19.0"
   # cloud-init を生成するノード。key はホスト名。
   nodes = merge(
     { "k8s-control-plane" = var.control_plane_ip },
@@ -301,6 +305,9 @@ controlPlaneEndpoint: "${var.control_plane_ip}:6443"
 networking:
   podSubnet: "${var.pod_network_cidr}"
   serviceSubnet: "${var.service_network_cidr}"
+# Service の転送は Cilium が行う（kubeProxyReplacement）。upgrade でも kube-proxy を入れ直させない。
+proxy:
+  disabled: true
 # 保存時暗号化と監査ログ。ファイルは apiserver-security/prepare.sh が置く（docs/nodes.md）。
 apiServer:
   extraArgs:
@@ -443,8 +450,9 @@ resource "null_resource" "worker_join" {
   }
 }
 
-# Flannel（CNI）。以後は ArgoCD の Application flannel が同じファイルを管理する。
-resource "null_resource" "flannel_install" {
+# Cilium（CNI）。以後は ArgoCD の Application cilium が同じ版・values で管理する。
+# kube-proxy が無いので、Cilium が動くまで Service（CoreDNS など）は使えない。
+resource "null_resource" "cilium_install" {
   depends_on = [null_resource.worker_join]
 
   connection {
@@ -455,16 +463,24 @@ resource "null_resource" "flannel_install" {
   }
 
   provisioner "file" {
-    source      = "${path.module}/../../manifests/infrastructure/networking/flannel/manifest.yaml"
-    destination = "/tmp/kube-flannel.yaml"
+    source      = "${path.module}/../../manifests/infrastructure/networking/cilium/values.yaml"
+    destination = "/tmp/cilium-values.yaml"
   }
 
   provisioner "remote-exec" {
     inline = [
       "set -eu",
-      "kubectl apply --server-side -f /tmp/kube-flannel.yaml",
-      "kubectl -n kube-flannel rollout status daemonset/kube-flannel-ds --timeout=300s",
-      "kubectl wait --for=condition=Ready nodes --all --timeout=300s"
+      "cd /tmp",
+      "curl -fsSLO https://get.helm.sh/helm-${local.helm_version}-linux-amd64.tar.gz",
+      "curl -fsSLO https://get.helm.sh/helm-${local.helm_version}-linux-amd64.tar.gz.sha256sum",
+      "sha256sum -c helm-${local.helm_version}-linux-amd64.tar.gz.sha256sum",
+      "tar -xzf helm-${local.helm_version}-linux-amd64.tar.gz linux-amd64/helm",
+      "./linux-amd64/helm template cilium cilium --repo https://helm.cilium.io --version ${local.cilium_version} --namespace kube-system -f /tmp/cilium-values.yaml > /tmp/cilium.yaml",
+      "kubectl apply --server-side -f /tmp/cilium.yaml",
+      "kubectl -n kube-system rollout status daemonset/cilium --timeout=600s",
+      "kubectl -n kube-system rollout status deployment/cilium-operator --timeout=300s",
+      "kubectl wait --for=condition=Ready nodes --all --timeout=300s",
+      "rm -rf /tmp/linux-amd64 /tmp/helm-${local.helm_version}-linux-amd64.tar.gz*"
     ]
   }
 }

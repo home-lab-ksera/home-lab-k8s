@@ -10,7 +10,7 @@
 | コマンド | 実体 | 内容 |
 |---|---|---|
 | `make phase1` | [setup-host.sh](../automation/host-setup/setup-host.sh) | ホストに KVM / libvirt / Docker / Terraform / kubectl を入れ、グループとサービスを設定 |
-| `make phase2` | [clean-and-deploy.sh](../automation/infrastructure/clean-and-deploy.sh) | 名前に `k8s` を含む VM・イメージ・Terraform 状態を削除し、VM、kubeadm クラスタ、Flannel を構築 |
+| `make phase2` | [clean-and-deploy.sh](../automation/infrastructure/clean-and-deploy.sh) | 名前に `k8s` を含む VM・イメージ・Terraform 状態を削除し、VM、kubeadm クラスタ（kube-proxy なし）、Cilium を構築 |
 | `make bootstrap` | [platform-deploy.sh](../automation/platform/platform-deploy.sh) | ArgoCD の初期導入、ESC の token、root Application の適用、kubelet 証明書の確認 |
 | `make phase5` | [verify.sh](../automation/scripts/verify.sh) | kubeconfig を取得し、[cluster-check.sh](../automation/scripts/cluster-check.sh) で Node・Pod・ArgoCD の状態を確認 |
 

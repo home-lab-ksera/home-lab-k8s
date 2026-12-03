@@ -16,7 +16,7 @@ kubectl get pods -A | grep -vE 'Running|Completed'
 |---|---|
 | 何も届かない（Slack に healthchecks.io の通知） | ホストに SSH できるか → `virsh list --all` → [ホストを再起動したあと](operations.md#ホストを再起動したあと) |
 | `kubectl` がつながらない | kubeconfig の context → VM が動いているか → control-plane の kubelet / containerd → API サーバー |
-| Node が NotReady | `kubectl describe node` → kubelet → containerd → Flannel |
+| Node が NotReady | `kubectl describe node` → kubelet → containerd → Cilium（`kubectl -n kube-system exec ds/cilium -- cilium-dbg status`） |
 | 多くの Pod が ContainerCreating のまま | NFS（[下記](#ストレージ)） |
 | `HostStorageUnavailable` / `HostStorageReadOnly` | [HDD が外れた](#hdd-が外れた) |
 | Pod が Pending | Pod の Events → requests とノードの空き → PVC |

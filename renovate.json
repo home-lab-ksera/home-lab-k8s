@@ -111,7 +111,7 @@
       "commitMessageTopic": "Kubernetes",
       "prBodyNotes": [
         "**マージすると、ホストの `k8s-auto-upgrade.timer` が、日曜 09:15〜12:15 の毎時にクラスタを更新します。** API サーバーと worker の Pod が一時的に止まります。",
-        "マージの前に: [CHANGELOG](https://github.com/kubernetes/kubernetes/tree/master/CHANGELOG) の Urgent Upgrade Notes と削除される API、Flannel・NGINX Gateway Fabric・ArgoCD・metrics-server が新しい版に対応しているか。手順と止まったときの対処は [docs/updates.md](https://github.com/home-lab-ksera/home-lab-k8s/blob/main/docs/updates.md#kubernetes)。"
+        "マージの前に: [CHANGELOG](https://github.com/kubernetes/kubernetes/tree/master/CHANGELOG) の Urgent Upgrade Notes と削除される API、Cilium・NGINX Gateway Fabric・ArgoCD・metrics-server が新しい版に対応しているか。手順と止まったときの対処は [docs/updates.md](https://github.com/home-lab-ksera/home-lab-k8s/blob/main/docs/updates.md#kubernetes)。"
       ]
     },
     {

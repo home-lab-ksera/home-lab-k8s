@@ -6,7 +6,7 @@ VM と OS の準備は Terraform とスクリプト、クラスタ内のリソ�
 ```mermaid
 flowchart TD
   Host[Ubuntu ホスト / KVM / NFS] --> VM[VM 2 台: control-plane + worker]
-  VM --> K8s[kubeadm クラスタ / Flannel]
+  VM --> K8s[kubeadm クラスタ / Cilium]
   K8s --> Argo[ArgoCD: bootstrap-root]
   Argo --> Infra[infrastructure: ストレージ / MetalLB / Gateway / cert-manager / Tailscale]
   Argo --> Platform[platform: ESO / Harbor / RustFS / PostgreSQL / 監視]
@@ -27,7 +27,7 @@ flowchart TD
 | Split DNS | `192.168.122.101`（`internal.qroksera.com`） |
 | NFS | `192.168.122.1:/mnt/k8s-storage/nfs-share` |
 
-CNI は Flannel で、NetworkPolicy は別の DaemonSet（kube-network-policies）が実行します。
+CNI は Cilium です。kube-proxy は置かず、Service の転送と NetworkPolicy も Cilium（eBPF）が行います（[NetworkPolicy](network-policy.md)）。
 VM のサイズやノード個別の設定は [ホストとノード](nodes.md) を参照してください。
 
 ## 入口
@@ -46,7 +46,7 @@ Internet に公開している経路はありません。利用者は LAN また
 |---|---|
 | GitOps | ArgoCD（本体と設定も自己管理）、GitHub ログイン（Dex）、Image Updater |
 | 認証情報 | External Secrets Operator → Pulumi ESC |
-| ネットワーク | MetalLB、NGINX Gateway Fabric、cert-manager（Let's Encrypt DNS-01 / Cloudflare）、Tailscale Operator、kube-network-policies |
+| ネットワーク | MetalLB、NGINX Gateway Fabric、cert-manager（Let's Encrypt DNS-01 / Cloudflare）、Tailscale Operator、Cilium（CNI・Service の転送・NetworkPolicy） |
 | ストレージ | local-path（ノードのディスク）、NFS subdir provisioner（ホストの HDD） |
 | レジストリ | Harbor（自作イメージの保管。Trivy は無効） |
 | データ | RustFS（S3 互換）、PostgreSQL（単一の StatefulSet） |
