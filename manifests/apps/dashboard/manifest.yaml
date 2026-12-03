@@ -49,8 +49,6 @@ spec:
           ports:
             - containerPort: 80
           env:
-            - name: WRAPPER_API_BASE_URL
-              value: "https://api-hub.internal.qroksera.com"
             - name: API_HUB_URL
               value: "https://api-hub.internal.qroksera.com"
             - name: S3_BUCKET
