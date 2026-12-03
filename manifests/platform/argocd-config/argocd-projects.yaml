@@ -176,3 +176,24 @@ spec:
     - server: https://kubernetes.default.svc
       namespace: tools
   clusterResourceWhitelist: []
+---
+# OCI の Always Free の A1 の k3s（tasks/oci-cluster.md）。クラスタの登録は automation/oci/argocd-register.sh。
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: oci
+  namespace: argocd
+  annotations:
+    notifications.argoproj.io/subscribe.on-sync-failed.slack-webhook: ""
+    notifications.argoproj.io/subscribe.on-health-degraded.slack-webhook: ""
+spec:
+  description: OCI の k3s のクラスタ
+  sourceRepos:
+    - https://github.com/home-lab-ksera/home-lab-k8s.git
+    - https://helm.cilium.io
+  destinations:
+    - name: oci
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"

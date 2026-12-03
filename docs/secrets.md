@@ -11,6 +11,7 @@ flowchart LR
 ```
 
 - ESC に接続する token（`external-secrets-system/pulumi-esc-token`）だけは、`make bootstrap` が直接作ります。
+- ArgoCD の OCI のクラスタの登録（`argocd/cluster-oci`、OCI 側の `argocd-manager` の token）は、[argocd-register.sh](../automation/oci/argocd-register.sh) が直接作ります。ESC には置きません。
 - ExternalSecret はすべて [platform/secrets/external-secrets/](../manifests/platform/secrets/external-secrets/) に置きます（CI が配置を検査します）。
 - 参照する ESC のキーは、各 ExternalSecret の `remoteRef.key` が正本です。
 

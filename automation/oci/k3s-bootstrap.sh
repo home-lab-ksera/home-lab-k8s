@@ -13,9 +13,9 @@ SSH_KEY="${OCI_SSH_KEY:-$HOME/.ssh/id_ed25519}"
 SUBNET=10.20.1.0/24
 POD_CIDR=10.42.0.0/16
 K3S_VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/automation/oci/k3s-version.txt")"
-# Cilium は自宅と同じ版にそろえる。
+# Cilium は ArgoCD の Application oci-cilium と同じ版にする。
 CILIUM_VERSION="$(awk '/chart: cilium/ { f = 1; next } f && /targetRevision:/ { print $2; exit }' \
-  "$ROOT_DIR/manifests/bootstrap/applications/infrastructure/cilium.yaml")"
+  "$ROOT_DIR/manifests/bootstrap/applications/oci/cilium.yaml")"
 HELM_VERSION=v3.19.0
 VALUES="$ROOT_DIR/manifests/oci/infrastructure/cilium/values.yaml"
 
@@ -86,7 +86,7 @@ node-ip: $agent_ip
 CONFIG
 )"
 
-# Cilium。以後は ArgoCD が同じ版・values で管理する（段階 1 の後半）。
+# Cilium。以後は ArgoCD の Application oci-cilium が同じ版・values で管理する。
 ssh_node "$SERVER" "cat > /tmp/cilium-values.yaml" < "$VALUES"
 ssh_node "$SERVER" "sudo bash -s" <<SCRIPT
 set -euo pipefail

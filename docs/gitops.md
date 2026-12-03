@@ -100,6 +100,15 @@ wave は root が Application を作る順番です。別の Application の中�
 | 14 | dns-core | access | `access/dns/core` | kube-system |
 | 14 | dns-tailscale | access | `access/dns/tailscale` | tailscale |
 
+OCI の k3s（クラスタ名 `oci`、Project `oci`）に配る Application です（`bootstrap/applications/oci/`）。
+クラスタの登録は [argocd-register.sh](../automation/oci/argocd-register.sh) が作る Secret `argocd/cluster-oci` で、
+API には egress の Service `argocd/oci-k8s-api`（Tailscale）を通って届きます。
+
+| Wave | Application | Project | Source | Namespace |
+|---|---|---|---|---|
+| 1 | oci-cilium | oci | Helm `cilium`（values は `oci/infrastructure/cilium/values.yaml`。初回は `automation/oci/k3s-bootstrap.sh` が同じ版・values で適用） | kube-system |
+| 2 | oci-coredns | oci | `oci/infrastructure/coredns` | kube-system |
+
 Source の列は `manifests/` からの相対パスです。定義は [bootstrap/applications/](../manifests/bootstrap/applications/) にあり、Helm chart の版もそこに書いてあります。
 
 - `argocd-projects` と `argocd-core` だけ `prune: false` です。upstream から消えたリソースは手で消します。
