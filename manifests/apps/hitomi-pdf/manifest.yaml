@@ -381,7 +381,8 @@ spec:
       # 1日で消す（ログは Loki に残る）。
       ttlSecondsAfterFinished: 86400
       activeDeadlineSeconds: 7200
-      backoffLimit: 0
+      # 何度実行しても結果が同じなので、更新の drain などで DB が数分止まっても再試行で終える（間隔は 10→80 秒）。
+      backoffLimit: 4
       template:
         metadata:
           labels:
@@ -470,7 +471,8 @@ spec:
       # 1日で消す（ログは Loki に残る）。
       ttlSecondsAfterFinished: 86400
       activeDeadlineSeconds: 7200
-      backoffLimit: 0
+      # 何度実行しても結果が同じなので、更新の drain などで DB が数分止まっても再試行で終える（間隔は 10→80 秒）。
+      backoffLimit: 4
       template:
         metadata:
           labels:

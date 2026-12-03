@@ -23,6 +23,13 @@ data:
     - when: app.status?.operationState.phase in ['Error', 'Failed']
       oncePer: app.status.operationState.startedAt
       send: [app-sync-failed]
+  # Degraded になったら、同じ revision につき 1 回だけ通知する。続いている異常は監視のアラートが扱う。
+  trigger.on-health-degraded: |
+    - when: app.status.health.status == 'Degraded'
+      # 複数ソースの Application（image-updater）は revision が空で、revisions に入る。
+      oncePer: >-
+        app.status.sync.revision != '' ? app.status.sync.revision : join(app.status.sync.revisions, ',')
+      send: [app-health-degraded]
   template.app-deployed: |
     webhook:
       slack-webhook:
@@ -42,4 +49,14 @@ data:
           {{- end -}}
           {"text": {{ printf "[Argo CD] %s: 同期失敗 (%s)\nGit revision: %s\n%s/applications/%s"
             .app.metadata.name .app.status.operationState.phase $revision .context.argocdUrl .app.metadata.name | toJson }},
+           "unfurl_links": false, "unfurl_media": false}
+  template.app-health-degraded: |
+    webhook:
+      slack-webhook:
+        method: POST
+        body: |
+          {{- $revision := .app.status.sync.revision -}}
+          {{- if not $revision -}}{{- $revision = join "," .app.status.sync.revisions -}}{{- end -}}
+          {"text": {{ printf "[Argo CD] %s: Degraded\nGit revision: %s\n%s/applications/%s"
+            .app.metadata.name $revision .context.argocdUrl .app.metadata.name | toJson }},
            "unfurl_links": false, "unfurl_media": false}

@@ -136,9 +136,15 @@ Harbor が止まっていても、ノードにイメージが残っていれば�
 
 ### 通知
 
-`apps` Project の Application は、同期して Healthy になったときと、同期に失敗したときに Slack へ通知します
-（[argocd-notifications.yaml](../manifests/platform/argocd-config/argocd-notifications.yaml)）。
-成功通知の revision はこのリポジトリの commit で、アプリのソースの commit ではありません。
+[argocd-notifications.yaml](../manifests/platform/argocd-config/argocd-notifications.yaml) の設定で、Slack へ即時に通知します。
+
+| 通知 | 対象 |
+|---|---|
+| 同期の失敗、Degraded になった（同じ revision につき 1 回） | 全 Project（基盤を含む）。Renovate の自動マージで壊れたものに、朝のまとめを待たずに気づくため |
+| 同期して Healthy になった | `apps` Project だけ |
+
+購読は [argocd-projects.yaml](../manifests/platform/argocd-config/argocd-projects.yaml) の AppProject の annotation です。
+通知の revision はこのリポジトリの commit で、アプリのソースの commit ではありません。
 続いている異常は [監視のアラート](observability.md#アラート) が扱います。
 
 ```bash
