@@ -1,0 +1,49 @@
+# OCI のクラスタ（k3s）の Cilium の Helm values。初回は automation/oci/k3s-bootstrap.sh が入れる。
+# 自宅（infrastructure/networking/cilium/values.yaml）との違いだけをコメントに書く。
+
+# k3s の server の VCN の private IP。kube-proxy は置かない。
+k8sServiceHost: 10.20.1.86
+k8sServicePort: 6443
+kubeProxyReplacement: true
+socketLB:
+  hostNamespaceOnly: true
+rollOutCiliumPods: true
+
+# OCI の VCN は、VNIC の IP 以外を送信元・宛先にしたパケットを落とすので、Pod 同士はトンネル（VXLAN）でつなぐ。
+routingMode: tunnel
+tunnelProtocol: vxlan
+# Pod の IP は k3s が各ノードに割り当てた podCIDR（10.42.0.0/16 の /24）から取る。
+ipam:
+  mode: kubernetes
+bpf:
+  masquerade: true
+enableIPv4Masquerade: true
+defaultLBServiceIPAM: none
+
+l7Proxy: false
+envoy:
+  enabled: false
+hubble:
+  enabled: true
+  tls:
+    enabled: false
+
+prometheus:
+  enabled: true
+operator:
+  replicas: 1
+  prometheus:
+    enabled: true
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    memory: 1Gi
