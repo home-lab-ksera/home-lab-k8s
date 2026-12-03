@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: oci-cilium
+  namespace: argocd
+  # CNI なので、Application を消しても配下は残す（resources-finalizer を付けない）。
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: oci
+  sources:
+    # 初回構築の automation/oci/k3s-bootstrap.sh もこの版を読む。
+    - repoURL: https://helm.cilium.io
+      chart: cilium
+      targetRevision: 1.20.5
+      helm:
+        releaseName: cilium
+        valueFiles:
+          - $values/manifests/oci/infrastructure/cilium/values.yaml
+    - repoURL: https://github.com/home-lab-ksera/home-lab-k8s.git
+      targetRevision: HEAD
+      ref: values
+  destination:
+    name: oci
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
