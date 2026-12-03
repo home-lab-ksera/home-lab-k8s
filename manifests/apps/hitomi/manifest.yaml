@@ -149,6 +149,8 @@ spec:
               value: /tmp
             - name: WRAPPER_API_BASE_URL
               value: http://api-hub.sandbox.svc:3000
+            - name: API_HUB_URL
+              value: http://api-hub.sandbox.svc:3000
             - name: PGDATABASE
               value: hitomi
             - name: PGPOOL_MAX
@@ -229,6 +231,8 @@ spec:
         - --dispatch
         env:
         - name: WRAPPER_API_BASE_URL
+          value: http://api-hub.sandbox.svc:3000
+        - name: API_HUB_URL
           value: http://api-hub.sandbox.svc:3000
         - name: PGDATABASE
           value: hitomi
