@@ -1,0 +1,14 @@
+# k3s の CoreDNS は kube-system/coredns-custom の *.server を読み込む。
+# internal.qroksera.com だけを、tailnet 経由で自宅の Split DNS に聞く（ノードの DNS は Pod から使えないため）。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  internal.server: |
+    internal.qroksera.com:53 {
+        errors
+        cache 30
+        forward . 192.168.122.101
+    }

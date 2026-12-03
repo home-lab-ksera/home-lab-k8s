@@ -42,3 +42,13 @@
 2. 監視を OCI へ移す。自宅は Alloy から送るだけにする（healthchecks.io のデッドマンスイッチは両クラスタに残す）
 3. RSSHub と外向きのバッチを移す
 4. blog を公開する
+
+## 進み具合
+
+- 段階 0: 共通の publish の arm64 対応（#292、#294）、blog・market-collector の arm64 化、A1 の Tailscale（`oci-k8s-1` / `oci-k8s-2`、`tag:oci-k8s`）は済み。RSSHub は CI の確認中。hitomi は段階 3 で（dav1d のクロスコンパイルと、サイドカーの `selenium/standalone-chrome` が amd64 専用）
+- 段階 1: `automation/oci/k3s-bootstrap.sh` で k3s `v1.37.3+k3s1` と Cilium（VXLAN）を入れた。ArgoCD への登録はこれから
+
+## Git の外で変えたもの
+
+- OCI の security list `always-free-public-security` に、同じサブネット（`10.20.1.0/24`）からの全通信の許可（ノード同士の API・kubelet・VXLAN・Cilium の health）
+- 各ノードの iptables（`/etc/iptables/rules.v4`）に、`10.20.1.0/24` と Pod（`10.42.0.0/16`）からの受信の許可（スクリプトが入れる）
