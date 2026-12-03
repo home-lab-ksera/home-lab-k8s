@@ -67,6 +67,8 @@ spec:
         env:
         - name: API_HUB_BASE_URL
           value: http://api-hub.sandbox.svc:3000
+        - name: API_HUB_URL
+          value: http://api-hub.sandbox.svc:3000
         - name: SPOOL_DIR
           value: /spool
         - name: CAMERA_ID
@@ -131,6 +133,8 @@ spec:
         - --upload
         env:
         - name: API_HUB_BASE_URL
+          value: http://api-hub.sandbox.svc:3000
+        - name: API_HUB_URL
           value: http://api-hub.sandbox.svc:3000
         - name: SPOOL_DIR
           value: /spool
@@ -215,6 +219,8 @@ spec:
             - --summary
             env:
             - name: API_HUB_BASE_URL
+              value: http://api-hub.sandbox.svc:3000
+            - name: API_HUB_URL
               value: http://api-hub.sandbox.svc:3000
             - name: CAMERA_ID
               value: camera
