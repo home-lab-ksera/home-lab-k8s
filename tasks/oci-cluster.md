@@ -1,0 +1,44 @@
+# OCI の Always Free に 2 つ目のクラスタを置く
+
+自宅のクラスタはそのままに、OCI（ap-tokyo-1）の A1 に別のクラスタを立て、自宅の ArgoCD から両方を管理する。
+置き場所は「どこに縛られているか」で決める。終わったら構成を docs/ に移し、このファイルを消す。
+
+## 置き場所
+
+| 置き場所 | 置くもの |
+|---|---|
+| 自宅 | カメラ、Remo、NFS・RustFS、PostgreSQL、Harbor、dashboard、内部向けの Gateway、ArgoCD（両クラスタの管理） |
+| OCI | 監視の集約（Grafana・VictoriaMetrics・vmalert・Alertmanager・Loki）、RSSHub と Redis、外からデータを取るバッチ（hitomi、market-collector）、公開する blog |
+
+自宅には、OCI へメトリクスとログを送る Alloy と kube-state-metrics を残す。
+
+## 使える資源（Always Free の枠を超えない）
+
+- A1: 2 台 × 1 OCPU / 6GB（Ubuntu 24.04、公開 IP あり）。A1 の枠（月 1,500 OCPU 時間・9,000 GB 時間）を使い切っているので、シェイプは大きくしない
+- ブートボリュームは 200GB を使い切っている。VM もボリュームも足さない
+- AMD Micro（1GB）2 台は k8s には使わない
+
+## OCI のクラスタ
+
+- k3s（server 1 台 + agent 1 台）。flannel・kube-proxy・traefik・servicelb は無効にし、CNI は自宅と同じ Cilium
+- k3s の版は自宅の Kubernetes と同じ minor。更新は system-upgrade-controller の Plan（Renovate が版を上げる）
+- ノードは Tailscale で tailnet に参加（ACL は `tailscale/policy.hujson` に `tag:oci-k8s`）。API サーバーは tailnet 側だけ
+- 公開するのは blog の 443 だけ（OCI の security list と Cilium の host firewall で絞る）
+
+## つなぎ方
+
+| 通信 | 方法 |
+|---|---|
+| 自宅の ArgoCD → OCI の API | Tailscale operator の egress |
+| OCI → 自宅の PostgreSQL・api-hub | 自宅の Service を Tailscale operator で tailnet に公開 |
+| OCI のノード → Harbor | tailnet と Split DNS |
+| 自宅の Alloy → OCI の VictoriaMetrics・Loki | tailnet 経由の remote_write・push |
+| インターネット → blog | A1 の公開 IP。証明書は Cloudflare の DNS-01 |
+
+## 段階
+
+0. 自作イメージの arm64 化（publish-harbor の buildx。Rust はクロスコンパイル）、A1 の Tailscale と ACL
+1. k3s + Cilium、ArgoCD へのクラスタ登録、ESO・cert-manager
+2. 監視を OCI へ移す。自宅は Alloy から送るだけにする（healthchecks.io のデッドマンスイッチは両クラスタに残す）
+3. RSSHub と外向きのバッチを移す
+4. blog を公開する
