@@ -5,3 +5,6 @@ kind: Kustomization
 resources:
   - cilium.yaml
   - coredns.yaml
+  - external-secrets-operator.yaml
+  - secrets.yaml
+  - tailscale-operator.yaml

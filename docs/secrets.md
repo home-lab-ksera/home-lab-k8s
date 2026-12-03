@@ -11,6 +11,7 @@ flowchart LR
 ```
 
 - ESC に接続する token（`external-secrets-system/pulumi-esc-token`）だけは、`make bootstrap` が直接作ります。
+- OCI の k3s の `pulumi-esc-token` は、[secrets-bootstrap.sh](../automation/oci/secrets-bootstrap.sh) が自宅のものを写します。
 - ArgoCD の OCI のクラスタの登録（`argocd/cluster-oci`、OCI 側の `argocd-manager` の token）は、[argocd-register.sh](../automation/oci/argocd-register.sh) が直接作ります。ESC には置きません。
 - ExternalSecret はすべて [platform/secrets/external-secrets/](../manifests/platform/secrets/external-secrets/) に置きます（CI が配置を検査します）。
 - 参照する ESC のキーは、各 ExternalSecret の `remoteRef.key` が正本です。
@@ -32,6 +33,7 @@ flowchart LR
 | `observability/` | `alertmanager-slack`、`alertmanager-heartbeat`（observability） | `alertmanager-slack-webhook-url`、`alertmanager-heartbeat-url` |
 | | `grafana-postgresql`（observability） | `postgresql.password` |
 | | `grafana-admin`（observability） | なし（ESO の Password generator が 1 度だけ生成） |
+| `oci/` | OCI の k3s の `operator-oauth`（tailscale） | `tailscale.client_id` / `client_secret`（自宅と同じ） |
 | `postgresql/` | `postgresql-input`（database） | `postgresql.admin_password` / `postgresql.password` |
 | | `application-postgresql`（sandbox）、`harbor-database-secret`（harbor） | `postgresql.password` |
 

@@ -46,7 +46,8 @@ def render(path):
 
 
 def check_collisions(root, declared, issues):
-    """同じリソースを 2 つの Application が持っていないか（ArgoCD では互いに上書きし合う）。"""
+    """同じクラスタの同じリソースを 2 つの Application が持っていないか（ArgoCD では互いに上書きし合う）。
+    別のクラスタ（destination の name / server）に置くものは衝突ではない。"""
     owners = {}
     for path, app in declared:
         spec = app.get("spec", {})
@@ -60,16 +61,19 @@ def check_collisions(root, declared, issues):
         if code:
             issues.append(f"{name}: failed to render {source_path}: {stderr}")
             continue
-        default_namespace = (spec.get("destination") or {}).get("namespace", "")
+        destination = spec.get("destination") or {}
+        default_namespace = destination.get("namespace", "")
+        cluster = destination.get("name") or destination.get("server") or "https://kubernetes.default.svc"
         for doc in yaml.safe_load_all(stdout):
             if not isinstance(doc, dict) or not doc.get("kind"):
                 continue
             meta = doc.get("metadata") or {}
-            key = (doc["kind"], meta.get("namespace") or default_namespace, meta.get("name", ""))
+            key = (cluster, doc["kind"], meta.get("namespace") or default_namespace, meta.get("name", ""))
             owners.setdefault(key, set()).add(name)
-    for (kind, namespace, name), apps in sorted(owners.items()):
+    for (cluster, kind, namespace, name), apps in sorted(owners.items()):
         if len(apps) > 1:
-            issues.append(f"{kind}/{namespace}/{name} is rendered by more than one Application: {', '.join(sorted(apps))}")
+            where = "" if cluster == "https://kubernetes.default.svc" else f" in cluster {cluster}"
+            issues.append(f"{kind}/{namespace}/{name}{where} is rendered by more than one Application: {', '.join(sorted(apps))}")
 
 
 def check(root, collisions=True):

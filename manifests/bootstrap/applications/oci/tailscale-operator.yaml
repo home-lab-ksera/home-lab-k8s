@@ -1,0 +1,39 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: oci-tailscale-operator
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  project: oci
+  # 自宅の tailscale-operator と同じ版。OCI の Service を tailnet に出す proxy は tag:oci-svc。
+  source:
+    repoURL: https://pkgs.tailscale.com/helmcharts
+    targetRevision: 1.104.7
+    chart: tailscale-operator
+    helm:
+      values: |
+        installCRDs: true
+        operatorConfig:
+          hostname: tailscale-operator-oci
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+          defaultTags:
+            - "tag:k8s-operator"
+        proxyConfig:
+          defaultTags: "tag:oci-svc"
+  destination:
+    name: oci
+    namespace: tailscale
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

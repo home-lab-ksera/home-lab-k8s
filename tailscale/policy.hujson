@@ -9,6 +9,8 @@
 		"tag:k8s-subnet-router": ["tag:k8s-operator"],
 		// 自宅のクラスタから tailnet の宛先へ出る egress proxy（ArgoCD → OCI の API など）。
 		"tag:k8s-egress": ["tag:k8s-operator"],
+		// OCI の k3s の Service を tailnet に出す proxy（OCI の Tailscale operator が作る）。
+		"tag:oci-svc": ["tag:k8s-operator"],
 		// アプリリポジトリの CI が Harbor へ push するときの一時端末。
 		"tag:ci-harbor": ["autogroup:admin"],
 		// OCI の A1 の k3s ノード（tasks/oci-cluster.md）。認証キーは管理者が発行する。
