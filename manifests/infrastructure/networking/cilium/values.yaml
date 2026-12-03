@@ -6,6 +6,13 @@
 k8sServiceHost: 192.168.122.10
 k8sServicePort: 6443
 kubeProxyReplacement: true
+# Pod の中のソケットでは宛先の書き換えをせず、Pod から出るパケットごとに書き換える。
+# Tailscale の subnet router は、ソケットを開かずに tailnet からのパケットを VIP へ転送するので、
+# ソケットでの書き換えだけだと VIP のまま外に出て届かない。
+socketLB:
+  hostNamespaceOnly: true
+# cilium-config を変えたら agent を作り直す（設定は起動時にしか読まない）。
+rollOutCiliumPods: true
 
 # 2 台の VM は同じ L2（192.168.122.0/24）にいるので、トンネルを使わずノードの経路で Pod 同士をつなぐ。
 routingMode: native

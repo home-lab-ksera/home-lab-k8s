@@ -60,7 +60,7 @@ NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium
 - **同じノードのホストから Pod への通信は許可されます。** kubelet の probe が該当します。
   別ノードのホスト（API サーバーなど）からの通信は `ipBlock` では選べません（Cilium はノードを CIDR で照合しない）。
   default-deny の namespace でそれを受けるには、CiliumNetworkPolicy の `fromEntities: [remote-node]` が要ります。
-- **Service の IP や Gateway の VIP への送信は、転送先の Pod への通信として評価されます。** Cilium がソケットの段階で宛先を Pod に書き換えるためです。
+- **Service の IP や Gateway の VIP への送信は、転送先の Pod への通信として評価されます。** Cilium が Pod から出るパケットの宛先を、ポリシーの判定より先に Pod に書き換えるためです。
   hitomi の Gateway VIP（`192.168.122.100`）の `ipBlock` は使われず、同じポリシーの NGINX の Pod の許可が効きます。
 - **agent が止まっても、動いている Pod のポリシーは効き続けます。** 止まったノードでは新しい Pod に IP が付かず、ポリシーの変更も反映されません。
   停止は `CiliumAgentUnavailable` が通知します。
