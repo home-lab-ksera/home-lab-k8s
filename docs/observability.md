@@ -99,7 +99,7 @@ Alloy が 1 分ごとに、クラスタ内から次を確認します（[config.
 | | `KubernetesNodeDiskFillingUp`、`HostDiskFillingUp` | 3 日の減り方のままだと 14 日以内に埋まる（6 時間続く） |
 | GitOps・基盤 | `ArgoCDApplicationOutOfSync`、`ArgoCDApplicationUnhealthy` | 15 分 / 10 分続く |
 | | `ExternalSecretNotReady`、`GatewayNotProgrammed`、`CertificateNotReady` | Ready でない |
-| | `NetworkPolicyControllerUnavailable`、`NetworkPolicyControllerMetricsUnavailable` | controller の停止 |
+| | `CiliumAgentUnavailable`、`CiliumOperatorUnavailable` | Cilium の agent・operator の停止 |
 | 証明書 | `EndpointCertificateExpiring`（14 日未満）、`ControlPlaneCertificateExpiring`（45 日未満）、`KubeletServingCSRPending` | [対処](nodes.md#kubelet-の-serving-証明書) |
 | 外形 | `EndpointProbeFailed`、`EndpointProbeMissing` | 応答や名前解決の失敗が 5 分、結果の欠損が 15 分 |
 | ホスト | `HostMetricsUnavailable`、`HostMemoryLow`、`HostSwapThrashing`、`HostCPUPressure`、`HostDiskSpaceLow` | [容量の考え方](nodes.md#容量の考え方) |

@@ -61,7 +61,7 @@ variable "kubernetes_version" {
 }
 
 variable "pod_network_cidr" {
-  description = "Pod ネットワークCIDR（Flannel用）"
+  description = "Pod ネットワークCIDR（Cilium の ipv4NativeRoutingCIDR と同じにする）"
   type        = string
   default     = "10.244.0.0/16"
 }

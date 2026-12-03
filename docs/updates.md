@@ -5,7 +5,6 @@
 | 公開イメージ、外部の Helm chart（Harbor、RustFS を含む）、ArgoCD、GitHub Actions | Renovate の PR。minor・patch は自動マージ、major は手でマージ（下記） |
 | PostgreSQL | minor は Renovate の自動マージ、major は手作業（dump / restore） |
 | Gateway API の CRD | 手作業 |
-| Flannel | Renovate がイメージの版の PR を作る。RBAC などが変わる版は、upstream の `kube-flannel.yml` を [manifest.yaml](../manifests/infrastructure/networking/flannel/manifest.yaml) に取り直す |
 | 自作アプリのイメージ | 自動（[アプリ配布](app-delivery.md)） |
 | アプリのリポジトリの依存 | 各リポジトリの Renovate の PR。major 以外は CI が通れば自動マージ（下記） |
 | Kubernetes | Renovate の PR が自動でマージされ、ホストの timer が自動で適用（下記） |
@@ -119,7 +118,7 @@ flowchart LR
 ### マージの前に見ること
 
 - [CHANGELOG](https://github.com/kubernetes/kubernetes/tree/master/CHANGELOG) の Urgent Upgrade Notes と、削除される API。
-- Flannel、NGINX Gateway Fabric、ArgoCD、metrics-server、kube-state-metrics が新しい版に対応しているか。
+- Cilium、NGINX Gateway Fabric、ArgoCD、metrics-server、kube-state-metrics が新しい版に対応しているか。
 - minor・patch の PR は日曜の昼に作られ、CI が通ると自動でマージされて、その日のうちに始まります。API サーバーは短く止まり、worker の Pod は drain で止まります。時刻を選びたいときは PR の auto-merge を外します。
 
 ### 自動更新（ホスト）

@@ -1,7 +1,7 @@
 # NetworkPolicy
 
-Flannel は NetworkPolicy を実行しないため、[kube-network-policies](../manifests/infrastructure/networking/kube-network-policies/manifest.yaml)
-の DaemonSet が全ノードで実行します。
+NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium/values.yaml) が eBPF で実行します。
+ここにあるのは標準の NetworkPolicy だけで、Cilium 独自の CiliumNetworkPolicy はまだ使っていません。
 
 ## どこを絞っているか
 
@@ -50,17 +50,20 @@ Flannel は NetworkPolicy を実行しないため、[kube-network-policies](../
 
 ## 知っておくこと
 
-- **宛先のドメインは絞れません。** 外部 443 を許可した Pod は、どの HTTPS サイトにも接続できます。
+- **標準の NetworkPolicy では宛先のドメインを絞れません。** 外部 443 を許可した Pod は、どの HTTPS サイトにも接続できます。
+  ドメインで絞るには CiliumNetworkPolicy の `toFQDNs` を使います（DNS の問い合わせも同じポリシーで許可する必要があります）。
 - **Gateway を許可すると、同じ Gateway の他の URL にも届きます。** hitomi からは RSSHub 以外の内部 URL にも到達できます。
 - **許可は足し算です。** 狭いポリシーを足しても、別の広い許可は消えません。
 - **Service の port と Pod の port は別です。** Service が 80 → 8080 なら、HTTPRoute は 80、NetworkPolicy は 8080 を書きます。
 - **Gateway 経由の通信の送信元は NGINX の Pod です。** 利用者の IP や HTTP のパスでは絞れません。
 - **イメージの pull はノードの通信です。** Pod の Egress の許可とは関係ありません。
-- **同じノードのホストから Pod への通信は評価されません。** kubelet の probe や API サーバーからの通信が該当します。
-  別ノードのホストからの通信は、送信元がそのノードの `flannel.1` のアドレス（control-plane なら `10.244.0.0`）になります。
-- **Gateway の VIP は IP で書いています。** `192.168.122.100` を変えるときは、ポリシーも直します。
-- controller は `--fail-open=true` で動かしています。controller が止まると通信は遮断されず、すべて通ります。
-  停止は `NetworkPolicyControllerUnavailable` が通知します。
+- **同じノードのホストから Pod への通信は許可されます。** kubelet の probe が該当します。
+  別ノードのホスト（API サーバーなど）からの通信は `ipBlock` では選べません（Cilium はノードを CIDR で照合しない）。
+  default-deny の namespace でそれを受けるには、CiliumNetworkPolicy の `fromEntities: [remote-node]` が要ります。
+- **Service の IP や Gateway の VIP への送信は、転送先の Pod への通信として評価されます。** Cilium がソケットの段階で宛先を Pod に書き換えるためです。
+  hitomi の Gateway VIP（`192.168.122.100`）の `ipBlock` は使われず、同じポリシーの NGINX の Pod の許可が効きます。
+- **agent が止まっても、動いている Pod のポリシーは効き続けます。** 止まったノードでは新しい Pod に IP が付かず、ポリシーの変更も反映されません。
+  停止は `CiliumAgentUnavailable` が通知します。
 
 ## 許可を足す
 
@@ -75,9 +78,10 @@ Flannel は NetworkPolicy を実行しないため、[kube-network-policies](../
 ## 確認
 
 ```bash
-kubectl -n kube-system get ds kube-network-policies
+kubectl -n kube-system exec ds/cilium -- cilium-dbg status
 kubectl get networkpolicy -A
-kubectl -n kube-system logs daemonset/kube-network-policies --tail=100
+# 拒否された通信（ds/cilium は 1 台の agent に入るので、見たいノードの Pod を指定する）
+kubectl -n kube-system exec <cilium-xxxxx> -- hubble observe --verdict DROPPED --last 50
 ```
 
 拒否の確認は、Pod から Pod へ実際に接続して行います。port-forward やノードからの接続では確認になりません。

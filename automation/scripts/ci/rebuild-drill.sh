@@ -22,7 +22,7 @@ REQUIRED_HEALTHY=(
   local-path-provisioner
   nfs-subdir-external-provisioner
   core
-  kube-network-policies
+  cilium
   metallb
   metrics-server
   metallb-config
@@ -174,7 +174,7 @@ APPARMOR
     free -m > "$DIAG_DIR/runner-memory.txt" 2>&1 || true
     df -h / > "$DIAG_DIR/runner-disk.txt" 2>&1 || true
     # join token や Secret を含みうる state・全ログは保存しない。
-    timeout 60 "${SSH_CP[@]}" 'kubectl get nodes -o wide; echo; kubectl top nodes; echo; kubectl get applications.argoproj.io -n argocd; echo; kubectl get pods -A -o wide' \
+    timeout 60 "${SSH_CP[@]}" 'kubectl get nodes -o wide; echo; kubectl top nodes; echo; kubectl get applications.argoproj.io -n argocd; echo; kubectl get pods -A -o wide; echo; kubectl top pods -A --sort-by=memory' \
       > "$DIAG_DIR/kubernetes.txt" 2>&1 || true
     timeout 60 "${SSH_CP[@]}" 'kubectl get events -A --sort-by=.lastTimestamp | tail -n 300' \
       > "$DIAG_DIR/events.txt" 2>&1 || true

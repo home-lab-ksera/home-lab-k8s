@@ -70,11 +70,10 @@ wave は root が Application を作る順番です。別の Application の中�
 |---|---|---|---|---|
 | 0 | argocd-projects | default | `platform/argocd-config`（`argocd-projects.yaml` のみ） | argocd |
 | 1 | argocd-core | platform | `platform/argocd-config` | argocd |
-| 1 | flannel | infrastructure | `infrastructure/networking/flannel`（初回は Terraform が同じファイルを適用） | kube-flannel |
+| 1 | cilium | infrastructure | Helm `cilium`（values は `infrastructure/networking/cilium/values.yaml`。初回は Terraform が同じ版・values で適用） | kube-system |
 | 1 | local-path-provisioner | infrastructure | `infrastructure/storage/local-path` | local-path-storage |
 | 1 | nfs-subdir-external-provisioner | infrastructure | Helm `nfs-subdir-external-provisioner` | nfs-storage |
 | 2 | core | core | `core` | （各リソースが指定） |
-| 3 | kube-network-policies | infrastructure | `infrastructure/networking/kube-network-policies` | kube-system |
 | 3 | metallb | infrastructure | Helm `metallb` | metallb-system |
 | 3 | kubelet-csr-approver | infrastructure | Helm `kubelet-csr-approver` | kube-system |
 | 3 | metrics-server | infrastructure | Helm `metrics-server` | kube-system |

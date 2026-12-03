@@ -282,25 +282,27 @@ groups:
           severity: warning
         annotations:
           summary: "録画時間帯にcameraの録画が停止しています"
-      - alert: NetworkPolicyControllerUnavailable
+      # agent が止まっても、動いている Pod の通信と NetworkPolicy は eBPF に残って効き続ける。
+      # 止まったノードでは新しい Pod に IP が付かず、ポリシーの変更も反映されない。
+      - alert: CiliumAgentUnavailable
         expr: >-
-          (kube_daemonset_status_desired_number_scheduled{namespace="kube-system",daemonset="kube-network-policies"}
-          > kube_daemonset_status_number_available{namespace="kube-system",daemonset="kube-network-policies"})
-          or absent(kube_daemonset_status_desired_number_scheduled{namespace="kube-system",daemonset="kube-network-policies"})
+          (kube_daemonset_status_desired_number_scheduled{namespace="kube-system",daemonset="cilium"}
+          > kube_daemonset_status_number_available{namespace="kube-system",daemonset="cilium"})
+          or absent(kube_daemonset_status_desired_number_scheduled{namespace="kube-system",daemonset="cilium"})
         for: 5m
         labels:
           severity: critical
         annotations:
-          summary: "NetworkPolicy controller が不足しています（fail-open により通信制限が解除される可能性）"
-      - alert: NetworkPolicyControllerMetricsUnavailable
+          summary: "Cilium agent が不足しています（そのノードで新しい Pod の通信とポリシーの変更が止まります）"
+      - alert: CiliumOperatorUnavailable
         expr: >-
-          up{job="kubernetes-pods-annotated",namespace="kube-system",pod=~"kube-network-policies-.*"} == 0
-          or absent(up{job="kubernetes-pods-annotated",namespace="kube-system",pod=~"kube-network-policies-.*"})
-        for: 5m
+          kube_deployment_status_replicas_available{namespace="kube-system",deployment="cilium-operator"} < 1
+          or absent(kube_deployment_status_replicas_available{namespace="kube-system",deployment="cilium-operator"})
+        for: 10m
         labels:
-          severity: critical
+          severity: warning
         annotations:
-          summary: "NetworkPolicy controller の metrics を収集できません"
+          summary: "Cilium operator が動いていません（identity の掃除や CRD の管理が止まります）"
       # serving CSR は自動承認しない。更新時期（有効期間1年の残り約2〜3割）になると kubelet が CSR を出し続けるため、
       # 未承認が残っていたら手動で承認する（docs/nodes.md）。期限切れ後は kubelet の scrape 失敗で検知する。
       - alert: KubeletServingCSRPending

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Phase 2: 名前に k8s を含む VM・イメージ・Terraform の状態を消し、Terraform で VM と kubeadm クラスタを作り直す。
-# Terraform が VM の作成から kubeadm init / join と Flannel の導入までを行う。上書きしたい変数は terraform.tfvars に書く。
+# Terraform が VM の作成から kubeadm init / join と Cilium の導入までを行う。上書きしたい変数は terraform.tfvars に書く。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

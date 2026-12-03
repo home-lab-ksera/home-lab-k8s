@@ -1,0 +1,55 @@
+# Cilium（CNI、kube-proxy の置き換え、NetworkPolicy）の Helm values。
+# ArgoCD の Application cilium と、初回構築の Terraform（automation/infrastructure/main.tf）が同じファイルを使う。
+# 版は Application の targetRevision が正（Terraform もそこから読む）。
+
+# kube-proxy を置かないので、API サーバーへは Service ではなく直接つなぐ。
+k8sServiceHost: 192.168.122.10
+k8sServicePort: 6443
+kubeProxyReplacement: true
+
+# 2 台の VM は同じ L2（192.168.122.0/24）にいるので、トンネルを使わずノードの経路で Pod 同士をつなぐ。
+routingMode: native
+autoDirectNodeRoutes: true
+ipv4NativeRoutingCIDR: 10.244.0.0/16
+# Pod の IP は kubeadm が各ノードに割り当てた podCIDR（10.244.0.0/16 の /24）から取る。
+ipam:
+  mode: kubernetes
+bpf:
+  masquerade: true
+enableIPv4Masquerade: true
+# LoadBalancer の IP は MetalLB が割り当てる。Cilium の LB IPAM には触らせない。
+defaultLBServiceIPAM: none
+
+# メモリを抑えるため、L7 のポリシー用の Envoy は置かない。
+# ドメインで絞る（toFQDNs）ポリシーは agent の DNS proxy だけで動く。
+l7Proxy: false
+envoy:
+  enabled: false
+
+# Hubble は agent の中だけで動かす（各ノードの agent の Pod で `hubble observe`）。
+# relay と UI は置かないので、relay との TLS も使わない。
+hubble:
+  enabled: true
+  tls:
+    enabled: false
+
+# agent と operator の metrics を、Pod の annotation で VictoriaMetrics に収集させる。
+prometheus:
+  enabled: true
+operator:
+  replicas: 1
+  prometheus:
+    enabled: true
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    memory: 1Gi
