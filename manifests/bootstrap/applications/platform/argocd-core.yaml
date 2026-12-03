@@ -25,6 +25,13 @@ spec:
       - ServerSideApply=true
       - RespectIgnoreDifferences=true
   ignoreDifferences:
+    # Tailscale operator が egress の proxy に書き換える。
+    - group: ""
+      kind: Service
+      name: oci-k8s-api
+      namespace: argocd
+      jsonPointers:
+        - /spec/externalName
     - group: external-secrets.io
       kind: ExternalSecret
       jqPathExpressions:
