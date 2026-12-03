@@ -140,6 +140,8 @@ APPARMOR
       done
       unhealthy=()
       for app in "${REQUIRED_HEALTHY[@]}"; do
+        # PR で足した Application は、ArgoCD が main を見るのでマージまで作られない。
+        printf '%s\n' "${expected[@]}" | grep -qx "$app" || continue
         grep -q "^${app}"$'\t'"Synced"$'\t'"Healthy$" <<<"$table" || unhealthy+=("$app")
       done
       if [[ ${#missing[@]} -eq 0 && ${#unhealthy[@]} -eq 0 ]]; then
