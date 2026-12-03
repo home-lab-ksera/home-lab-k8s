@@ -191,6 +191,8 @@ spec:
   sourceRepos:
     - https://github.com/home-lab-ksera/home-lab-k8s.git
     - https://helm.cilium.io
+    - https://charts.external-secrets.io
+    - https://pkgs.tailscale.com/helmcharts
   destinations:
     - name: oci
       namespace: "*"

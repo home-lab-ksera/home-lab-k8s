@@ -108,6 +108,9 @@ API には egress の Service `argocd/oci-k8s-api`（Tailscale）を通って届
 |---|---|---|---|---|
 | 1 | oci-cilium | oci | Helm `cilium`（values は `oci/infrastructure/cilium/values.yaml`。初回は `automation/oci/k3s-bootstrap.sh` が同じ版・values で適用） | kube-system |
 | 2 | oci-coredns | oci | `oci/infrastructure/coredns` | kube-system |
+| 2 | oci-external-secrets-operator | oci | Helm `external-secrets`（自宅と同じ版・values） | external-secrets-system |
+| 3 | oci-secrets | oci | `platform/secrets/external-secrets/oci`（ESC の store と、OCI で使う ExternalSecret） | external-secrets-system |
+| 4 | oci-tailscale-operator | oci | Helm `tailscale-operator`（proxy は `tag:oci-svc`） | tailscale |
 
 Source の列は `manifests/` からの相対パスです。定義は [bootstrap/applications/](../manifests/bootstrap/applications/) にあり、Helm chart の版もそこに書いてあります。
 

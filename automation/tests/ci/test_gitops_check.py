@@ -81,6 +81,19 @@ class GitOpsTests(unittest.TestCase):
         self.write("manifests/bootstrap/applications/kustomization.yaml", {"resources": ["demo.yaml", "second.yaml"]})
         self.check_error("ConfigMap/sandbox/same is rendered by more than one Application: demo, second")
 
+    def test_same_resource_in_another_cluster_is_not_collision(self):
+        config_map = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "same", "namespace": "sandbox"}}
+        for app in ("demo", "second"):
+            self.write(f"manifests/apps/{app}/cm.yaml", config_map)
+            self.write(f"manifests/apps/{app}/kustomization.yaml", {"resources": ["cm.yaml"]})
+        second = {**self.app, "metadata": {"name": "second", "namespace": "argocd"},
+                  "spec": {"source": {**self.app["spec"]["source"], "path": "manifests/apps/second"},
+                           "destination": {"name": "oci", "namespace": "sandbox"}}}
+        self.write("manifests/bootstrap/applications/second.yaml", second)
+        self.write("manifests/bootstrap/applications/kustomization.yaml", {"resources": ["demo.yaml", "second.yaml"]})
+        self.save_app()
+        self.assertFalse(any("more than one Application" in issue for issue in module.check(self.root)))
+
     def test_missing_kustomization(self):
         (self.root / "manifests/apps/demo/kustomization.yaml").unlink()
         self.check_error("source has no Kustomization")
