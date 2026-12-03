@@ -7,4 +7,4 @@ images:
   - name: harbor.internal.qroksera.com/sandbox/hitomi
     newTag: latest
     newName: harbor.internal.qroksera.com/sandbox/hitomi
-    digest: sha256:24ead5c7142aa524dccff8e6d9a40ef0d11ddda147003dafd807516df3ac4661
+    digest: sha256:d08aa065003b9c1b797c668552ffeff46dded9bf6377626df84ba418fff6f85c
