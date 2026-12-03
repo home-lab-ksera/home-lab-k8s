@@ -10,7 +10,7 @@
 | アプリのリポジトリの依存 | 各リポジトリの Renovate の PR。major 以外は CI が通れば自動マージ（下記） |
 | Kubernetes | Renovate の PR が自動でマージされ、ホストの timer が自動で適用（下記） |
 | containerd | スクリプト（下記） |
-| ホストの OS | unattended-upgrades。再起動は毎週日曜 05:30 に自動（[日常運用](operations.md#ホストの自動再起動)） |
+| ホストの OS | unattended-upgrades。再起動は毎週日曜 13:30 に自動（[日常運用](operations.md#ホストの自動再起動)） |
 
 major 以外（minor・patch）は CI が通ると自動でマージされます。データを持つもの、ArgoCD、Kubernetes も同じです。major だけは手で確かめてマージします。
 
@@ -35,7 +35,7 @@ minor・patch の PR は、Renovate が GitHub の auto-merge を有効にして
 公開から 3 日待つ設定は自動マージにも効きます。major は Dependency Dashboard で承認してから PR が作られ、手でマージします。
 
 データを持つもの（PostgreSQL、Loki、VictoriaMetrics、Grafana、Harbor、RustFS）、ArgoCD、Kubernetes も、minor・patch は自動でマージされます。
-Kubernetes はマージから 1 時間以内にクラスタの更新が始まり（API サーバーの短い停止と worker の drain）、ArgoCD は `argocd-core` が `prune: false` なので、不要になったリソースを後で手で消します。
+止まる更新（Kubernetes、PostgreSQL、Harbor、RustFS）は、日曜 09:00〜10:59 にだけ PR が作られて自動マージされます（[メンテナンスの時間](operations.md#メンテナンスの時間)）。Kubernetes はその日の 12:15 までにクラスタの更新が始まり（API サーバーの短い停止と worker の drain）、ArgoCD は `argocd-core` が `prune: false` なので、不要になったリソースを後で手で消します。
 
 自動マージを止めたいときは、Dependency Dashboard の issue か PR で auto-merge を外すか、該当のパッケージに `"automerge": false` の packageRule を足します。
 自動でマージされた更新も、壊れていれば Slack のアラートで分かります。戻すときは、その commit を revert する PR を作ります。
@@ -111,7 +111,7 @@ private のリポジトリは必須チェックを設定できず、GitHub の a
 ```mermaid
 flowchart LR
   R[Renovate の PR<br/>kubernetes-version.txt] -->|マージ| M[main]
-  M -->|毎時 15 分に取得| T[ホストの<br/>k8s-auto-upgrade.timer]
+  M -->|日曜 09:15〜12:15 の毎時に取得| T[ホストの<br/>k8s-auto-upgrade.timer]
   T -->|版がずれていたら| U[make upgrade-safe と同じ処理]
   T --> S[Slack]
 ```
@@ -120,11 +120,11 @@ flowchart LR
 
 - [CHANGELOG](https://github.com/kubernetes/kubernetes/tree/master/CHANGELOG) の Urgent Upgrade Notes と、削除される API。
 - Flannel、NGINX Gateway Fabric、ArgoCD、metrics-server、kube-state-metrics が新しい版に対応しているか。
-- minor・patch の PR は CI が通ると自動でマージされ、1 時間以内に始まります。API サーバーは短く止まり、worker の Pod は drain で止まります。時刻を選びたいときは PR の auto-merge を外します。
+- minor・patch の PR は日曜の昼に作られ、CI が通ると自動でマージされて、その日のうちに始まります。API サーバーは短く止まり、worker の Pod は drain で止まります。時刻を選びたいときは PR の auto-merge を外します。
 
 ### 自動更新（ホスト）
 
-[auto-upgrade.sh](../automation/scripts/upgrade/auto-upgrade.sh) が毎時 15 分に、自動更新専用の clone（`~/home-lab-k8s-auto`）を main に合わせてから判定します。
+[auto-upgrade.sh](../automation/scripts/upgrade/auto-upgrade.sh) が日曜 09:15〜12:15 の毎時に、自動更新専用の clone（`~/home-lab-k8s-auto`）を main に合わせてから判定します。
 
 | 状態 | 動き |
 |---|---|

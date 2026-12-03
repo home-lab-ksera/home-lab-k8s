@@ -110,7 +110,7 @@
       "minimumReleaseAge": "7 days",
       "commitMessageTopic": "Kubernetes",
       "prBodyNotes": [
-        "**マージすると、ホストの `k8s-auto-upgrade.timer` が 1 時間以内（毎時 15 分）にクラスタを更新します。** API サーバーと worker の Pod が一時的に止まります。",
+        "**マージすると、ホストの `k8s-auto-upgrade.timer` が、日曜 09:15〜12:15 の毎時にクラスタを更新します。** API サーバーと worker の Pod が一時的に止まります。",
         "マージの前に: [CHANGELOG](https://github.com/kubernetes/kubernetes/tree/master/CHANGELOG) の Urgent Upgrade Notes と削除される API、Flannel・NGINX Gateway Fabric・ArgoCD・metrics-server が新しい版に対応しているか。手順と止まったときの対処は [docs/updates.md](https://github.com/home-lab-ksera/home-lab-k8s/blob/main/docs/updates.md#kubernetes)。"
       ]
     },
@@ -158,6 +158,18 @@
       "platformAutomerge": true
     },
     {
+      "description": "止まる更新（Kubernetes の drain、DB・Harbor・RustFS の再起動）は、録画をしない日曜の昼のメンテナンスの時間に PR を作り、自動マージする（docs/operations.md）",
+      "matchDepNames": [
+        "kubernetes/kubernetes",
+        "postgres",
+        "harbor",
+        "rustfs"
+      ],
+      "schedule": [
+        "* 9-10 * * 0"
+      ]
+    },
+    {
       "description": "CI の検証にだけ使う Renovate は更新が多いので、月に 1 回まとめる",
       "matchPackageNames": [
         "ghcr.io/renovatebot/renovate"
@@ -171,7 +183,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "kubeadm クラスタの版。マージするとホストの k8s-auto-upgrade.timer が 1 時間以内に適用する",
+      "description": "kubeadm クラスタの版。マージするとホストの k8s-auto-upgrade.timer が日曜の昼のメンテナンスの時間に適用する",
       "managerFilePatterns": [
         "/^kubernetes-version\\.txt$/"
       ],

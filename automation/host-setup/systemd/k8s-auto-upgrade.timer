@@ -1,8 +1,9 @@
 [Unit]
-Description=Kubernetes の自動更新の判定（1 時間ごと）
+Description=Kubernetes の自動更新の判定（日曜 09:15〜12:15 の毎時）
 
 [Timer]
-OnCalendar=*-*-* *:15:00
+# drain は録画（19:00〜09:00）を止めるので、日曜の昼のメンテナンスの時間だけ動かす（docs/operations.md）。
+OnCalendar=Sun *-*-* 09..12:15:00 Asia/Tokyo
 Persistent=false
 
 [Install]

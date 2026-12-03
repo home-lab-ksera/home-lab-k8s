@@ -1,0 +1,72 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: descheduler
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://kubernetes-sigs.github.io/descheduler/
+    targetRevision: 0.37.0
+    chart: descheduler
+    helm:
+      values: |
+        # worker の drain（Kubernetes の更新）で control-plane に寄った Pod を、requests の偏りを見て worker へ戻す。
+        # 録画をしない昼（毎日 14:00 JST）に動かす（docs/operations.md の「メンテナンスの時間」）。
+        kind: CronJob
+        schedule: "0 14 * * *"
+        timeZone: Asia/Tokyo
+        successfulJobsHistoryLimit: 1
+        failedJobsHistoryLimit: 1
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+        deschedulerPolicy:
+          profiles:
+            - name: default
+              pluginConfig:
+                - name: DefaultEvictor
+                  args:
+                    # 移った先に載れるか（local-path の PV の固定、requests）を確かめてから追い出す。
+                    nodeFit: true
+                    podProtections:
+                      # emptyDir は一時領域だけなので追い出してよい。
+                      # NFS の PVC はどのノードでも使えるので、PVC を持つ Pod も守らない（RustFS、Harbor）。
+                      defaultDisabled:
+                        - PodsWithLocalStorage
+                - name: LowNodeUtilization
+                  args:
+                    # requests が全項目でこれ未満のノードを「空いている」とみなす。
+                    thresholds:
+                      cpu: 50
+                      memory: 50
+                    # どれかがこれを超えるノードから、空いているノードへ追い出す。
+                    targetThresholds:
+                      cpu: 70
+                      memory: 70
+              plugins:
+                balance:
+                  enabled:
+                    - LowNodeUtilization
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

@@ -12,7 +12,7 @@ kubectl get pods -A | grep -vE 'Running|Completed'
 kubectl get events -A --sort-by='.lastTimestamp' | tail -20
 ```
 
-正常な状態は、Node が Ready、42 個の Application（root の `bootstrap-root` を含む）がすべて Synced / Healthy、Slack で発火中のアラートがないことです。
+正常な状態は、Node が Ready、43 個の Application（root の `bootstrap-root` を含む）がすべて Synced / Healthy、Slack で発火中のアラートがないことです。
 oci-always-free だけは、枠の確保が終わるまで Progressing が平常です（[oci-always-free](apps.md#oci-always-free)）。
 
 目的別の確認先:
@@ -25,6 +25,20 @@ oci-always-free だけは、枠の確保が終わるまで Progressing が平常
 | ボリューム | `kubectl get pvc -A`、ホストの `df -h /mnt/k8s-storage` |
 | 定期処理 | `kubectl get cronjobs,jobs -A` |
 | 配布されたイメージ | [アプリ配布の確認](app-delivery.md#確認) |
+
+## メンテナンスの時間
+
+止まる処理は、録画（home-camera、19:00〜翌 09:00）をしない**日曜の昼**に集めています。
+worker の drain や再起動が録画中に起きると、書きかけのファイルが残り、`CameraPartialSegment` の手当てが要るためです。
+
+| 時刻（JST） | 処理 |
+|---|---|
+| 日曜 09:00〜10:59 | Renovate が止まる更新（Kubernetes、PostgreSQL、Harbor、RustFS）の PR を作り、CI が通れば自動マージする（[更新](updates.md#自動マージ)） |
+| 日曜 09:15〜12:15 の毎時 | Kubernetes の自動更新（worker の drain を含む。[更新](updates.md#自動更新ホスト)） |
+| 日曜 13:30 | ホストの自動再起動（[下記](#ホストの自動再起動)） |
+| 毎日 14:00 | descheduler が、drain で control-plane に寄った Pod を worker へ戻す（[下記](#pod-の偏りを戻す)） |
+
+Kubernetes の PR を手でマージしても、適用は次の日曜のこの時間です。急ぐときは `make upgrade-safe` を昼に手で実行します。
 
 ## 定期処理
 
@@ -40,6 +54,7 @@ oci-always-free だけは、枠の確保が終わるまで Progressing が平常
 | sandbox / `home-camera-summary` | 毎日 09:30 | 前の晩の動きの区間を Slack へ |
 | sandbox / `market-collector-sp500` | 火〜土 07:30 | S&P500 の構成銘柄と日足 |
 | sandbox / `market-collector-nikkei225` | 月〜金 17:30 | 日経225 の構成銘柄と日足 |
+| kube-system / `descheduler` | 毎日 14:00 | Pod の偏りを戻す |
 
 このほか、Harbor の保持ルール（03:00）と GC（03:30）が Harbor の中で動きます。
 
@@ -70,7 +85,7 @@ kubectl -n <namespace> create job "<name>-manual-$(date +%s)" --from=cronjob/<cr
 
 ## ホストの自動再起動
 
-unattended-upgrades がカーネルなどを入れて再起動が要るようになると、ホストの `k8s-auto-reboot.timer` が**毎週日曜 05:30** に再起動します。
+unattended-upgrades がカーネルなどを入れて再起動が要るようになると、ホストの `k8s-auto-reboot.timer` が**毎週日曜 13:30** に再起動します。
 本体は [auto-reboot.sh](../automation/scripts/host/auto-reboot.sh) です。
 
 - 再起動が要らなければ何もしません。
@@ -95,6 +110,22 @@ systemctl list-timers k8s-auto-reboot.timer
 
 root で動くので、スクリプトは root 所有の `/usr/local/lib/k8s-auto-reboot/` に写して使います。スクリプトを変えたら設置をもう一度実行します。
 止めるときは `sudo /usr/bin/systemctl disable --now k8s-auto-reboot.timer` です。
+
+## Pod の偏りを戻す
+
+worker は 1 台なので、Kubernetes の更新で drain すると、worker の Pod はすべて control-plane に移り、そのまま残ります。
+control-plane の requests が埋まると、次の drain で Pod が載らなくなります。
+
+[descheduler](../manifests/bootstrap/applications/infrastructure/descheduler.yaml)（CronJob、毎日 14:00）が、requests の割合を見て戻します。
+
+- control-plane の CPU かメモリの requests が 70% を超え、worker が両方 50% 未満なら、control-plane の Pod を追い出す。scheduler が空いている worker に置き直す
+- 追い出すのは、移った先に載れる Pod だけ（local-path の PV を持つ Pod は動かない）。DaemonSet、static Pod、system-critical の Pod は対象外
+- replica 1 のサービス（api-hub、RustFS、Harbor など）は、追い出されると数十秒止まる
+
+```bash
+kubectl -n kube-system logs job/<descheduler の Job> | grep -E 'classified|Evicted'
+kubectl describe node | grep -A8 'Allocated resources'
+```
 
 ## ホストを再起動したあと
 

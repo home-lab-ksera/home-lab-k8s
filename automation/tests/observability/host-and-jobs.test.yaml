@@ -127,7 +127,7 @@ tests:
               job: host-node
               instance: ksera-T100
             exp_annotations:
-              summary: "ホストが7日以上、再起動待ちです。自動再起動（日曜 05:30）が見送られています。journalctl -u k8s-auto-reboot で理由を確認してください"
+              summary: "ホストが7日以上、再起動待ちです。自動再起動（日曜 13:30）が見送られています。journalctl -u k8s-auto-reboot で理由を確認してください"
       - eval_time: 8d
         alertname: HostSecurityUpdatesPending
         exp_alerts:

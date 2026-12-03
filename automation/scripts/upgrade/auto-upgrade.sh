@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# kubernetes-version.txt の版にクラスタを揃える。ホストの k8s-auto-upgrade.timer から 1 時間ごとに実行する。
+# kubernetes-version.txt の版にクラスタを揃える。ホストの k8s-auto-upgrade.timer から、日曜の昼のメンテナンスの時間に毎時実行する。
 # PR のマージが承認の代わりで、ここでは安全に進められる場合だけ upgrade-safe を実行する。
 #
 # - 版が揃っている            : 何もしない
@@ -156,7 +156,7 @@ fi
 if ! gate_output="$("$UPGRADE_AUTOMATION_DIR/scripts/cluster-check.sh" 2>&1)"; then
   printf '%s\n' "$gate_output"
   if [[ "$(cat "$gate_notice_file" 2>/dev/null)" != "$desired" ]]; then
-    notify "${server_version} -> ${desired} を待っています。事前ゲートが通りません（通るまで 1 時間ごとに再判定）
+    notify "${server_version} -> ${desired} を待っています。事前ゲートが通りません（通るまでメンテナンスの時間の毎時に再判定）
 $(grep -E '^ *[^ ]+/[^ ]+ status=|sync=|NotReady' <<<"$gate_output" | head -n 10 || true)"
     printf '%s\n' "$desired" >"$gate_notice_file"
   fi

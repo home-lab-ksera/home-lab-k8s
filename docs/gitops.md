@@ -1,7 +1,7 @@
 # GitOps
 
 クラスタ内のリソースは、このリポジトリの `main` を ArgoCD が同期して作ります。
-[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 41 個の child Application を作り、各 Application が実際のリソースを管理します。
+[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 42 個の child Application を作り、各 Application が実際のリソースを管理します。
 
 ## マニフェストの配置
 
@@ -78,6 +78,7 @@ wave は root が Application を作る順番です。別の Application の中�
 | 3 | metallb | infrastructure | Helm `metallb` | metallb-system |
 | 3 | kubelet-csr-approver | infrastructure | Helm `kubelet-csr-approver` | kube-system |
 | 3 | metrics-server | infrastructure | Helm `metrics-server` | kube-system |
+| 3 | descheduler | infrastructure | Helm `descheduler`（CronJob） | kube-system |
 | 4 | metallb-config | infrastructure | `infrastructure/networking/metallb` | metallb-system |
 | 5 | gateway-api | infrastructure | `infrastructure/networking/nginx-gateway-fabric/gateway-api` | nginx-gateway |
 | 6 | nginx-gateway-fabric | infrastructure | Helm（OCI）`nginx-gateway-fabric` | nginx-gateway |

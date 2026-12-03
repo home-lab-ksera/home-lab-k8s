@@ -51,7 +51,7 @@ Internet に公開している経路はありません。利用者は LAN また
 | レジストリ | Harbor（自作イメージの保管。Trivy は無効） |
 | データ | RustFS（S3 互換）、PostgreSQL（単一の StatefulSet） |
 | 監視 | VictoriaMetrics、vmalert、Alertmanager、kube-state-metrics、metrics-server、Grafana、Loki、Alloy |
-| 補助 | Reloader（Secret / ConfigMap の変更で Pod を再起動）、kubelet-csr-approver（kubelet の serving 証明書の CSR を承認） |
+| 補助 | Reloader（Secret / ConfigMap の変更で Pod を再起動）、kubelet-csr-approver（kubelet の serving 証明書の CSR を承認）、descheduler（drain で偏った Pod を戻す） |
 
 アプリは api-hub、blog、cooklog、dashboard、hitomi、hitomi-pdf、home-camera、market-collector、nature-remo、oci-always-free、rsshub の 11 個で、
 すべて `sandbox` namespace に置きます。役割は [アプリ一覧](apps.md) を参照してください。
