@@ -7,6 +7,8 @@
 		"tag:k8s-operator": ["autogroup:admin", "tag:k8s-operator"],
 		// 192.168.122.0/24 を広告する subnet router（Connector）。
 		"tag:k8s-subnet-router": ["tag:k8s-operator"],
+		// 自宅のクラスタから tailnet の宛先へ出る egress proxy（ArgoCD → OCI の API など）。
+		"tag:k8s-egress": ["tag:k8s-operator"],
 		// アプリリポジトリの CI が Harbor へ push するときの一時端末。
 		"tag:ci-harbor": ["autogroup:admin"],
 		// OCI の A1 の k3s ノード（tasks/oci-cluster.md）。認証キーは管理者が発行する。
@@ -48,6 +50,12 @@
 			"src": ["tag:oci-k8s"],
 			"dst": ["192.168.122.101"],
 			"ip":  ["udp:53", "tcp:53"],
+		},
+		// 自宅の ArgoCD は egress proxy を通って OCI の k3s の API に届く。
+		{
+			"src": ["tag:k8s-egress"],
+			"dst": ["tag:oci-k8s"],
+			"ip":  ["tcp:6443"],
 		},
 		// 管理者は OCI のノードに SSH と kubectl で入る（公開 IP の SSH は閉じる）。
 		{
