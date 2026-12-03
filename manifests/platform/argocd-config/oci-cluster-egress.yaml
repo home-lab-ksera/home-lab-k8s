@@ -1,0 +1,18 @@
+# 自宅の ArgoCD から OCI の k3s の API（tailnet の oci-k8s-1:6443）へ出る egress。
+# Tailscale operator が proxy の Pod を作り、spec.externalName をその proxy に書き換える（argocd-core の ignoreDifferences）。
+# ArgoCD のクラスタ登録（Secret）は automation/oci/k3s-bootstrap.sh が作る。証明書の名前は tlsClientConfig.serverName で合わせる。
+apiVersion: v1
+kind: Service
+metadata:
+  name: oci-k8s-api
+  namespace: argocd
+  annotations:
+    tailscale.com/tailnet-fqdn: oci-k8s-1.tailf0e718.ts.net
+    tailscale.com/tags: tag:k8s-egress
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+    - name: https
+      port: 6443
+      protocol: TCP

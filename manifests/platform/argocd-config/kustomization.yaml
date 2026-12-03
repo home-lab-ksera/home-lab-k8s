@@ -5,6 +5,7 @@ namespace: argocd
 
 resources:
   - upstream
+  - oci-cluster-egress.yaml
 
 patches:
   - path: argocd-config.yaml
