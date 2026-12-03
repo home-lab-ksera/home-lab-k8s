@@ -5,6 +5,7 @@ resources:
   - flannel.yaml
   - kube-network-policies.yaml
   - metrics-server.yaml
+  - descheduler.yaml
   - kubelet-csr-approver.yaml
   - local-path-provisioner.yaml
   - nfs-subdir-external-provisioner.yaml

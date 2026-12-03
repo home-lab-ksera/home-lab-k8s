@@ -1,9 +1,9 @@
 [Unit]
-Description=ホストの再起動の判定（毎週日曜 05:30）
+Description=ホストの再起動の判定（毎週日曜 13:30）
 
 [Timer]
-# DB のバックアップ（03:00）、Harbor の GC（03:30）、復元訓練（04:30）、S3 の実在確認（04:40）のあと。
-OnCalendar=Sun *-*-* 05:30:00 Asia/Tokyo
+# 録画（19:00〜09:00）の外で、Kubernetes の自動更新（日曜 09:15〜12:15）のあと（docs/operations.md）。
+OnCalendar=Sun *-*-* 13:30:00 Asia/Tokyo
 Persistent=false
 
 [Install]

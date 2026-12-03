@@ -47,6 +47,7 @@ spec:
     - https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner
     - https://kubernetes-sigs.github.io/metrics-server
     - https://postfinance.github.io/kubelet-csr-approver
+    - https://kubernetes-sigs.github.io/descheduler/
   destinations:
     - server: https://kubernetes.default.svc
       namespace: cert-manager
