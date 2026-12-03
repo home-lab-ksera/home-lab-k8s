@@ -10,7 +10,7 @@
 - `metadata.annotations`: `operations.k8s-myhome.local/reason`に実行理由を記録
 - `image`: 検証済みの配布digest（`latest`は使わない）
 - `PGDATABASE`と`application-postgresql`の参照: 対象DBと資格情報。新規DBを自動作成しない
-- `RUSTFS_S3_BUCKET`と`WRAPPER_API_BASE_URL`: 対象bucketとAPI
+- `RUSTFS_S3_BUCKET`と`API_HUB_URL`: 対象bucketとAPI
 
 ```bash
 cp automation/examples/media-import/job.yaml /tmp/media-import.yaml
