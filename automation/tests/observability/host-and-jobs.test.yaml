@@ -73,14 +73,23 @@ tests:
   - name: CronJob 由来の Job の失敗
     interval: 1m
     input_series:
-      - series: kube_job_status_failed{namespace="sandbox",job_name="hitomi-monitor-1"}
+      - series: kube_job_failed{namespace="sandbox",job_name="hitomi-monitor-1",condition="true"}
         values: 1+0x30
       - series: kube_job_owner{namespace="sandbox",job_name="hitomi-monitor-1",owner_kind="CronJob",owner_name="hitomi-monitor"}
         values: 1+0x30
       - series: kube_job_status_start_time{namespace="sandbox",job_name="hitomi-monitor-1"}
         values: 0+0x30
+      # Pod が失敗しても、再試行で Job が成功したものは対象外。
+      - series: kube_job_failed{namespace="sandbox",job_name="media-reconcile-1",condition="true"}
+        values: 0+0x30
+      - series: kube_job_status_failed{namespace="sandbox",job_name="media-reconcile-1"}
+        values: 1+0x30
+      - series: kube_job_owner{namespace="sandbox",job_name="media-reconcile-1",owner_kind="CronJob",owner_name="media-reconcile"}
+        values: 1+0x30
+      - series: kube_job_status_start_time{namespace="sandbox",job_name="media-reconcile-1"}
+        values: 0+0x30
       # 手動 Job は対象外。
-      - series: kube_job_status_failed{namespace="sandbox",job_name="manual"}
+      - series: kube_job_failed{namespace="sandbox",job_name="manual",condition="true"}
         values: 1+0x30
       - series: kube_job_owner{namespace="sandbox",job_name="manual",owner_kind="<none>",owner_name="<none>"}
         values: 1+0x30

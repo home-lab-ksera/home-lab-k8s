@@ -3,6 +3,10 @@ kind: AppProject
 metadata:
   name: core
   namespace: argocd
+  annotations:
+    # 同期の失敗と Degraded は、基盤を含む全 Project で即時に通知する（自動マージで壊れたものに気づくため）。
+    notifications.argoproj.io/subscribe.on-sync-failed.slack-webhook: ""
+    notifications.argoproj.io/subscribe.on-health-degraded.slack-webhook: ""
 spec:
   description: コア基盤（Namespace/StorageClass/NetworkPolicy/admission の規則）
   sourceRepos:
@@ -28,6 +32,10 @@ kind: AppProject
 metadata:
   name: infrastructure
   namespace: argocd
+  annotations:
+    # 同期の失敗と Degraded は、基盤を含む全 Project で即時に通知する（自動マージで壊れたものに気づくため）。
+    notifications.argoproj.io/subscribe.on-sync-failed.slack-webhook: ""
+    notifications.argoproj.io/subscribe.on-health-degraded.slack-webhook: ""
 spec:
   description: クラスタ基盤（Networking/Ingress/Cert/Storage）
   sourceRepos:
@@ -74,6 +82,10 @@ kind: AppProject
 metadata:
   name: platform
   namespace: argocd
+  annotations:
+    # 同期の失敗と Degraded は、基盤を含む全 Project で即時に通知する（自動マージで壊れたものに気づくため）。
+    notifications.argoproj.io/subscribe.on-sync-failed.slack-webhook: ""
+    notifications.argoproj.io/subscribe.on-health-degraded.slack-webhook: ""
 spec:
   description: 運用基盤（ArgoCD/ESO/Harbor/RustFS/CI）
   sourceRepos:
@@ -112,6 +124,10 @@ kind: AppProject
 metadata:
   name: access
   namespace: argocd
+  annotations:
+    # 同期の失敗と Degraded は、基盤を含む全 Project で即時に通知する（自動マージで壊れたものに気づくため）。
+    notifications.argoproj.io/subscribe.on-sync-failed.slack-webhook: ""
+    notifications.argoproj.io/subscribe.on-health-degraded.slack-webhook: ""
 spec:
   description: 公開/接続系（Gateway/DNS/HTTPRoute）
   sourceRepos:
@@ -143,6 +159,7 @@ metadata:
   annotations:
     notifications.argoproj.io/subscribe.on-deployed.slack-webhook: ""
     notifications.argoproj.io/subscribe.on-sync-failed.slack-webhook: ""
+    notifications.argoproj.io/subscribe.on-health-degraded.slack-webhook: ""
 spec:
   description: ユーザーアプリ
   sourceRepos:

@@ -344,9 +344,10 @@ groups:
         annotations:
           summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} のコンテナが再起動を繰り返しています"
       # CronJob 由来の Job が失敗したら通知する。開始から6時間を過ぎた失敗は通知を止める。
+      # Pod の失敗数（kube_job_status_failed）ではなく Job の状態を見る。再試行で成功した Job は通知しない。
       - alert: KubernetesCronJobFailed
         expr: >-
-          (kube_job_status_failed > 0)
+          (max without (condition) (kube_job_failed{condition="true"}) > 0)
           * on(namespace, job_name) group_left(owner_name) kube_job_owner{owner_kind="CronJob"}
           and on(namespace, job_name) (time() - kube_job_status_start_time < 6 * 3600)
         for: 1m
