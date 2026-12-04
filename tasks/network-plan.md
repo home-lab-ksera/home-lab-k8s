@@ -85,6 +85,11 @@ Cilium の host firewall（`hostFirewall.enabled: true`）を OCI だけで有�
 
 `automation/tests/setup/test_workload_networkpolicies.py` の、消した許可を前提にしたテストも直す。
 
+## 進み具合
+
+- 手順 1: 済み（#327）。L7 proxy を有効にした後の Cilium の agent のメモリは、自宅 353Mi / 277Mi（前は 196 / 156。組み込みの Envoy が約 49MB）、OCI 208Mi / 205Mi（前は 198 / 155）
+- 手順 2: 自宅の掃除と文書の訂正（この PR）。toFQDNs の文書の訂正は #327 で済み
+
 ## 進め方
 
 1. **拒否と DNS を見えるようにする**（両クラスタ）: L7 proxy を有効にし（メモリを測る）、Hubble のメトリクス（`drop`、`policy` の判定、`dns`）を VictoriaMetrics に集め、拒否が続いたら warning を出す。監査モードの記録もこれで見る

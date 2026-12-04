@@ -110,30 +110,6 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-gateway-blog
-  namespace: sandbox
-spec:
-  podSelector:
-    matchLabels:
-      app: blog
-  policyTypes:
-  - Ingress
-  ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: nginx-gateway
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: nginx-gateway-nginx
-          gateway.networking.k8s.io/gateway-name: nginx-gateway
-    ports:
-    - protocol: TCP
-      port: 80
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
   name: allow-gateway-cooklog
   namespace: sandbox
 spec:
@@ -206,30 +182,6 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-gateway-rsshub
-  namespace: sandbox
-spec:
-  podSelector:
-    matchLabels:
-      app: rsshub
-  policyTypes:
-  - Ingress
-  ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: nginx-gateway
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: nginx-gateway-nginx
-          gateway.networking.k8s.io/gateway-name: nginx-gateway
-    ports:
-    - protocol: TCP
-      port: 1200
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
   name: allow-hitomi-rsshub-gateway
   namespace: sandbox
 spec:
@@ -237,7 +189,7 @@ spec:
     matchExpressions:
     - key: app
       operator: In
-      values: [hitomi-pdf-monitor, hitomi-monitor]
+      values: [hitomi-pdf-monitor]
   policyTypes:
   - Egress
   egress:
@@ -259,52 +211,6 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-rsshub-cache-egress
-  namespace: sandbox
-spec:
-  podSelector:
-    matchLabels:
-      app: rsshub
-  policyTypes:
-  - Egress
-  egress:
-  - to:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: sandbox
-      podSelector:
-        matchLabels:
-          app: rsshub-redis
-    ports:
-    - protocol: TCP
-      port: 6379
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-rsshub-cache-ingress
-  namespace: sandbox
-spec:
-  podSelector:
-    matchLabels:
-      app: rsshub-redis
-  policyTypes:
-  - Ingress
-  ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: sandbox
-      podSelector:
-        matchLabels:
-          app: rsshub
-    ports:
-    - protocol: TCP
-      port: 6379
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
   name: allow-api-hub-clients-egress
   namespace: sandbox
 spec:
@@ -316,9 +222,6 @@ spec:
       - home-camera-recorder
       - home-camera-summary
       - hitomi-pdf-monitor
-      - hitomi-monitor
-      - hitomi-outbox
-      - market-collector
       - media-api
       - cooklog
   policyTypes:
@@ -359,9 +262,6 @@ spec:
           - home-camera-recorder
           - home-camera-summary
           - hitomi-pdf-monitor
-          - hitomi-monitor
-          - hitomi-outbox
-          - market-collector
           - media-api
           - cooklog
     ports:
@@ -462,9 +362,7 @@ spec:
       operator: In
       values:
       - api-hub
-      - hitomi-monitor
       - hitomi-pdf-monitor
-      - rsshub
   policyTypes:
   - Egress
   egress:
@@ -603,33 +501,6 @@ spec:
   podSelector:
     matchLabels:
       app: cooklog
-  policyTypes:
-  - Egress
-  egress:
-  - to:
-    - ipBlock:
-        cidr: 0.0.0.0/0
-        except:
-        - 10.0.0.0/8
-        - 172.16.0.0/12
-        - 192.168.0.0/16
-        - 127.0.0.0/8
-        - 169.254.0.0/16
-        - 100.64.0.0/10
-    ports:
-    - protocol: TCP
-      port: 443
----
-# market-collector は構成銘柄の一覧（Wikipedia・日経）と Yahoo Finance の chart API を HTTPS で呼ぶ。
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-market-collector-https
-  namespace: sandbox
-spec:
-  podSelector:
-    matchLabels:
-      app: market-collector
   policyTypes:
   - Egress
   egress:
