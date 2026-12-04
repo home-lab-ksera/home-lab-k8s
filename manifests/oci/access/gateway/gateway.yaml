@@ -22,6 +22,7 @@ spec:
               operator: In
               values:
               - observability
+              - sandbox
     - name: https-internal
       hostname: "*.internal.qroksera.com"
       port: 443
@@ -45,3 +46,4 @@ spec:
               operator: In
               values:
               - observability
+              - sandbox

@@ -93,6 +93,10 @@ kind: Service
 metadata:
   name: rsshub
   namespace: sandbox
+  # 自宅の Gateway から中継するため、tailnet に出す（oci-rsshub、tag:oci-svc。access/oci-relay）。
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: oci-rsshub
 spec:
   selector:
     app: rsshub

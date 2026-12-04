@@ -1,0 +1,71 @@
+# 自宅の Gateway から OCI の RSSHub へ中継する（自宅のアプリと、自宅の Split DNS で引いた tailnet の端末のため）。
+# 宛先は egress の oci-rsshub（Tailscale。NGF は ExternalName を DNS で引く）。OCI 側の経路は apps/rsshub/access.yaml。
+# rsshub内部公開用HTTPRoute（HTTP→HTTPSリダイレクト）
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: rsshub-relay-redirect
+  namespace: sandbox
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: nginx-gateway
+      namespace: nginx-gateway
+      sectionName: http
+  hostnames:
+    - rsshub.internal.qroksera.com
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
+
+---
+# rsshub内部公開用HTTPRoute（HTTPS）
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: rsshub-relay
+  namespace: sandbox
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: nginx-gateway
+      namespace: nginx-gateway
+      sectionName: https-internal
+  hostnames:
+    - rsshub.internal.qroksera.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: oci-rsshub
+          port: 1200
+          weight: 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oci-rsshub
+  namespace: sandbox
+  annotations:
+    tailscale.com/tailnet-fqdn: oci-rsshub.tailf0e718.ts.net
+    tailscale.com/tags: tag:k8s-egress
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+    - name: http
+      port: 1200
+      protocol: TCP

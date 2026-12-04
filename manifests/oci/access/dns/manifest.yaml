@@ -15,6 +15,7 @@ data:
         hosts {
             100.67.122.111 grafana.internal.qroksera.com
             100.67.122.111 observability.internal.qroksera.com
+            100.67.122.111 rsshub.internal.qroksera.com
             fallthrough
         }
         forward . 192.168.122.101
