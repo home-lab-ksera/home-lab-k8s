@@ -13,8 +13,9 @@ spec:
     repoURL: https://github.com/home-lab-ksera/home-lab-k8s.git
     targetRevision: HEAD
     path: manifests/apps/hitomi
+  # OCI の k3s で動かす（tasks/oci-cluster.md の段階 3）。
   destination:
-    server: https://kubernetes.default.svc
+    name: oci
     namespace: sandbox
   syncPolicy:
     automated:

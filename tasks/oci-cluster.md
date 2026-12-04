@@ -61,7 +61,7 @@
 - 段階 1: k3s `v1.37.3+k3s1` と Cilium（VXLAN）を入れ（`k3s-bootstrap.sh`）、自宅の ArgoCD に登録した（`argocd-register.sh`、egress `argocd/oci-k8s-api`）。完了
 - 段階 2: OCI に ESO と Tailscale operator を入れ、監視一式を立てて並行運用し（#302、#304、#305）、メトリクスの履歴（30 日分、`site="home"` を付けて vmctl で）を移した。切り替え（自宅の VictoriaMetrics・vmalert・Alertmanager・Grafana・Loki を外す）は #306 で済んだ
 - 段階 2 の残りの PostgreSQL のデータソース: 自宅の PostgreSQL と api-hub を tailnet に出し（#310）、OCI で同じ名前の Service を向けた（#311、#312）。済み
-- 段階 3: rsshub と market-collector を OCI へ（この PR）。hitomi は arm64 のイメージ（dav1d のクロスコンパイル）とサイドカー（selenium の chromium 版）が要るので最後
+- 段階 3: rsshub と market-collector を OCI へ（#313）。hitomi は arm64 のイメージ（hitomi#47、dav1d のクロスコンパイル）とサイドカー（selenium の chromium 版）を用意して移す（この PR）
 - 段階 2 の残り（履歴）
   - Grafana の SQLite を自宅から OCI に写す（切り替えの直前に手で）
   - Grafana の自宅の PostgreSQL のデータソース（registry、market）: 自宅の PostgreSQL を tailnet に出してつなぎ直す

@@ -1,5 +1,7 @@
 # k3s の CoreDNS は kube-system/coredns-custom の *.server を読み込む。
-# internal.qroksera.com だけを、tailnet 経由で自宅の Split DNS に聞く（ノードの DNS は Pod から使えないため）。
+# internal.qroksera.com だけを、OCI の tailnet の Split DNS（oci-dns、oci/access/dns）に聞く（ノードの DNS は Pod から使えないため）。
+# oci-dns は OCI に置いたもの（rsshub、grafana など）を OCI の Gateway で、それ以外を自宅の Split DNS で答える。
+# どちらの IP も LoadBalancer の入口なので、Cilium がクラスタの中で直接 Pod に転送する。
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -10,5 +12,5 @@ data:
     internal.qroksera.com:53 {
         errors
         cache 30
-        forward . 192.168.122.101
+        forward . 100.121.246.121
     }
