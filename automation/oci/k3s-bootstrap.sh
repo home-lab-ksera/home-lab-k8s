@@ -40,6 +40,23 @@ SCRIPT
   done
 }
 
+# tailscaled は起動するたびに net.ipv4.conf.all.src_valid_mark=1 にする（strict な rp_filter 向けの回避策）。1 だと、Cilium の
+# DNS proxy（iptables の TPROXY）に回した Pod の DNS の問い合わせを、カーネルが送信元の確認で捨てる（IP_LOCAL_SOURCE。proxy 用の
+# 経路表 2004 は全部 local のため）。rp_filter は loose（2）なので回避策は要らず、0 でも tailnet の直接接続は保たれる（2026-12-04 に確認）。
+fix_src_valid_mark() {
+  ssh_node "$1" "sudo bash -s" <<'SCRIPT'
+set -euo pipefail
+rm -f /etc/systemd/system/tailscaled.service.d/src-valid-mark.conf
+rmdir /etc/systemd/system/tailscaled.service.d 2>/dev/null || true
+systemctl daemon-reload
+if ! grep -q '^TS_DEBUG_DISABLE_SRC_VALID_MARK=true$' /etc/default/tailscaled; then
+  echo 'TS_DEBUG_DISABLE_SRC_VALID_MARK=true' >> /etc/default/tailscaled
+  systemd-run --quiet --on-active=2 systemctl restart tailscaled
+fi
+sysctl -qw net.ipv4.conf.all.src_valid_mark=0
+SCRIPT
+}
+
 private_ip() {
   ssh_node "$1" "ip -4 -o addr show scope global | awk '\$2 !~ /tailscale|cilium/ { sub(\"/.*\", \"\", \$4); print \$4; exit }'"
 }
@@ -54,7 +71,7 @@ install_k3s() {
 }
 
 echo "k3s $K3S_VERSION / Cilium $CILIUM_VERSION"
-for host in "$SERVER" "$AGENT"; do open_firewall "$host"; done
+for host in "$SERVER" "$AGENT"; do open_firewall "$host"; fix_src_valid_mark "$host"; done
 server_ip="$(private_ip "$SERVER")"
 agent_ip="$(private_ip "$AGENT")"
 server_ts="$(ssh_node "$SERVER" 'tailscale ip -4')"
