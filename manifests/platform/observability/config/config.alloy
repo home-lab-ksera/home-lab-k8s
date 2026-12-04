@@ -54,6 +54,10 @@ loki.write "local" {
   endpoint {
     url = "http://loki:3100/loki/api/v1/push"
   }
+  // OCI の Loki にも送る（tasks/oci-cluster.md の段階 2。切り替えで自宅の Loki を外す）。
+  endpoint {
+    url = "http://oci-loki:3100/loki/api/v1/push"
+  }
   wal {
     enabled = true
   }
@@ -147,5 +151,13 @@ prometheus.relabel "endpoints" {
 prometheus.remote_write "victoria_metrics" {
   endpoint {
     url = "http://victoria-metrics:8428/api/v1/write"
+  }
+  // OCI の VictoriaMetrics にも、vmagent と同じ site="home" を付けて送る。
+  endpoint {
+    url = "http://oci-victoria-metrics:8428/api/v1/write"
+    write_relabel_config {
+      target_label = "site"
+      replacement  = "home"
+    }
   }
 }

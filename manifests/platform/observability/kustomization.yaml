@@ -10,6 +10,8 @@ resources:
   - grafana.yaml
   - loki.yaml
   - alloy.yaml
+  - vmagent.yaml
+  - oci-egress.yaml
   - logging-networkpolicy.yaml
 
 # 内容変更時に Pod を更新する。共有の設定（ルール、Grafana、Loki）は config/kustomization.yaml。
