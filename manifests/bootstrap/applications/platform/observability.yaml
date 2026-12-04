@@ -28,6 +28,11 @@ spec:
       name: oci-loki
       jsonPointers:
         - /spec/externalName
+    - group: ""
+      kind: Service
+      name: oci-grafana
+      jsonPointers:
+        - /spec/externalName
     - group: apps
       kind: Deployment
       jsonPointers:

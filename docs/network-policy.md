@@ -9,7 +9,7 @@ NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium
 |---|---|
 | `sandbox`、`tools`、`harbor` | 受信・送信とも default-deny。必要な通信だけを許可 |
 | `database`、`rustfs` | 受信だけを絞る（PostgreSQL、RustFS への接続元を限定） |
-| `observability` | Loki への受信だけを絞る |
+| `observability` | 自宅は制限なし。OCI では Loki への受信だけを絞る（[loki-networkpolicy.yaml](../manifests/oci/observability/loki-networkpolicy.yaml)） |
 | `argocd` | upstream が同梱するポリシー |
 | それ以外（`cert-manager`、`external-secrets-system`、`nginx-gateway`、`tailscale` など） | 制限なし |
 
@@ -24,7 +24,7 @@ NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium
 | [core/networkpolicies.yaml](../manifests/core/networkpolicies.yaml) | RustFS への受信（Gateway、api-hub） |
 | [shared-postgresql/postgresql.yaml](../manifests/platform/shared-postgresql/postgresql.yaml)、[application-networkpolicy.yaml](../manifests/platform/shared-postgresql/application-networkpolicy.yaml) | PostgreSQL への受信と、sandbox からの送信 |
 | [rustfs/lifecycle-networkpolicy.yaml](../manifests/platform/rustfs/lifecycle-networkpolicy.yaml) | lifecycle Job → RustFS |
-| [observability/logging-networkpolicy.yaml](../manifests/platform/observability/logging-networkpolicy.yaml) | Alloy・Grafana → Loki |
+| [oci/observability/loki-networkpolicy.yaml](../manifests/oci/observability/loki-networkpolicy.yaml) | OCI の Grafana と Tailscale の proxy（自宅の Alloy から）→ Loki |
 | [apps/nature-remo/access.yaml](../manifests/apps/nature-remo/access.yaml) | nature-remo の受信と、Remo 本体への送信 |
 
 ## sandbox で許可している通信

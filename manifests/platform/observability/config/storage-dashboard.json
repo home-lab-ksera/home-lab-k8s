@@ -604,7 +604,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max by(node) (container_fs_limit_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=\"/dev/vda1\"}) - max by(node) (container_fs_usage_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=\"/dev/vda1\"})",
+          "expr": "max by(node) (container_fs_limit_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=~\"/dev/(vda1|sda1)\"}) - max by(node) (container_fs_usage_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=~\"/dev/(vda1|sda1)\"})",
           "legendFormat": "{{node}}",
           "range": true,
           "instant": false,
@@ -680,7 +680,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * max by(node) (container_fs_usage_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=\"/dev/vda1\"}) / max by(node) (container_fs_limit_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=\"/dev/vda1\"})",
+          "expr": "100 * max by(node) (container_fs_usage_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=~\"/dev/(vda1|sda1)\"}) / max by(node) (container_fs_limit_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=~\"/dev/(vda1|sda1)\"})",
           "legendFormat": "{{node}}",
           "range": true,
           "instant": false,
