@@ -11,6 +11,8 @@
 		"tag:k8s-egress": ["tag:k8s-operator"],
 		// OCI の k3s の Service を tailnet に出す proxy（OCI の Tailscale operator が作る）。
 		"tag:oci-svc": ["tag:k8s-operator"],
+		// 自宅の Service を tailnet に出す proxy（PostgreSQL、api-hub。OCI の k3s のアプリが使う）。
+		"tag:home-svc": ["tag:k8s-operator"],
 		// アプリリポジトリの CI が Harbor へ push するときの一時端末。
 		"tag:ci-harbor": ["autogroup:admin"],
 		// OCI の A1 の k3s ノード（tasks/oci-cluster.md）。認証キーは管理者が発行する。
@@ -70,6 +72,12 @@
 			"src": ["autogroup:member"],
 			"dst": ["tag:oci-svc"],
 			"ip":  ["tcp:80", "tcp:443", "udp:53", "tcp:53"],
+		},
+		// OCI の k3s のアプリ（ノードの tailnet から出る）は、自宅の PostgreSQL と api-hub に届く。
+		{
+			"src": ["tag:oci-k8s"],
+			"dst": ["tag:home-svc"],
+			"ip":  ["tcp:5432", "tcp:3000"],
 		},
 		// 管理者は OCI のノードに SSH と kubectl で入る（公開 IP の SSH は閉じる）。
 		{

@@ -65,6 +65,13 @@ class NetworkPolicyTests(unittest.TestCase):
             self.assertFalse(allowed('sandbox', {'app': app}, 'Ingress', 'sandbox',
                                      {'app.kubernetes.io/name': 'victoria-metrics'}, '10.244.1.2', port))
 
+    def test_tailnet_proxies_reach_only_their_own_service(self):
+        proxy = {'tailscale.com/parent-resource': 'api-hub', 'tailscale.com/parent-resource-ns': 'sandbox'}
+        self.assertTrue(allowed('sandbox', {'app': 'api-hub'}, 'Ingress', 'tailscale', proxy, '10.244.1.2', 3000))
+        self.assertFalse(allowed('sandbox', {'app': 'cooklog'}, 'Ingress', 'tailscale', proxy, '10.244.1.2', 3000))
+        self.assertFalse(allowed('sandbox', {'app': 'api-hub'}, 'Ingress', 'tailscale',
+                                 {'tailscale.com/parent-resource': 'other'}, '10.244.1.2', 3000))
+
     def test_application_clients_require_the_database_opt_in_label(self):
         database = {'app.kubernetes.io/name': 'postgresql'}
         client = {'app': 'media-api', 'database.k8s-myhome.local/shared-postgresql': 'true'}

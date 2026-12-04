@@ -194,6 +194,11 @@ kind: Service
 metadata:
   name: api-hub
   namespace: sandbox
+  # OCI の k3s のアプリ（通知）が使うため、tailnet に出す（home-api-hub、tag:home-svc）。
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: home-api-hub
+    tailscale.com/tags: tag:home-svc
 spec:
   type: ClusterIP
   selector:

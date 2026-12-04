@@ -4,6 +4,11 @@ kind: Service
 metadata:
   name: postgresql
   namespace: database
+  # OCI の k3s のアプリと Grafana が使うため、tailnet に出す（home-postgresql、tag:home-svc）。
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: home-postgresql
+    tailscale.com/tags: tag:home-svc
 spec:
   selector:
     app.kubernetes.io/name: postgresql
@@ -155,6 +160,14 @@ spec:
           podSelector:
             matchLabels:
               database.k8s-myhome.local/shared-postgresql: "true"
+        # OCI の k3s から tailnet で届く分（Tailscale の proxy）。
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+          podSelector:
+            matchLabels:
+              tailscale.com/parent-resource: postgresql
+              tailscale.com/parent-resource-ns: database
       ports:
         - protocol: TCP
           port: 5432

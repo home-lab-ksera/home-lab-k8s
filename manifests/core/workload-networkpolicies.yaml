@@ -368,6 +368,31 @@ spec:
     - protocol: TCP
       port: 3000
 ---
+# OCI の k3s のアプリから tailnet で届く分（Tailscale の proxy）。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-hub-from-tailnet
+  namespace: sandbox
+spec:
+  podSelector:
+    matchLabels:
+      app: api-hub
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: tailscale
+      podSelector:
+        matchLabels:
+          tailscale.com/parent-resource: api-hub
+          tailscale.com/parent-resource-ns: sandbox
+    ports:
+    - protocol: TCP
+      port: 3000
+---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
