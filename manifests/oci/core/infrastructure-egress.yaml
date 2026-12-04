@@ -1,0 +1,90 @@
+# OCI の基盤のうち、外部の秘密（Cloudflare の token、Slack の webhook）を持つものの外向きをドメインで絞る（tasks/network-plan.md）。
+# egress だけを書くので受信は変わらない。DNS は DNS のルール付きで許可する（toFQDNs は DNS proxy が見た答えの IP だけを通す）。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: external-dns-egress
+  namespace: external-dns
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: external-dns
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toEntities: [kube-apiserver]
+    - toFQDNs:
+        - matchName: api.cloudflare.com
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
+---
+# cert-manager の controller: ACME（Let's Encrypt）、DNS-01（Cloudflare の API）、DNS-01 の伝播の確認（DoH、IP で指定されている）。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cert-manager-egress
+  namespace: cert-manager
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: cert-manager
+      app.kubernetes.io/component: controller
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toEntities: [kube-apiserver]
+    - toFQDNs:
+        - matchName: acme-v02.api.letsencrypt.org
+        - matchName: api.cloudflare.com
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
+    - toCIDR: [1.1.1.1/32, 1.0.0.1/32]
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
+---
+# Alertmanager: Slack の webhook と healthchecks.io（デッドマンスイッチ）。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: alertmanager-egress
+  namespace: observability
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: hooks.slack.com
+        - matchName: hc-ping.com
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
