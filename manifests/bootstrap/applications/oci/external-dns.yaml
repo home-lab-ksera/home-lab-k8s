@@ -1,0 +1,52 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: oci-external-dns
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: oci
+  # インターネットに公開する名前（今は blog.qroksera.com）を、OCI の Gateway public の HTTPRoute から Cloudflare に作る。
+  # 既存のレコード（www など）は消さない（upsert-only）。内部の名前（internal.qroksera.com）は扱わない。
+  source:
+    repoURL: https://kubernetes-sigs.github.io/external-dns/
+    chart: external-dns
+    targetRevision: 1.24.0
+    helm:
+      values: |
+        provider:
+          name: cloudflare
+        env:
+          - name: CF_API_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: cloudflare-api-token
+                key: api-token
+        sources:
+          - gateway-httproute
+        domainFilters:
+          - qroksera.com
+        excludeDomains:
+          - internal.qroksera.com
+        policy: upsert-only
+        registry: txt
+        txtOwnerId: oci
+        interval: 5m
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+  destination:
+    name: oci
+    namespace: external-dns
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

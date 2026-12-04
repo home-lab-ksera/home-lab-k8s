@@ -67,7 +67,10 @@
   - Grafana の自宅の PostgreSQL のデータソース（registry、market）: 自宅の PostgreSQL を tailnet に出してつなぎ直す
   - 自宅が止まっても Grafana・VMUI を開ける入口: OCI に cert-manager（同じワイルドカード証明書）と Gateway（tailnet の `oci-gateway`）を置き（#307）、OCI の DNS（`oci-dns`）を tailnet の Split DNS に足した（#308）。済み
 
+- 段階 4: blog を OCI に移し、Gateway public から blog.qroksera.com を出す（この PR）。Cloudflare のレコードは external-dns
+
 ## Git の外で変えたもの
 
 - OCI の security list `always-free-public-security` に、同じサブネット（`10.20.1.0/24`）からの全通信の許可（ノード同士の API・kubelet・VXLAN・Cilium の health）
 - 各ノードの iptables（`/etc/iptables/rules.v4`）に、`10.20.1.0/24` と Pod（`10.42.0.0/16`）からの受信の許可（スクリプトが入れる）
+- OCI の security list `always-free-public-security`: 80 / 443 を Cloudflare の IP の範囲から受ける（段階 4）。自宅の IP からの SSH の 22 は外した（tailnet から入る）

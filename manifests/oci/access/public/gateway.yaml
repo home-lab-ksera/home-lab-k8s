@@ -1,0 +1,63 @@
+# インターネット向けの Gateway（tasks/oci-cluster.md の段階 4）。今は blog.qroksera.com だけ。
+# Cloudflare のプロキシを通し、OCI の security list で 80 / 443 を Cloudflare の IP の範囲からだけ受ける。
+# data plane の Service は externalIPs に A1 の 1 台目（oci-k8s-1、公開 IP 161.33.205.47）の private IP を付け、Cilium がノードの 80 / 443 で受ける。
+# Cloudflare の SSL の設定（Flexible なら 80、Full なら 443 で origin に来る）に関わらず動くよう、80 でもリダイレクトせずに返す。
+apiVersion: gateway.nginx.org/v1alpha2
+kind: NginxProxy
+metadata:
+  name: public
+  namespace: nginx-gateway
+spec:
+  kubernetes:
+    service:
+      type: ClusterIP
+      patches:
+        - type: StrategicMerge
+          value:
+            spec:
+              externalIPs:
+                - 10.20.1.86
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public
+  namespace: nginx-gateway
+  # external-dns が作る Cloudflare のレコードの宛先（oci-k8s-1 の公開 IP。status の address は private IP なので上書きする）。
+  annotations:
+    external-dns.alpha.kubernetes.io/target: 161.33.205.47
+spec:
+  gatewayClassName: nginx
+  infrastructure:
+    parametersRef:
+      group: gateway.nginx.org
+      kind: NginxProxy
+      name: public
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      hostname: blog.qroksera.com
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: sandbox
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: blog.qroksera.com
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            group: ""
+            name: blog-public-tls
+            namespace: nginx-gateway
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: sandbox

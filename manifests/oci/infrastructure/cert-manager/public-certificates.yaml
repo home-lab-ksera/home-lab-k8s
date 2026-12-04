@@ -1,0 +1,13 @@
+# インターネットに公開する名前の証明書（Cloudflare から origin への TLS に使う）。
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: blog-public
+  namespace: nginx-gateway
+spec:
+  secretName: blog-public-tls
+  issuerRef:
+    name: letsencrypt-cloudflare
+    kind: ClusterIssuer
+  dnsNames:
+    - blog.qroksera.com

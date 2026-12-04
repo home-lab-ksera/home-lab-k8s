@@ -53,9 +53,11 @@ for path, source in chart_sources():
         if not ref.endswith(f"/{chart}"):
             ref = f"{ref}/{chart}"
         args = [f"oci://{ref}"]
+    # 必須の values がある chart（external-dns の policy など）は、Application の values を渡さないと描画できない。
+    values = (source.get("helm") or {}).get("values") or ""
     rendered = subprocess.run(
-        ["helm", "template", "crds", *args, "--version", version, "--include-crds"],
-        check=True, capture_output=True, text=True,
+        ["helm", "template", "crds", *args, "--version", version, "--include-crds", "-f", "-"],
+        input=values, check=True, capture_output=True, text=True,
     ).stdout
     count = 0
     for doc in yaml.safe_load_all(rendered):
