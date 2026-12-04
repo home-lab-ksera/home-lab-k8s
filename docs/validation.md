@@ -31,6 +31,8 @@ validate.sh が順に実行するもの:
 
 [manifests/core/admission/](../manifests/core/admission/) の ValidatingAdmissionPolicy が、クラスタの API サーバーで次を止めます。
 CI は同じ定義を kyverno CLI で描画結果に当てるので、マージの前に分かります（kyverno CLI は CRD の kind を扱えないので、Application の規則は gitops-check.py が見ます）。
+これは自宅のクラスタの規則です。OCI の k3s に配るもの（`manifests/oci/`、`platform/secrets/external-secrets/oci`）は対象にしません。
+OCI では tailnet への公開に `loadBalancerClass: tailscale` の LoadBalancer を使います。
 
 | policy | 止めるもの |
 |---|---|

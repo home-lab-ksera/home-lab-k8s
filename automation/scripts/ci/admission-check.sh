@@ -18,6 +18,8 @@ done < <(find "$ROOT_DIR/manifests/core/admission" -name '*.yaml' ! -name kustom
 # kyverno CLI は同じリソースが 2 度出てくると止まるので、kustomization ごとに当てる。違反があると終了コード 1。
 failed=0
 for file in "$rendered_dir"/*.yaml; do
+  # OCI の k3s 向け（*-oci.yaml）は、自宅の admission の規則の対象外。
+  [[ "$file" == *-oci.yaml ]] && continue
   builtin="$builtin_dir/$(basename "$file")"
   yq 'select(.apiVersion == "v1" or .apiVersion == "apps/v1" or .apiVersion == "batch/v1" or .apiVersion == "networking.k8s.io/v1")' \
     "$file" >"$builtin"

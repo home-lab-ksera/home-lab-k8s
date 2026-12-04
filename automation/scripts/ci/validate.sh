@@ -99,11 +99,16 @@ while IFS= read -r kfile; do
   kdir="$(dirname "$kfile")"
   echo "kustomize build --enable-helm $kdir | kubeconform"
   render_index=$((render_index + 1))
-  kustomize build --enable-helm "$kdir" >"$rendered_dir/$render_index.yaml"
+  # OCI の k3s に配るもの（manifests/oci、ExternalSecret の oci）には自宅の admission の規則が無いので、検査の対象から外す（-oci を付ける）。
+  rendered="$rendered_dir/$render_index.yaml"
+  case "$kdir" in
+    "$ROOT_DIR"/manifests/oci/* | "$ROOT_DIR"/manifests/platform/secrets/external-secrets/oci) rendered="$rendered_dir/$render_index-oci.yaml" ;;
+  esac
+  kustomize build --enable-helm "$kdir" >"$rendered"
   kubeconform \
     -strict \
     -ignore-missing-schemas \
-    "${kubeconform_schema_locations[@]}" <"$rendered_dir/$render_index.yaml"
+    "${kubeconform_schema_locations[@]}" <"$rendered"
 done < <(find "$ROOT_DIR/manifests" -name kustomization.yaml -not -path '*/charts/*' -print)
 
 log_section "Admission policies"

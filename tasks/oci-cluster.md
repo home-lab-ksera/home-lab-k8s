@@ -59,11 +59,11 @@
 
 - 段階 0: 共通の publish の arm64 対応（#292、#294）、blog・market-collector・RSSHub の arm64 化、A1 の Tailscale（`oci-k8s-1` / `oci-k8s-2`、`tag:oci-k8s`）は済み。hitomi は段階 3 で（dav1d のクロスコンパイルと、サイドカーの `selenium/standalone-chrome` が amd64 専用）
 - 段階 1: k3s `v1.37.3+k3s1` と Cilium（VXLAN）を入れ（`k3s-bootstrap.sh`）、自宅の ArgoCD に登録した（`argocd-register.sh`、egress `argocd/oci-k8s-api`）。完了
-- 段階 2: OCI に ESO と Tailscale operator を入れ、監視一式を立てて並行運用し（#302、#304、#305）、メトリクスの履歴（30 日分、`site="home"` を付けて vmctl で）を移した。切り替え（自宅の VictoriaMetrics・vmalert・Alertmanager・Grafana・Loki を外す）はこの PR
+- 段階 2: OCI に ESO と Tailscale operator を入れ、監視一式を立てて並行運用し（#302、#304、#305）、メトリクスの履歴（30 日分、`site="home"` を付けて vmctl で）を移した。切り替え（自宅の VictoriaMetrics・vmalert・Alertmanager・Grafana・Loki を外す）は #306 で済んだ
 - 段階 2 の残り
   - Grafana の SQLite を自宅から OCI に写す（切り替えの直前に手で）
   - Grafana の自宅の PostgreSQL のデータソース（registry、market）: 自宅の PostgreSQL を tailnet に出してつなぎ直す
-  - Grafana を tailnet の名前で直接開く入口（HTTPS が要る。tailnet の証明書を出すとホスト名が Certificate Transparency のログに載るので、確認してから）
+  - 自宅が止まっても Grafana・VMUI を開ける入口: OCI に cert-manager（同じワイルドカード証明書）と Gateway（tailnet の `oci-gateway`）を置き（#307）、OCI の DNS（`oci-dns`）を tailnet の Split DNS の 1 番目に登録する
 
 ## Git の外で変えたもの
 
