@@ -111,6 +111,7 @@ API には egress の Service `argocd/oci-k8s-api`（Tailscale）を通って届
 | 2 | oci-external-secrets-operator | oci | Helm `external-secrets`（自宅と同じ版・values） | external-secrets-system |
 | 3 | oci-secrets | oci | `platform/secrets/external-secrets/oci`（ESC の store と、OCI で使う ExternalSecret） | external-secrets-system |
 | 4 | oci-tailscale-operator | oci | Helm `tailscale-operator`（proxy は `tag:oci-svc`） | tailscale |
+| 5 | oci-observability | oci | `oci/observability`（設定は自宅と共有の `platform/observability/config`） | observability |
 
 Source の列は `manifests/` からの相対パスです。定義は [bootstrap/applications/](../manifests/bootstrap/applications/) にあり、Helm chart の版もそこに書いてあります。
 
