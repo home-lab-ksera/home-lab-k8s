@@ -26,7 +26,7 @@ metadata:
   namespace: nginx-gateway
   # external-dns が作る Cloudflare のレコードの宛先（oci-k8s-1 の公開 IP。status の address は private IP なので上書きする）。
   annotations:
-    external-dns.alpha.kubernetes.io/target: 161.33.205.47
+    external-dns.kubernetes.io/target: 161.33.205.47
 spec:
   gatewayClassName: nginx
   infrastructure:
