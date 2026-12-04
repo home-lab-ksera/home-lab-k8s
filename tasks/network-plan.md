@@ -33,7 +33,7 @@ OCI のクラスタができて（[OCI のクラスタ](../docs/oci.md)）、ア
 - OCI のノードには Cilium の host firewall も入れる（Internet に面しているので、security list に加えてノード自身でも 80 / 443・tailnet・同じサブネット以外を拒否する）
 - OCI の基盤の namespace のうち、Cloudflare の token を持つ external-dns と cert-manager、Slack に送る observability も、外向きをドメインで絞る
 - いきなり止めない: OCI は Cilium の監査モード（拒否せず、拒否するはずだった通信を記録する）で **24 時間**動かし（2026-12-04、ユーザーが決めた）、記録を見て許可を直してから止める。ドメインの許可の一覧も、この間の DNS の記録から作る
-  - 平日に始める。24 時間の中に hitomi-monitor（1 日 6 回）と market-collector の 2 つ（日経225 は平日 17:30、S&P500 は火〜土 7:30）が入るようにする
+  - 許可を入れ終えた時点から 24 時間（曜日は選ばない）。その間に動かなかったもの（土日の market-collector など）は、自宅で付けていた許可と既知の宛先で決める
   - 24 時間では起きない通信は、記録ではなく既知の宛先で許可する: 証明書の更新（cert-manager、60 日ごと）、critical のときだけの Slack への通知（Alertmanager）、k3s の更新（週 1 回、system-upgrade-controller の drain）
 
 ## OCI の sandbox で許可するもの
@@ -103,5 +103,5 @@ Cilium の host firewall（`hostFirewall.enabled: true`）を OCI だけで有�
 ## 決めたこと
 
 - ドメインで絞る（L7 proxy を有効にする）: 絞る。宛先が利用者の登録で増えるものは 80 / 443 のまま、DNS を記録する（2026-12-04）
-- 監査モードの期間: 24 時間（平日に始め、24 時間で起きない通信は既知の宛先で許可する）
+- 監査モードの期間: 許可を入れ終えてから 24 時間（その間に起きない通信は既知の宛先で許可する）
 - OCI のノードの host firewall と、OCI の基盤の namespace の外向きの制限も入れる
