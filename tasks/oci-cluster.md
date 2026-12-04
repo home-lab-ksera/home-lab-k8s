@@ -63,7 +63,7 @@
 - 段階 2 の残り
   - Grafana の SQLite を自宅から OCI に写す（切り替えの直前に手で）
   - Grafana の自宅の PostgreSQL のデータソース（registry、market）: 自宅の PostgreSQL を tailnet に出してつなぎ直す
-  - 自宅が止まっても Grafana・VMUI を開ける入口: OCI に cert-manager（同じワイルドカード証明書）と Gateway（tailnet の `oci-gateway`）を置き（#307）、OCI の DNS（`oci-dns`）を tailnet の Split DNS の 1 番目に登録する
+  - 自宅が止まっても Grafana・VMUI を開ける入口: OCI に cert-manager（同じワイルドカード証明書）と Gateway（tailnet の `oci-gateway`）を置き（#307）、OCI の DNS（`oci-dns`）を tailnet の Split DNS に足した（#308）。済み
 
 ## Git の外で変えたもの
 

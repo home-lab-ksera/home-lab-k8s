@@ -61,7 +61,8 @@ Harbor の Route には、イメージの push のために本文サイズの上
 | LAN / tailnet の端末 | [Split DNS](../manifests/access/dns/tailscale/manifest.yaml)（`192.168.122.101`、ゾーン `internal.qroksera.com`） |
 | ノード（containerd、kubelet） | `/etc/hosts`（Harbor だけ。下記） |
 
-tailnet 側では、`internal.qroksera.com` の Split DNS を、OCI の DNS（tailnet の `oci-dns`）、`192.168.122.101` の順に向けています（Tailscale の管理画面の設定）。
+tailnet 側では、`internal.qroksera.com` の Split DNS を、OCI の DNS（tailnet の `oci-dns`）と `192.168.122.101` の 2 つに向けています（Tailscale の管理画面の設定）。
+順番は無く、先に返った答えが使われます。OCI に置いたものはどちらの答えでも開け（自宅の Gateway からは OCI へ中継）、自宅が止まると OCI の DNS だけが答えます。
 OCI の DNS（[oci/access/dns](../manifests/oci/access/dns/manifest.yaml)）は、OCI に置いたもの（`grafana`、`observability`）を OCI の Gateway（tailnet の `oci-gateway`）で答え、
 それ以外は `192.168.122.101` に聞きます。自宅が止まっても、OCI に置いたものは今と同じ URL で開けます。
 OCI に置いた URL を足すときは、OCI の DNS の `hosts` にも書きます（自宅の 2 か所は自宅の Gateway のまま。自宅の Gateway から OCI へ中継する）。
