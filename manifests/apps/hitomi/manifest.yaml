@@ -95,7 +95,8 @@ spec:
           # native sidecar は準備完了後に収集を開始し、Job 終了時に停止する。
           initContainers:
           - name: selenium
-            image: selenium/standalone-chrome:155.0-20261010
+            # arm64（OCI の A1）にも対応した Chromium 版。WebDriver の browserName は chrome のまま使える。
+            image: selenium/standalone-chromium:155.0-20261010
             restartPolicy: Always
             startupProbe:
               exec:
