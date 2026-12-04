@@ -115,7 +115,8 @@ API には egress の Service `argocd/oci-k8s-api`（Tailscale）を通って届
 | 2 | oci-cert-manager | oci | Helm `cert-manager`（自宅と同じ版・values） | cert-manager |
 | 3 | oci-cert-manager-config | oci | `oci/infrastructure/cert-manager`（自宅と同じ Issuer、`*.internal.qroksera.com`） | cert-manager |
 | 4 | oci-nginx-gateway-fabric | oci | Helm `nginx-gateway-fabric`（data plane は tailnet の `oci-gateway`） | nginx-gateway |
-| 6 | oci-access | oci | `oci/access`（Gateway と、Grafana・VMUI の経路） | nginx-gateway |
+| 6 | oci-access | oci | `oci/access`（Gateway と、Grafana・VMUI の経路、tailnet の Split DNS） | nginx-gateway |
+| 4 | oci-home-services | oci | `oci/platform/home-services`（自宅の PostgreSQL・api-hub を同じ名前で使う Service と、DB の接続情報） | sandbox |
 
 Source の列は `manifests/` からの相対パスです。定義は [bootstrap/applications/](../manifests/bootstrap/applications/) にあり、Helm chart の版もそこに書いてあります。
 

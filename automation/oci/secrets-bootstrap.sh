@@ -2,6 +2,7 @@
 # OCI の k3s に、自宅にしかない Secret を写す（tasks/oci-cluster.md）。何度実行してもよい。
 # - pulumi-esc-token: OCI の ESO が Pulumi ESC を読むため
 # - grafana-admin: 自宅の ESO が 1 度だけ生成した Grafana の管理者（Grafana の DB を引き継ぐので同じにする）
+# - postgresql-ca（ca.crt だけ）: 自宅の PostgreSQL の CA。OCI のアプリ（sandbox）と Grafana（observability）が TLS の検証に使う
 #   KUBECTL=<自宅のクラスタの kubectl> automation/oci/secrets-bootstrap.sh
 # 自宅では make bootstrap が直接作る Secret（docs/secrets.md）。Git には置かない。
 set -euo pipefail
@@ -53,3 +54,25 @@ data:
   admin-password: $password
 YAML
 echo 'OCI に grafana-admin を写した'
+
+ca="$($KUBECTL -n sandbox get secret postgresql-ca -o jsonpath='{.data.ca\.crt}')"
+[[ -n "$ca" ]] || { echo '自宅の postgresql-ca が読めません' >&2; exit 1; }
+for ns in sandbox observability; do
+  # shellcheck disable=SC2087
+  ssh -o BatchMode=yes -o ConnectTimeout=10 -i "$SSH_KEY" "$SSH_USER@$SERVER" 'sudo k3s kubectl apply -f - >/dev/null' <<YAML
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: $ns
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgresql-ca
+  namespace: $ns
+type: Opaque
+data:
+  ca.crt: $ca
+YAML
+done
+echo 'OCI に postgresql-ca を写した'

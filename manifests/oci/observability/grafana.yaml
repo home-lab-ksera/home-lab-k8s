@@ -1,4 +1,4 @@
-# 自宅の PostgreSQL のデータソース（registry、market）の接続は、自宅の PostgreSQL を tailnet に出すまで外している（tasks/oci-cluster.md）。
+# 自宅の PostgreSQL のデータソース（registry、market）は、OCI の database/postgresql（自宅の PostgreSQL への tailnet の経路）を使う。
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -30,6 +30,8 @@ kind: Deployment
 metadata:
   name: grafana
   namespace: observability
+  annotations:
+    secret.reloader.stakater.com/reload: grafana-postgresql
 spec:
   revisionHistoryLimit: 3
   replicas: 1
@@ -71,6 +73,11 @@ spec:
             cpu: 500m
             memory: 512Mi
         env:
+        - name: POSTGRESQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: grafana-postgresql
+              key: password
         - name: GF_SECURITY_ADMIN_USER
           valueFrom:
             secretKeyRef:
@@ -101,6 +108,9 @@ spec:
           periodSeconds: 10
           failureThreshold: 60
         volumeMounts:
+        - name: postgresql-ca
+          mountPath: /etc/postgresql-ca
+          readOnly: true
         - name: data
           mountPath: /var/lib/grafana
         - name: config
@@ -119,6 +129,12 @@ spec:
         - name: tmp
           mountPath: /tmp
       volumes:
+      - name: postgresql-ca
+        secret:
+          secretName: postgresql-ca
+          items:
+            - key: ca.crt
+              path: ca.crt
       - name: data
         persistentVolumeClaim:
           claimName: grafana-data
