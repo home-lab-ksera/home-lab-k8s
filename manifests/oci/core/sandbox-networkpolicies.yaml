@@ -250,22 +250,24 @@ spec:
       ports:
         - {protocol: TCP, port: 9090}
 ---
-# DNS は DNS のルール付きで許可し、Cilium の DNS proxy を通す（問い合わせた名前が Hubble と toFQDNs に使われる）。
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
+# DNS（CoreDNS）。DNS のルール付きの CiliumNetworkPolicy（DNS proxy を通す）にすると OCI で名前が引けなくなったので、
+# 原因が分かるまで普通の NetworkPolicy で許可する（tasks/network-plan.md）。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
 metadata:
   name: allow-dns
   namespace: sandbox
 spec:
-  endpointSelector: {}
+  podSelector: {}
+  policyTypes: [Egress]
   egress:
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: kube-system
-            k8s:k8s-app: kube-dns
-      toPorts:
-        - ports:
-            - {port: "53", protocol: ANY}
-          rules:
-            dns:
-              - matchPattern: "*"
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
