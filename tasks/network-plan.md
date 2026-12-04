@@ -25,9 +25,14 @@ OCI のクラスタができて（[OCI のクラスタ](../docs/oci.md)）、ア
 
 - 2 つのクラスタで同じ考え方にする: **アプリの namespace は default-deny（受信・送信とも）で、通信の相手ごとに許可する。基盤の namespace は今と同じく、受信を絞る必要があるものだけ**
 - 相手の指定は、クラスタの中はラベル、外は IP（`ipBlock`）。もう一方のクラスタの Service は、tailnet の proxy の IP（`/32`）で指定する。Cilium は Service の宛先を Pod（または外の IP）に書き換えてからポリシーを判定するので、宛先の Service の IP ではなく転送先で書く
-- 書き方は標準の NetworkPolicy のまま（自宅と同じ。テストも同じ仕組みで書ける）
-- ドメインでは絞らない（問題 3）。外向きは今と同じく「外部の 80 / 443」まで。ドメインで絞りたくなったら、L7 proxy を有効にしてメモリを測ってから決める
-- いきなり止めない: OCI は Cilium の監査モード（拒否せず、拒否するはずだった通信を記録する）で 1 週間動かし、記録を見て許可を直してから止める
+- **外向きはドメインで絞る**（2026-12-04、ユーザーが「セキュリティがより強固なほう」を選んだ）。両クラスタで Cilium の L7 proxy を有効にし（`l7Proxy: true`、増えるメモリは有効にしたときに測る）、DNS proxy を動かす
+  - 宛先が決まっているもの: CiliumNetworkPolicy の `toFQDNs` でドメインごとに許可する（下の表）
+  - 宛先が利用者の登録で増えるもの（rsshub、hitomi-monitor、cooklog、hitomi-pdf-monitor）: 一覧を作りきれないので「外部の 80 / 443」のまま。ただし DNS の問い合わせを全部記録し、どこへ出ているかを Hubble で追えるようにする
+  - DNS の問い合わせ（kube-dns への 53）は、CiliumNetworkPolicy の DNS のルール（`rules.dns`）で許可し、DNS proxy を通す
+- ドメインで絞らない許可は標準の NetworkPolicy（自宅と同じ。テストも同じ仕組みで書ける）、ドメインで絞る許可は CiliumNetworkPolicy
+- OCI のノードには Cilium の host firewall も入れる（Internet に面しているので、security list に加えてノード自身でも 80 / 443・tailnet・同じサブネット以外を拒否する）
+- OCI の基盤の namespace のうち、Cloudflare の token を持つ external-dns と cert-manager、Slack に送る observability も、外向きをドメインで絞る
+- いきなり止めない: OCI は Cilium の監査モード（拒否せず、拒否するはずだった通信を記録する）で 1 週間動かし、記録を見て許可を直してから止める。監査モードの間は今と同じく制限が無いので、期間を短くしても安全にはならない。ドメインの許可の一覧も、この間の DNS の記録から作る
 
 ## OCI の sandbox で許可するもの
 
@@ -43,10 +48,29 @@ OCI のクラスタができて（[OCI のクラスタ](../docs/oci.md)）、ア
 | hitomi-monitor、hitomi-outbox、market-collector | 自宅の api-hub の proxy（`ipBlock` `100.80.107.77/32`） | 3000 |
 | hitomi-monitor | OCI の Gateway（内部の RSSHub の URL） | 443 |
 | rsshub、hitomi-monitor | 外部（private・CGNAT などを除く） | 80、443 |
-| market-collector | 外部 | 443 |
+| market-collector | 取得元のドメイン（`toFQDNs`。監査の記録から決める） | 443 |
 | VictoriaMetrics（observability） | hitomi-outbox の metrics | 9090 |
 
 hitomi-outbox が Slack に直接送るか（api-hub 経由だけか）は、監査モードの記録で確かめる。
+
+### ドメインで絞る外向き（両クラスタ）
+
+ドメインは監査の DNS の記録で確かめてから決める。下は今わかっている見込み。
+
+| 送信元 | 許可するドメイン（見込み） |
+|---|---|
+| market-collector（OCI） | 株価・構成銘柄の取得元 |
+| api-hub（自宅） | `slack.com`、`*.slack.com` |
+| oci-always-free（自宅） | `*.oraclecloud.com`、`hooks.slack.com` |
+| cert-manager（両方） | `acme-v02.api.letsencrypt.org`、`api.cloudflare.com`、DNS-01 の確認（`cloudflare-dns.com`） |
+| external-dns（OCI） | `api.cloudflare.com` |
+| Alertmanager（OCI） | `hooks.slack.com`、`hc-ping.com` |
+
+## OCI のノードの host firewall
+
+Cilium の host firewall（`hostFirewall.enabled: true`）を OCI だけで有効にし、ノードへの受信を CiliumClusterwideNetworkPolicy で絞る。
+許可するのは、Cloudflare の範囲からの 80 / 443、tailnet（`tailscale0`）、同じサブネット（ノード同士の API・kubelet・VXLAN・health）、クラスタの中（Pod）。
+間違えると API サーバーや tailnet の SSH も止まるので、host のポリシーも監査モードで始める（`policy-audit-mode` はホストにも効く）。
 
 ## 自宅の掃除
 
@@ -61,11 +85,12 @@ hitomi-outbox が Slack に直接送るか（api-hub 経由だけか）は、監
 
 ## 進め方
 
-1. **拒否を見えるようにする**（両クラスタ）: Hubble のメトリクス（`drop`、`policy` の判定）を有効にして VictoriaMetrics に集め、sandbox で拒否が続いたら warning を出す。監査モードの記録もこれで見る
+1. **拒否と DNS を見えるようにする**（両クラスタ）: L7 proxy を有効にし（メモリを測る）、Hubble のメトリクス（`drop`、`policy` の判定、`dns`）を VictoriaMetrics に集め、拒否が続いたら warning を出す。監査モードの記録もこれで見る
 2. **自宅の掃除と文書の訂正**（上の表。Pod が無いので止まるものは無い）。`network-policy.md` と Cilium の values のコメントの `toFQDNs` の記述も直す
-3. **OCI に許可を入れ、監査モードで動かす**: Cilium の `policyAuditMode: true`（OCI だけ。この間は OCI の Loki の受信の制限も記録だけになる）
+3. **OCI に許可と host firewall を入れ、監査モードで動かす**: Cilium の `policyAuditMode: true`（OCI だけ。この間は OCI の Loki の受信の制限も記録だけになる）。DNS の記録からドメインの一覧を作る
 4. **1 週間記録を見る**: hitomi-monitor（1 日 6 回）、market-collector（平日 2 回）、k3s の更新の drain を含めて、監査モードで「拒否するはずだった」通信が無いことを確かめ、あれば許可を足す
 5. **止める**: `policyAuditMode` を外す。拒否のアラートと Hubble で 1 週間見る
+5'. **自宅の外向きをドメインで絞る**: api-hub・oci-always-free・cert-manager の `toFQDNs` を、自宅でも同じく監査の記録を見てから入れる（自宅の監査モードは sandbox 以外にも効くので、許可を入れる前に 1 週間記録する）
 6. docs/ に移す（network-policy.md を両クラスタの構成に書き直し、oci.md の「知っておくこと」から NetworkPolicy の項を消す）
 
 ## 戻し方
@@ -73,7 +98,8 @@ hitomi-outbox が Slack に直接送るか（api-hub 経由だけか）は、監
 - OCI の許可で何かが止まったら、`oci-core` の該当の NetworkPolicy を revert する。急ぐときは `policyAuditMode: true` に戻すと、全部の拒否が記録だけになる
 - 自宅の掃除は Pod の無い許可を消すだけなので、戻すときは revert
 
-## 決めること
+## 決めたこと
 
-- ドメインで絞る（L7 proxy を有効にする）か: この計画では絞らない
-- 監査モードの期間: 1 週間
+- ドメインで絞る（L7 proxy を有効にする）: 絞る。宛先が利用者の登録で増えるものは 80 / 443 のまま、DNS を記録する（2026-12-04）
+- 監査モードの期間: 1 週間（監査の間は今と同じなので、短くしても安全にはならない）
+- OCI のノードの host firewall と、OCI の基盤の namespace の外向きの制限も入れる
