@@ -15,3 +15,4 @@ resources:
   - access.yaml
   - home-services.yaml
   - external-dns.yaml
+  - system-upgrade.yaml

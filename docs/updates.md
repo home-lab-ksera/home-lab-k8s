@@ -8,6 +8,8 @@
 | 自作アプリのイメージ | 自動（[アプリ配布](app-delivery.md)） |
 | アプリのリポジトリの依存 | 各リポジトリの Renovate の PR。major 以外は CI が通れば自動マージ（下記） |
 | Kubernetes | Renovate の PR が自動でマージされ、ホストの timer が自動で適用（下記） |
+| OCI の k3s | Renovate が [plans.yaml](../manifests/oci/platform/system-upgrade/plans.yaml) の版の PR を作り（minor は 1 つずつ、日曜のメンテナンスの時間に自動マージ）、system-upgrade-controller が server、agent の順に上げる |
+| OCI の system-upgrade-controller | 手作業。同じ版の配布物（`crd.yaml`、`system-upgrade-controller.yaml`）を [system-upgrade/](../manifests/oci/platform/system-upgrade/) に取り直す |
 | containerd | スクリプト（下記） |
 | ホストの OS | unattended-upgrades。再起動は毎週日曜 13:30 に自動（[日常運用](operations.md#ホストの自動再起動)） |
 
