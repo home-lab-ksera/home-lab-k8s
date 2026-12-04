@@ -12,8 +12,6 @@ spec:
     service:
       type: ClusterIP
       externalTrafficPolicy: Cluster
-      # GatewayClass 全体の設定（chart の nginx.service）が重なるので、loadBalancerClass を消す（次の PR で全体の設定を中立にするまで）。
-      loadBalancerClass: ""
       patches:
         - type: StrategicMerge
           value:
