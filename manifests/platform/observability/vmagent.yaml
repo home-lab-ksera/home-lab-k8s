@@ -1,4 +1,4 @@
-# 自宅のメトリクスを OCI の VictoriaMetrics へ送る（tasks/oci-cluster.md の段階 2）。
+# 自宅のメトリクスを OCI の VictoriaMetrics へ送る（docs/oci.md）。
 # scrape の設定と権限は victoria-metrics と同じもの（ConfigMap victoria-metrics-scrape-config、ServiceAccount victoria-metrics）。
 # OCI に届かない間は、送れなかった分を一時領域に貯め、つながったら送り直す。
 apiVersion: apps/v1

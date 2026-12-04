@@ -1,5 +1,5 @@
 #!/bin/bash
-# 自宅の ArgoCD に OCI の k3s を登録する（tasks/oci-cluster.md の段階 1）。何度実行してもよい。
+# 自宅の ArgoCD に OCI の k3s を登録する（docs/oci.md）。何度実行してもよい。
 #   KUBECTL=<自宅のクラスタの kubectl> automation/oci/argocd-register.sh
 # OCI 側に argocd-manager（cluster-admin）の ServiceAccount と token を作り、
 # 自宅の argocd に、ArgoCD のクラスタの Secret（cluster-oci）を作る。宛先は egress の Service（argocd/oci-k8s-api）。

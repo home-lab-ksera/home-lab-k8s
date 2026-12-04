@@ -1,4 +1,4 @@
-# インターネット向けの Gateway（tasks/oci-cluster.md の段階 4）。今は blog.qroksera.com だけ。
+# インターネット向けの Gateway（docs/oci.md）。今は blog.qroksera.com だけ。
 # Cloudflare のプロキシを通し、OCI の security list で 80 / 443 を Cloudflare の IP の範囲からだけ受ける。
 # data plane の Service は externalIPs に A1 の 1 台目（oci-k8s-1、公開 IP 161.33.205.47）の private IP を付け、Cilium がノードの 80 / 443 で受ける。
 # Cloudflare の SSL の設定（Flexible なら 80、Full なら 443 で origin に来る）に関わらず動くよう、80 でもリダイレクトせずに返す。

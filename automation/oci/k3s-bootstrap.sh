@@ -1,5 +1,5 @@
 #!/bin/bash
-# OCI の A1 の 2 台に k3s（server 1 台 + agent 1 台）と Cilium を入れる（tasks/oci-cluster.md の段階 1）。
+# OCI の A1 の 2 台に k3s（server 1 台 + agent 1 台）と Cilium を入れる（docs/oci.md）。
 # 作業 PC から tailnet 経由の SSH で実行する。何度実行してもよい（入っていれば設定を揃え直すだけ）。
 #   automation/oci/k3s-bootstrap.sh
 # 前提: 2 台が tailnet にいる（oci-k8s-1 / oci-k8s-2）、OCI の security list で同じサブネット内の通信を許可済み。

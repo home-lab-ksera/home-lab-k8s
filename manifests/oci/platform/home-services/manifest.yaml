@@ -1,4 +1,4 @@
-# 自宅の PostgreSQL と api-hub を、OCI でも自宅と同じ名前で使う（tasks/oci-cluster.md の段階 3）。
+# 自宅の PostgreSQL と api-hub を、OCI でも自宅と同じ名前で使う（docs/oci.md）。
 # 宛先は自宅の Tailscale operator の proxy（tailnet の home-postgresql / home-api-hub）の IP。proxy の状態が残る限り変わらない。
 # 名前が同じなので、アプリの接続先（PGHOST、API_HUB_URL）と PostgreSQL の証明書（postgresql.database.svc）がそのまま使える。
 apiVersion: v1

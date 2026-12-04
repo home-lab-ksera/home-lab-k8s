@@ -1,0 +1,72 @@
+# OCI のクラスタ
+
+OCI（ap-tokyo-1）の Always Free の A1 2 台に、k3s のクラスタを置いています。自宅の ArgoCD が、自宅のクラスタと一緒に管理します。
+置き場所は「どこに縛られているか」で決めています。LAN の機器と大きなデータに縛られるもの（カメラ、Remo、NFS・RustFS、PostgreSQL、Harbor）は自宅に、
+自宅が止まっても動いていてほしいものと外向きのものは OCI に置きます。
+
+| OCI に置いているもの | 文書 |
+|---|---|
+| 監視の本体（VictoriaMetrics、vmalert、Alertmanager、Loki、Grafana） | [監視](observability.md) |
+| rsshub、market-collector、hitomi、blog | [アプリ一覧](apps.md) |
+| Internet 向けの入口（`blog.qroksera.com`） | [アクセス経路](access.md#internet-への公開) |
+
+## 構成
+
+- A1 2 台（各 1 OCPU / 6GB、Ubuntu 24.04、arm64）。Always Free の枠を使い切っているので、シェイプも VM もボリュームも足しません
+- k3s（server `always-free-vm-a1-1` / agent `always-free-vm-a1-2`）。flannel・kube-proxy・traefik・servicelb は無効、`secrets-encryption` は有効
+- CNI は自宅と同じ Cilium。OCI の VCN は VNIC 以外の IP を通さないので、Pod 同士は VXLAN です
+- 自作のイメージは arm64 も公開しています（[アプリ配布](app-delivery.md) の `platforms`）
+- ノードは tailnet の `oci-k8s-1` / `oci-k8s-2`（`tag:oci-k8s`）。SSH と kubectl は tailnet から入ります（公開 IP の 22 は閉じています）
+- ArgoCD ではクラスタ名 `oci`、Project `oci`。Application は `oci-` で始まる名前と、destination が `oci` のアプリです（[GitOps](gitops.md#application-一覧)）
+- k3s は system-upgrade-controller が上げます（[更新](updates.md)）
+
+## つなぎ方
+
+自宅と OCI は Tailscale でつないでいます。許可は [tailscale/policy.hujson](../tailscale/policy.hujson) です。
+
+| 通信 | 方法 |
+|---|---|
+| 自宅の ArgoCD → OCI の API | egress `argocd/oci-k8s-api`（`tag:k8s-egress`） |
+| OCI のアプリ → 自宅の PostgreSQL・api-hub | 自宅の Service を tailnet に出し（`home-postgresql` / `home-api-hub`、`tag:home-svc`）、OCI に同じ名前の Service（`database/postgresql`、`sandbox/api-hub`）を置く（[home-services](../manifests/oci/platform/home-services/manifest.yaml)）。接続先と PostgreSQL の証明書の名前がそのまま使える |
+| OCI のノード → Harbor | tailnet の subnet route と Split DNS |
+| 自宅の vmagent・Alloy → OCI の VictoriaMetrics・Loki | egress `observability/oci-victoria-metrics`・`oci-loki` |
+| 利用者 → OCI の Grafana・VMUI・RSSHub・blog | OCI の Gateway（tailnet の `oci-gateway`）。自宅の Gateway からも中継する（[oci-relay](../manifests/access/oci-relay/)） |
+| OCI の Pod → `*.internal.qroksera.com` | OCI の CoreDNS が OCI の Split DNS（`oci-dns`）に聞く。OCI のものは OCI の Gateway、ほかは自宅の Split DNS を答える |
+
+Tailscale operator の proxy（egress と、tailnet に出した Service）と Gateway の入口は、Cilium がクラスタの中で直接転送します。
+
+## 作り直す
+
+1. OCI のリソースは `ksera524/oci-always-free`（Git 管理外）が作ります。
+2. A1 を tailnet に参加させます。認証キーは管理画面で `tag:oci-k8s`・**Pre-approved** で作り、各ノードで `tailscale up --auth-key=... --advertise-tags=tag:oci-k8s --hostname=oci-k8s-<n> --accept-routes --accept-dns` を実行します。
+3. 作業 PC から次を順に実行します（どれも何度実行してもよい）。
+   ```bash
+   automation/oci/k3s-bootstrap.sh                                  # k3s と Cilium、ノードの iptables
+   KUBECTL=<自宅の kubectl> automation/oci/secrets-bootstrap.sh     # ESC の token、grafana-admin、PostgreSQL の CA を写す
+   KUBECTL=<自宅の kubectl> automation/oci/argocd-register.sh       # ArgoCD にクラスタ oci を登録
+   ```
+4. あとは自宅の ArgoCD が `oci-` の Application を同期します。
+5. tailnet の IP が変わったものを直します（下の表）。tailnet の Split DNS（管理画面）には `oci-dns` の IP を足します。
+
+### 作り直すと変わる値
+
+Tailscale operator が割り当てた tailnet の IP などを、マニフェストに直接書いています。proxy の状態（Secret）が残る限り変わりませんが、作り直したら確かめます。
+
+| 値 | 書いている場所 | 確かめ方 |
+|---|---|---|
+| OCI の Gateway（`oci-gateway`） | [oci/access/dns](../manifests/oci/access/dns/manifest.yaml) の `hosts` | `scripts/oci-kube.sh -n nginx-gateway get svc nginx-gateway-nginx` |
+| OCI の Split DNS（`oci-dns`） | [coredns-custom](../manifests/oci/infrastructure/coredns/coredns-custom.yaml) の `forward`、tailnet の Split DNS（管理画面） | `scripts/oci-kube.sh -n tailscale get svc oci-split-dns` |
+| 自宅の PostgreSQL・api-hub の proxy | [home-services](../manifests/oci/platform/home-services/manifest.yaml) の EndpointSlice | `kubectl -n tailscale get pods -l tailscale.com/parent-resource=postgresql -o wide` の Pod の tailnet の IP（`tailscale ip` で） |
+| oci-k8s-1 の private IP と公開 IP | [public/gateway.yaml](../manifests/oci/access/public/gateway.yaml)（externalIPs と external-dns の target）、[Cilium の values](../manifests/oci/infrastructure/cilium/values.yaml)（`k8sServiceHost`） | `oci_rest.py` で VNIC を引く |
+
+## リポジトリの外にある設定
+
+- OCI の security list `always-free-public-security`: 同じサブネット（`10.20.1.0/24`）からの全通信、Cloudflare の IPv4 の範囲からの 80 / 443。22 は開けていません
+- ノードの iptables（`/etc/iptables/rules.v4`）: `10.20.1.0/24` と Pod（`10.42.0.0/16`）からの受信の許可（`k3s-bootstrap.sh` が入れる）
+- tailnet の Split DNS の `oci-dns`、Cloudflare のゾーンの SSL の設定
+- Secret のうち Git と ESC に無いもの: `argocd/cluster-oci`、OCI の `pulumi-esc-token`・`grafana-admin`・`postgresql-ca`（[Secret 管理](secrets.md)）
+
+## 知っておくこと
+
+- OCI の sandbox には NetworkPolicy がありません（自宅の sandbox は default-deny）
+- Always Free の課金を超えないよう、OCI の予算アラートを置いています（Git の外）

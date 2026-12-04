@@ -1,4 +1,4 @@
-# OCI の k3s の更新（tasks/oci-cluster.md）。version が k3s の版の正本（automation/oci/k3s-bootstrap.sh も読む）。
+# OCI の k3s の更新（docs/oci.md）。version が k3s の版の正本（automation/oci/k3s-bootstrap.sh も読む）。
 # Renovate が版を上げる PR を出し、マージされると system-upgrade-controller が server、agent の順に 1 台ずつ上げる。
 # k3s は minor を飛ばせないので、Renovate は minor を 1 つずつ PR にする。
 apiVersion: upgrade.cattle.io/v1

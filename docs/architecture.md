@@ -14,6 +14,9 @@ flowchart TD
   Argo --> Apps[apps: 11 アプリ]
 ```
 
+OCI の Always Free にも k3s のクラスタがあり、同じ ArgoCD が管理します。監視の本体、rsshub・market-collector・hitomi・blog、
+Internet 向けの入口は OCI にあります（[OCI のクラスタ](oci.md)）。このページは自宅のクラスタの構成です。
+
 ## ノードとネットワーク
 
 | 対象 | 値 |
