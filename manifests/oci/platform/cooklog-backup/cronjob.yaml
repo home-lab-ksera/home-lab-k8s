@@ -1,0 +1,112 @@
+# 自宅の PostgreSQL（tailnet の proxy）から cooklog を pg_dump（custom 形式）で取り、バケット cooklog-backup に置く。
+# 認証はノードのインスタンス・プリンシパル（動的グループ oci-k8s-nodes）。鍵は持たない。
+# 権限はこのバケットへの新規作成と一覧だけで、上書き・削除・読み出しはできない。古いものはバケットのライフサイクルが 365 日で消す。
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cooklog-backup
+  namespace: sandbox
+spec:
+  schedule: "10 4 1 * *"
+  timeZone: Asia/Tokyo
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels:
+            app: cooklog-backup
+            database.k8s-myhome.local/shared-postgresql: "true"
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: dump
+              image: postgres:18.7
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  pg_dump -d cooklog -Fc -f /work/cooklog.dump
+                  pg_restore -l /work/cooklog.dump > /dev/null
+                  ls -l /work/cooklog.dump
+              envFrom:
+                - configMapRef:
+                    name: application-postgresql
+                - secretRef:
+                    name: application-postgresql
+              env:
+                - name: PGSSLMODE
+                  value: verify-full
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: postgresql-ca
+                  mountPath: /etc/postgresql
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+          containers:
+            - name: upload
+              image: rclone/rclone:1.76.0
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  rclone copyto /work/cooklog.dump "oci:cooklog-backup/cooklog-$(date -u +%Y%m%dT%H%M%SZ).dump" --oos-no-check-bucket -v
+              env:
+                - name: HOME
+                  value: /work
+                - name: RCLONE_CONFIG_OCI_TYPE
+                  value: oracleobjectstorage
+                - name: RCLONE_CONFIG_OCI_PROVIDER
+                  value: instance_principal_auth
+                - name: RCLONE_CONFIG_OCI_NAMESPACE
+                  value: nruiwiujp1nr
+                - name: RCLONE_CONFIG_OCI_REGION
+                  value: ap-tokyo-1
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+          volumes:
+            - name: work
+              emptyDir:
+                sizeLimit: 256Mi
+            - name: postgresql-ca
+              secret:
+                secretName: postgresql-ca
+                items:
+                  - key: ca.crt
+                    path: ca.crt

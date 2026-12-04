@@ -1,0 +1,6 @@
+# レシピ（自宅の PostgreSQL の DB cooklog）を月に 1 回 OCI の Object Storage に写す（Application oci-cooklog-backup、docs/oci.md）。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - cronjob.yaml

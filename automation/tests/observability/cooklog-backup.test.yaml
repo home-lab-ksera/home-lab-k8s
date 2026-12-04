@@ -1,0 +1,33 @@
+rule_files:
+  - ../../../manifests/platform/observability/config/alert-rules.yaml
+evaluation_interval: 1m
+tests:
+  # 作ったばかりで成功の記録が無くても、作成から 33 日までは通知しない。
+  - interval: 1h
+    input_series:
+      - series: 'kube_cronjob_created{namespace="sandbox",cronjob="cooklog-backup"}'
+        values: '0x900'
+    alert_rule_test:
+      - eval_time: 32d
+        alertname: CooklogBackupStale
+        exp_alerts: []
+      - eval_time: 34d
+        alertname: CooklogBackupStale
+        exp_alerts:
+          - exp_labels:
+              namespace: sandbox
+              severity: warning
+              cronjob: cooklog-backup
+            exp_annotations:
+              summary: "レシピ（cooklog）の OCI へのバックアップが 33 日以上成功していません。scripts/oci-kube.sh -n sandbox get jobs と Job のログを確認してください"
+  # 成功の記録が新しければ、作成が古くても通知しない。
+  - interval: 1h
+    input_series:
+      - series: 'kube_cronjob_created{namespace="sandbox",cronjob="cooklog-backup"}'
+        values: '0x900'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="sandbox",cronjob="cooklog-backup"}'
+        values: '2592000x900'
+    alert_rule_test:
+      - eval_time: 34d
+        alertname: CooklogBackupStale
+        exp_alerts: []
