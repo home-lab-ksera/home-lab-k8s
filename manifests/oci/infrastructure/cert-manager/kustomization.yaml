@@ -1,0 +1,8 @@
+# OCI の Gateway の証明書。自宅（infrastructure/security/cert-manager）と同じ Issuer で、同じワイルドカードを OCI でも発行する。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - cert-manager-letsencrypt-cloudflare-issuer.yaml
+  - internal-certificates.yaml

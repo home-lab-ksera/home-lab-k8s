@@ -1,0 +1,64 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: oci-nginx-gateway-fabric
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  project: oci
+  # 自宅の nginx-gateway-fabric と同じ版。Gateway API の CRD（v1.7.0）は k3s が入れる。
+  source:
+    repoURL: oci://ghcr.io/nginx/charts/nginx-gateway-fabric
+    targetRevision: 2.9.0
+    chart: nginx-gateway-fabric
+    helm:
+      values: |
+        nginxGateway:
+          productTelemetry:
+            enable: false
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+        nginx:
+          container:
+            resources:
+              requests:
+                cpu: 25m
+                memory: 64Mi
+              limits:
+                cpu: 500m
+                memory: 256Mi
+          # tailnet にだけ出す（OCI の Tailscale operator が tailnet の IP を割り当てる。proxy は tag:oci-svc）。
+          service:
+            type: LoadBalancer
+            loadBalancerClass: tailscale
+            externalTrafficPolicy: Cluster
+            patches:
+              - type: StrategicMerge
+                value:
+                  metadata:
+                    annotations:
+                      tailscale.com/hostname: oci-gateway
+  destination:
+    name: oci
+    namespace: nginx-gateway
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

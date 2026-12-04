@@ -1,0 +1,5 @@
+# 証明書を置く namespace（oci-nginx-gateway-fabric より先に必要）。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nginx-gateway

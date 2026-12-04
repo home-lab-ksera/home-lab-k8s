@@ -65,6 +65,12 @@
 			"dst": ["tag:oci-svc"],
 			"ip":  ["tcp:8428", "tcp:3100", "tcp:3000"],
 		},
+		// 利用者は OCI の Gateway（oci-gateway）と DNS（oci-dns）に届く。自宅が止まっていても OCI のものは開ける。
+		{
+			"src": ["autogroup:member"],
+			"dst": ["tag:oci-svc"],
+			"ip":  ["tcp:80", "tcp:443", "udp:53", "tcp:53"],
+		},
 		// 管理者は OCI のノードに SSH と kubectl で入る（公開 IP の SSH は閉じる）。
 		{
 			"src": ["autogroup:admin"],

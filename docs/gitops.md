@@ -112,6 +112,10 @@ API には egress の Service `argocd/oci-k8s-api`（Tailscale）を通って届
 | 3 | oci-secrets | oci | `platform/secrets/external-secrets/oci`（ESC の store と、OCI で使う ExternalSecret） | external-secrets-system |
 | 4 | oci-tailscale-operator | oci | Helm `tailscale-operator`（proxy は `tag:oci-svc`） | tailscale |
 | 5 | oci-observability | oci | `oci/observability`（設定は自宅と共有の `platform/observability/config`） | observability |
+| 2 | oci-cert-manager | oci | Helm `cert-manager`（自宅と同じ版・values） | cert-manager |
+| 3 | oci-cert-manager-config | oci | `oci/infrastructure/cert-manager`（自宅と同じ Issuer、`*.internal.qroksera.com`） | cert-manager |
+| 4 | oci-nginx-gateway-fabric | oci | Helm `nginx-gateway-fabric`（data plane は tailnet の `oci-gateway`） | nginx-gateway |
+| 6 | oci-access | oci | `oci/access`（Gateway と、Grafana・VMUI の経路） | nginx-gateway |
 
 Source の列は `manifests/` からの相対パスです。定義は [bootstrap/applications/](../manifests/bootstrap/applications/) にあり、Helm chart の版もそこに書いてあります。
 
