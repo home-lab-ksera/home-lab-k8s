@@ -13,7 +13,7 @@ spec:
     repoURL: https://github.com/home-lab-ksera/home-lab-k8s.git
     targetRevision: HEAD
     path: manifests/apps/blog
-  # OCI の k3s で動かし、インターネットにも出す（tasks/oci-cluster.md の段階 4）。
+  # OCI の k3s で動かし、インターネットにも出す（docs/oci.md）。
   destination:
     name: oci
     namespace: sandbox

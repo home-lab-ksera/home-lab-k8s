@@ -1,5 +1,5 @@
 #!/bin/bash
-# OCI の k3s に、自宅にしかない Secret を写す（tasks/oci-cluster.md）。何度実行してもよい。
+# OCI の k3s に、自宅にしかない Secret を写す（docs/oci.md）。何度実行してもよい。
 # - pulumi-esc-token: OCI の ESO が Pulumi ESC を読むため
 # - grafana-admin: 自宅の ESO が 1 度だけ生成した Grafana の管理者（Grafana の DB を引き継ぐので同じにする）
 # - postgresql-ca（ca.crt だけ）: 自宅の PostgreSQL の CA。OCI のアプリ（sandbox）と Grafana（observability）が TLS の検証に使う

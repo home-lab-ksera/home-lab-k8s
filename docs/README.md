@@ -8,6 +8,7 @@
 | 知りたいこと | 文書 |
 |---|---|
 | 何がどこで動いているか | [全体構成](architecture.md) |
+| OCI のクラスタ（監視、外向きのアプリ、Internet への公開） | [OCI のクラスタ](oci.md) |
 | ホストと VM の設定、容量、証明書 | [ホストとノード](nodes.md) |
 | クラスタを最初から作る、作り直す | [構築と再構築](bootstrap.md) |
 | マニフェストの置き場所、Application 一覧、反映の流れ | [GitOps](gitops.md) |

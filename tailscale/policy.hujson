@@ -15,7 +15,7 @@
 		"tag:home-svc": ["tag:k8s-operator"],
 		// アプリリポジトリの CI が Harbor へ push するときの一時端末。
 		"tag:ci-harbor": ["autogroup:admin"],
-		// OCI の A1 の k3s ノード（tasks/oci-cluster.md）。認証キーは管理者が発行する。
+		// OCI の A1 の k3s ノード（docs/oci.md）。認証キーは管理者が発行する。
 		"tag:oci-k8s": ["autogroup:admin"],
 	},
 

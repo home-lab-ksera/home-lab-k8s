@@ -1,4 +1,4 @@
-# OCI のクラスタの監視（tasks/oci-cluster.md の段階 2）。自宅の監視と同じルール・ダッシュボード・設定を使う。
+# OCI のクラスタの監視（docs/oci.md）。自宅の監視と同じルール・ダッシュボード・設定を使う。
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 

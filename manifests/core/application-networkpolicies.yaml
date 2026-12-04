@@ -36,7 +36,7 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: observability
-          # vmagent は OCI の VictoriaMetrics へ送る収集役（tasks/oci-cluster.md の段階 2）。
+          # vmagent は OCI の VictoriaMetrics へ送る収集役（docs/oci.md）。
           podSelector:
             matchExpressions:
               - key: app.kubernetes.io/name
@@ -63,7 +63,7 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: observability
-          # vmagent は OCI の VictoriaMetrics へ送る収集役（tasks/oci-cluster.md の段階 2）。
+          # vmagent は OCI の VictoriaMetrics へ送る収集役（docs/oci.md）。
           podSelector:
             matchExpressions:
               - key: app.kubernetes.io/name
@@ -88,7 +88,7 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: observability
-          # vmagent は OCI の VictoriaMetrics へ送る収集役（tasks/oci-cluster.md の段階 2）。
+          # vmagent は OCI の VictoriaMetrics へ送る収集役（docs/oci.md）。
           podSelector:
             matchExpressions:
               - key: app.kubernetes.io/name
