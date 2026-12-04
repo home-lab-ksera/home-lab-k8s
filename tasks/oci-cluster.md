@@ -43,10 +43,24 @@
 3. RSSHub と外向きのバッチを移す
 4. blog を公開する
 
+## 段階 2 の設計（監視を OCI へ）
+
+| 置き場所 | 置くもの |
+|---|---|
+| 自宅（`platform/observability`） | vmagent（今の VictoriaMetrics の scrape の設定をそのまま使い、`cluster=home` を付けて OCI に remote_write）、Alloy（ログと外形監視の送り先を OCI に変える）、kube-state-metrics |
+| OCI（`oci/observability`） | VictoriaMetrics（OCI のクラスタ自身は `cluster=oci` で scrape）、vmalert、Alertmanager（Slack・healthchecks.io）、Loki、Grafana（DB は OCI の MySQL、`always-free-mysql`）、kube-state-metrics |
+
+- 通信: OCI の VictoriaMetrics（8428）・Loki（3100）・Grafana（3000）を OCI の Tailscale operator で tailnet に出し（`tag:oci-svc`）、自宅は egress（`tag:k8s-egress`）で送る
+- Grafana の入口: `grafana.internal.qroksera.com`（自宅の Gateway → egress → OCI）と、自宅が止まったとき用の tailnet の Ingress（`grafana.tailf0e718.ts.net`）
+- 自宅が止まったことは、OCI の vmalert が `cluster="home"` の系列が途絶えたことで通知する（healthchecks.io のデッドマンスイッチは OCI の Alertmanager から）
+- 移行: OCI 側を先に立てて並行で動かし、VictoriaMetrics の履歴（約 290MB）を export / import で移してから、自宅の VictoriaMetrics・vmalert・Alertmanager・Grafana・Loki を外す
+- Grafana の DB のユーザーとパスワードは、構築スクリプトが MySQL に作り、OCI の Secret に直接入れる（ESC には置かない）
+
 ## 進み具合
 
-- 段階 0: 共通の publish の arm64 対応（#292、#294）、blog・market-collector の arm64 化、A1 の Tailscale（`oci-k8s-1` / `oci-k8s-2`、`tag:oci-k8s`）は済み。RSSHub は CI の確認中。hitomi は段階 3 で（dav1d のクロスコンパイルと、サイドカーの `selenium/standalone-chrome` が amd64 専用）
-- 段階 1: `automation/oci/k3s-bootstrap.sh` で k3s `v1.37.3+k3s1` と Cilium（VXLAN）を入れた。ArgoCD への登録はこれから
+- 段階 0: 共通の publish の arm64 対応（#292、#294）、blog・market-collector・RSSHub の arm64 化、A1 の Tailscale（`oci-k8s-1` / `oci-k8s-2`、`tag:oci-k8s`）は済み。hitomi は段階 3 で（dav1d のクロスコンパイルと、サイドカーの `selenium/standalone-chrome` が amd64 専用）
+- 段階 1: k3s `v1.37.3+k3s1` と Cilium（VXLAN）を入れ（`k3s-bootstrap.sh`）、自宅の ArgoCD に登録した（`argocd-register.sh`、egress `argocd/oci-k8s-api`）。完了
+- 段階 2: OCI に ESO（`secrets-bootstrap.sh` で ESC の token を写す）と Tailscale operator（`tailscale-operator-oci`）を入れた。MySQL は起動を要求済み。監視の移設はこれから
 
 ## Git の外で変えたもの
 
