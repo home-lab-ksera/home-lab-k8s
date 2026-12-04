@@ -1,5 +1,7 @@
 #!/bin/bash
-# OCI の k3s の ESO が Pulumi ESC を読めるよう、自宅の ESC の token を写す（tasks/oci-cluster.md）。何度実行してもよい。
+# OCI の k3s に、自宅にしかない Secret を写す（tasks/oci-cluster.md）。何度実行してもよい。
+# - pulumi-esc-token: OCI の ESO が Pulumi ESC を読むため
+# - grafana-admin: 自宅の ESO が 1 度だけ生成した Grafana の管理者（Grafana の DB を引き継ぐので同じにする）
 #   KUBECTL=<自宅のクラスタの kubectl> automation/oci/secrets-bootstrap.sh
 # 自宅では make bootstrap が直接作る Secret（docs/secrets.md）。Git には置かない。
 set -euo pipefail
@@ -29,3 +31,25 @@ data:
   accessToken: $token
 YAML
 echo 'OCI に pulumi-esc-token を写した'
+
+user="$($KUBECTL -n observability get secret grafana-admin -o jsonpath='{.data.admin-user}')"
+password="$($KUBECTL -n observability get secret grafana-admin -o jsonpath='{.data.admin-password}')"
+[[ -n "$user" && -n "$password" ]] || { echo '自宅の grafana-admin が読めません' >&2; exit 1; }
+# shellcheck disable=SC2087
+ssh -o BatchMode=yes -o ConnectTimeout=10 -i "$SSH_KEY" "$SSH_USER@$SERVER" 'sudo k3s kubectl apply -f - >/dev/null' <<YAML
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: grafana-admin
+  namespace: observability
+type: Opaque
+data:
+  admin-user: $user
+  admin-password: $password
+YAML
+echo 'OCI に grafana-admin を写した'

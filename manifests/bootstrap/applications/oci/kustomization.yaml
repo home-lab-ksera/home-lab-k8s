@@ -8,3 +8,4 @@ resources:
   - external-secrets-operator.yaml
   - secrets.yaml
   - tailscale-operator.yaml
+  - observability.yaml

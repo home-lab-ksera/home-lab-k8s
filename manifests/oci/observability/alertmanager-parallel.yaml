@@ -1,0 +1,8 @@
+# 自宅の監視と並行で動かす間（tasks/oci-cluster.md の段階 2）は、どこにも送らない。
+# 切り替えで、共有の config/alertmanager.yaml（Slack・healthchecks.io）に戻す。
+global:
+  resolve_timeout: 5m
+route:
+  receiver: discard
+receivers:
+  - name: discard
