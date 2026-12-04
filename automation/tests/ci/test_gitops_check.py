@@ -94,6 +94,19 @@ class GitOpsTests(unittest.TestCase):
         self.save_app()
         self.assertFalse(any("more than one Application" in issue for issue in module.check(self.root)))
 
+    def test_cluster_scoped_collision_ignores_default_namespace(self):
+        namespace = {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": "shared"}}
+        for app in ("demo", "second"):
+            self.write(f"manifests/apps/{app}/ns.yaml", namespace)
+            self.write(f"manifests/apps/{app}/kustomization.yaml", {"resources": ["ns.yaml"]})
+        self.app["spec"]["destination"] = {"namespace": "one"}
+        second = {**self.app, "metadata": {"name": "second", "namespace": "argocd"},
+                  "spec": {"source": {**self.app["spec"]["source"], "path": "manifests/apps/second"},
+                           "destination": {"namespace": "two"}}}
+        self.write("manifests/bootstrap/applications/second.yaml", second)
+        self.write("manifests/bootstrap/applications/kustomization.yaml", {"resources": ["demo.yaml", "second.yaml"]})
+        self.check_error("Namespace//shared is rendered by more than one Application: demo, second")
+
     def test_missing_kustomization(self):
         (self.root / "manifests/apps/demo/kustomization.yaml").unlink()
         self.check_error("source has no Kustomization")

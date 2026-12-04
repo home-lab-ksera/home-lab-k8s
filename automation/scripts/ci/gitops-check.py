@@ -17,6 +17,11 @@ REPO_URL = "https://github.com/home-lab-ksera/home-lab-k8s.git"
 SHARED_SOURCE_PATHS = {"manifests/platform/argocd-config"}
 # Application の prune: false。manifests/core/admission/application-prune.yaml と同じ一覧（CI の kyverno は CRD を扱えない）。
 PRUNE_FALSE_ALLOWED = {"argocd-projects", "argocd-core"}
+CLUSTER_SCOPED_KINDS = {
+    "Namespace", "ClusterRole", "ClusterRoleBinding", "CustomResourceDefinition", "StorageClass", "PriorityClass",
+    "ClusterSecretStore", "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding",
+    "MutatingWebhookConfiguration", "ValidatingWebhookConfiguration", "PersistentVolume",
+}
 EXTERNAL_SECRETS_DIR = "manifests/platform/secrets/external-secrets/"
 
 
@@ -68,7 +73,9 @@ def check_collisions(root, declared, issues):
             if not isinstance(doc, dict) or not doc.get("kind"):
                 continue
             meta = doc.get("metadata") or {}
-            key = (cluster, doc["kind"], meta.get("namespace") or default_namespace, meta.get("name", ""))
+            # クラスタ単位のリソース（Namespace など）には、Application の既定の namespace を当てはめない。
+            namespace = "" if doc["kind"] in CLUSTER_SCOPED_KINDS else (meta.get("namespace") or default_namespace)
+            key = (cluster, doc["kind"], namespace, meta.get("name", ""))
             owners.setdefault(key, set()).add(name)
     for (cluster, kind, namespace, name), apps in sorted(owners.items()):
         if len(apps) > 1:
