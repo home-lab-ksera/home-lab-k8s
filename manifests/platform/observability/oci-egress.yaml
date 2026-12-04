@@ -1,0 +1,33 @@
+# OCI の VictoriaMetrics・Loki（tailnet の oci-victoria-metrics / oci-loki）へ出る egress（tasks/oci-cluster.md の段階 2）。
+# Tailscale operator が proxy の Pod を作り、spec.externalName を書き換える（Application observability の ignoreDifferences）。
+apiVersion: v1
+kind: Service
+metadata:
+  name: oci-victoria-metrics
+  namespace: observability
+  annotations:
+    tailscale.com/tailnet-fqdn: oci-victoria-metrics.tailf0e718.ts.net
+    tailscale.com/tags: tag:k8s-egress
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+    - name: http
+      port: 8428
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oci-loki
+  namespace: observability
+  annotations:
+    tailscale.com/tailnet-fqdn: oci-loki.tailf0e718.ts.net
+    tailscale.com/tags: tag:k8s-egress
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+    - name: http
+      port: 3100
+      protocol: TCP

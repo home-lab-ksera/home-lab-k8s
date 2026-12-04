@@ -17,6 +17,17 @@ spec:
     server: https://kubernetes.default.svc
     namespace: observability
   ignoreDifferences:
+    # Tailscale operator が egress の proxy に書き換える（oci-egress.yaml）。
+    - group: ""
+      kind: Service
+      name: oci-victoria-metrics
+      jsonPointers:
+        - /spec/externalName
+    - group: ""
+      kind: Service
+      name: oci-loki
+      jsonPointers:
+        - /spec/externalName
     - group: apps
       kind: Deployment
       jsonPointers:
