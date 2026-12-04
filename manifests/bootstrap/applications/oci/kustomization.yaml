@@ -13,3 +13,4 @@ resources:
   - cert-manager-config.yaml
   - nginx-gateway-fabric.yaml
   - access.yaml
+  - home-services.yaml
