@@ -35,17 +35,10 @@ spec:
               limits:
                 cpu: 500m
                 memory: 256Mi
-          # tailnet にだけ出す（OCI の Tailscale operator が tailnet の IP を割り当てる。proxy は tag:oci-svc）。
+          # Service の出し方は Gateway ごとの NginxProxy で決める（oci/access/gateway は tailnet、oci/access/public は Internet）。
+          # ここ（GatewayClass 全体）に書くと、すべての Gateway に重なってしまう。
           service:
-            type: LoadBalancer
-            loadBalancerClass: tailscale
-            externalTrafficPolicy: Cluster
-            patches:
-              - type: StrategicMerge
-                value:
-                  metadata:
-                    annotations:
-                      tailscale.com/hostname: oci-gateway
+            type: ClusterIP
   destination:
     name: oci
     namespace: nginx-gateway
