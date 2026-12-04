@@ -36,9 +36,12 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: observability
+          # vmagent は OCI の VictoriaMetrics へ送る収集役（tasks/oci-cluster.md の段階 2）。
           podSelector:
-            matchLabels:
-              app.kubernetes.io/name: victoria-metrics
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [victoria-metrics, vmagent]
       ports:
         - protocol: TCP
           port: 9090
@@ -60,9 +63,12 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: observability
+          # vmagent は OCI の VictoriaMetrics へ送る収集役（tasks/oci-cluster.md の段階 2）。
           podSelector:
-            matchLabels:
-              app.kubernetes.io/name: victoria-metrics
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [victoria-metrics, vmagent]
       ports:
         - protocol: TCP
           port: 3000
@@ -82,9 +88,12 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: observability
+          # vmagent は OCI の VictoriaMetrics へ送る収集役（tasks/oci-cluster.md の段階 2）。
           podSelector:
-            matchLabels:
-              app.kubernetes.io/name: victoria-metrics
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [victoria-metrics, vmagent]
       ports:
         - protocol: TCP
           port: 9090
