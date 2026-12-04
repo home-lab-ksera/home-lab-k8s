@@ -58,9 +58,9 @@ kind: HTTPRoute
 metadata:
   name: blog-public
   namespace: sandbox
+  # 宛先（target）は Gateway public の annotation から読まれる。ここはルートの属性（Cloudflare のプロキシ）だけ。
   annotations:
-    external-dns.alpha.kubernetes.io/target: 161.33.205.47
-    external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"
+    external-dns.kubernetes.io/cloudflare-proxied: "true"
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io
