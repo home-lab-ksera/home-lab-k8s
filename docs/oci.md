@@ -63,10 +63,11 @@ Tailscale operator が割り当てた tailnet の IP などを、マニフェス
 
 - OCI の security list `always-free-public-security`: 同じサブネット（`10.20.1.0/24`）からの全通信、Cloudflare の IPv4 の範囲からの 80 / 443。22 は開けていません
 - ノードの iptables（`/etc/iptables/rules.v4`）: `10.20.1.0/24` と Pod（`10.42.0.0/16`）からの受信の許可（`k3s-bootstrap.sh` が入れる）
+- `/etc/default/tailscaled` の `TS_DEBUG_DISABLE_SRC_VALID_MARK=true`（`k3s-bootstrap.sh` が入れる）。tailscaled が `src_valid_mark=1` にすると Cilium の DNS proxy が答えなくなり、DNS のルールや `toFQDNs` のある Pod が名前を引けなくなる
 - tailnet の Split DNS の `oci-dns`、Cloudflare のゾーンの SSL の設定
 - Secret のうち Git と ESC に無いもの: `argocd/cluster-oci`、OCI の `pulumi-esc-token`・`grafana-admin`・`postgresql-ca`（[Secret 管理](secrets.md)）
 
 ## 知っておくこと
 
-- OCI の sandbox には NetworkPolicy がありません（自宅の sandbox は default-deny）
+- OCI の通信の制限（`oci/core`）は監査モードで動かしています（[ネットワークの計画](../tasks/network-plan.md)）
 - Always Free の課金を超えないよう、OCI の予算アラートを置いています（Git の外）

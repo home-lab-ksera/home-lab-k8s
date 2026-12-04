@@ -89,7 +89,9 @@ Cilium の host firewall（`hostFirewall.enabled: true`）を OCI だけで有�
 
 - 手順 1: 済み（#327）。L7 proxy を有効にした後の Cilium の agent のメモリは、自宅 353Mi / 277Mi（前は 196 / 156。組み込みの Envoy が約 49MB）、OCI 208Mi / 205Mi（前は 198 / 155）
 - 手順 2: 自宅の掃除と文書の訂正。済み（#328、toFQDNs の文書の訂正は #327）
-- 手順 3: OCI を監査モードにし host firewall を有効にした（#330）。許可（`oci/core`、Application `oci-core`）を入れる（この PR）。マージした時点から 24 時間の監査
+- 手順 3: 済み。OCI を監査モードにし host firewall を有効にし（#330）、許可を入れた（#331、Application `oci-core`）
+  - DNS proxy を通すと OCI の Pod が名前を引けなくなった（約 15 分、許可を手で外して止血）。原因は tailscaled がノードに設定する `net.ipv4.conf.all.src_valid_mark=1` で、proxy に回したパケットをカーネルが送信元の確認で捨てていた。`k3s-bootstrap.sh` で tailscaled の設定を止めて直した（この PR）
+  - **監査の 24 時間は 2026-12-04 08:26 UTC（17:26 JST）から**（許可を入れ直した時点）
 
 ## 進め方
 
