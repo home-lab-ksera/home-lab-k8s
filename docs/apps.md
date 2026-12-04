@@ -1,7 +1,7 @@
 # アプリ一覧
 
 アプリはすべて `sandbox` namespace にあり、1 アプリが 1 つの ArgoCD Application です。
-rsshub と market-collector は OCI の k3s で動きます（Application の destination が `oci`）。
+rsshub、market-collector、blog は OCI の k3s で動きます（Application の destination が `oci`）。
 OCI のアプリは、自宅の PostgreSQL と api-hub を自宅と同じ名前で使います（[oci/platform/home-services](../manifests/oci/platform/home-services/)）。
 ソースは `home-lab-ksera` の各リポジトリ、マニフェストは [manifests/apps/](../manifests/apps/) にあります。
 追加と配布の手順は [アプリ配布](app-delivery.md) です。

@@ -6,3 +6,4 @@ resources:
   - namespace.yaml
   - cert-manager-letsencrypt-cloudflare-issuer.yaml
   - internal-certificates.yaml
+  - public-certificates.yaml

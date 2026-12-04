@@ -75,6 +75,10 @@ kind: Service
 metadata:
   name: blog
   namespace: sandbox
+  # 自宅の Gateway から中継するため、tailnet に出す（oci-blog、tag:oci-svc。access/oci-relay）。
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: oci-blog
   labels:
     app: blog
 spec:

@@ -30,3 +30,8 @@ spec:
       name: oci-rsshub
       jsonPointers:
         - /spec/externalName
+    - group: ""
+      kind: Service
+      name: oci-blog
+      jsonPointers:
+        - /spec/externalName

@@ -1,6 +1,7 @@
 # アクセス経路
 
-Internet に公開している経路はありません。入口は共有 Gateway（`192.168.122.100`）の 1 つで、LAN か Tailscale から届きます。
+自宅のクラスタには、Internet に公開している経路はありません。入口は共有 Gateway（`192.168.122.100`）の 1 つで、LAN か Tailscale から届きます。
+Internet に出しているのは、OCI の k3s の `blog.qroksera.com` だけです（下の「Internet への公開」）。
 
 ```mermaid
 flowchart LR
@@ -113,6 +114,15 @@ PostgreSQL 用のクラスタ内 CA は別です（[PostgreSQL](postgresql.md#�
 
 経路を増減するときは `tests` も直します。許可を誤ると、CI から Harbor、端末から Gateway への経路を塞ぎます。
 workflow は `policy_file` スコープだけの OAuth クライアントを使います（repository secret の `TS_POLICY_CLIENT_ID` / `TS_POLICY_CLIENT_SECRET`）。
+
+## Internet への公開
+
+OCI の k3s の Gateway `public`（[oci/access/public](../manifests/oci/access/public/gateway.yaml)）が、`blog.qroksera.com` だけを受けます。
+
+- Cloudflare のプロキシを通します。Cloudflare のレコードは external-dns（Application `oci-external-dns`）が HTTPRoute から作ります（upsert-only なので、ほかのレコードは消しません）
+- data plane の Service は `externalIPs` に oci-k8s-1 の private IP を付け、Cilium がノードの 80 / 443 で受けます。宛先は oci-k8s-1 の公開 IP です
+- OCI の security list（`always-free-public-security`）は、80 / 443 を Cloudflare の IP の範囲からだけ受けます。SSH の 22 は開けていません（tailnet から入る）。security list は Git の外です
+- 証明書は OCI の cert-manager の `blog-public`（Let's Encrypt）。Cloudflare の SSL の設定が Flexible でも Full でも動くよう、80 でもリダイレクトせずに返します
 
 ## URL を足す
 
