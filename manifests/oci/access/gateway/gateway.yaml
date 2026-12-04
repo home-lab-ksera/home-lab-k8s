@@ -1,4 +1,23 @@
 # OCI の共有 Gateway（自宅の access/gateway/gateway.yaml と同じ形）。tailnet にだけ出す（oci-gateway）。
+# data plane の Service は NginxProxy internal で、OCI の Tailscale operator が tailnet の IP を割り当てる（proxy は tag:oci-svc）。
+apiVersion: gateway.nginx.org/v1alpha2
+kind: NginxProxy
+metadata:
+  name: internal
+  namespace: nginx-gateway
+spec:
+  kubernetes:
+    service:
+      type: LoadBalancer
+      loadBalancerClass: tailscale
+      externalTrafficPolicy: Cluster
+      patches:
+        - type: StrategicMerge
+          value:
+            metadata:
+              annotations:
+                tailscale.com/hostname: oci-gateway
+---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -6,6 +25,11 @@ metadata:
   namespace: nginx-gateway
 spec:
   gatewayClassName: nginx
+  infrastructure:
+    parametersRef:
+      group: gateway.nginx.org
+      kind: NginxProxy
+      name: internal
   listeners:
     - name: http
       port: 80

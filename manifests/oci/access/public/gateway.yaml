@@ -11,13 +11,13 @@ spec:
   kubernetes:
     service:
       type: ClusterIP
+      externalTrafficPolicy: Cluster
+      # GatewayClass 全体の設定（chart の nginx.service）が重なるので、loadBalancerClass を消す（次の PR で全体の設定を中立にするまで）。
+      loadBalancerClass: ""
       patches:
         - type: StrategicMerge
           value:
             spec:
-              # GatewayClass 全体の設定（chart の nginx.service、tailnet 向けの loadBalancerClass: tailscale）が重なるので消す。
-              # 残ると ClusterIP なのに loadBalancerClass を持つことになり、Service が作れない。
-              loadBalancerClass: null
               externalIPs:
                 - 10.20.1.86
 ---
