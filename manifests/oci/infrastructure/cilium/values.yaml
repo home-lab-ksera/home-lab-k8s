@@ -20,13 +20,21 @@ bpf:
 enableIPv4Masquerade: true
 defaultLBServiceIPAM: none
 
-l7Proxy: false
+# 外向きをドメインで絞る（toFQDNs）ため L7 proxy を有効にする（DNS proxy は l7Proxy が無効だと起動しない）。Envoy の DaemonSet は置かない。
+l7Proxy: true
 envoy:
   enabled: false
+# 拒否・ポリシーの判定・DNS の問い合わせをメトリクスにする（VictoriaMetrics の scrape の job は hubble）。
 hubble:
   enabled: true
   tls:
     enabled: false
+  metrics:
+    enabled:
+      # source / destination は「namespace/ワークロード名」。| は最初に取れたものを使う（並べて全部ではない）。
+      - drop:sourceContext=workload|reserved-identity;destinationContext=workload|dns|ip
+      - policy:sourceContext=workload|reserved-identity;destinationContext=workload|dns|reserved-identity
+      - dns:query;ignoreAAAA;sourceContext=workload
 
 prometheus:
   enabled: true

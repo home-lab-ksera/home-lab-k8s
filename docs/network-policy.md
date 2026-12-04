@@ -52,7 +52,8 @@ NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium
 ## 知っておくこと
 
 - **標準の NetworkPolicy では宛先のドメインを絞れません。** 外部 443 を許可した Pod は、どの HTTPS サイトにも接続できます。
-  ドメインで絞るには CiliumNetworkPolicy の `toFQDNs` を使います（DNS の問い合わせも同じポリシーで許可する必要があります）。
+  ドメインで絞るには CiliumNetworkPolicy の `toFQDNs` を使います。Cilium の DNS proxy（L7 proxy を有効にしたときだけ動く）が DNS の答えから IP を覚えるので、
+  同じ Pod の DNS の問い合わせを、DNS のルール（`rules.dns`）付きで許可する必要があります。
 - **Gateway を許可すると、同じ Gateway の他の URL にも届きます。** hitomi からは RSSHub 以外の内部 URL にも到達できます。
 - **許可は足し算です。** 狭いポリシーを足しても、別の広い許可は消えません。
 - **Service の port と Pod の port は別です。** Service が 80 → 8080 なら、HTTPRoute は 80、NetworkPolicy は 8080 を書きます。

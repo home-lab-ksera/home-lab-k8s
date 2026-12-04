@@ -1,0 +1,22 @@
+rule_files:
+  - ../../../manifests/platform/observability/config/alert-rules.yaml
+evaluation_interval: 1m
+tests:
+  # 拒否が 15 分続くと出る。理由が POLICY_DENIED 以外の drop では出ない。
+  - interval: 1m
+    input_series:
+      - series: 'hubble_drop_total{site="oci",node="a1",source="sandbox/rsshub",reason="POLICY_DENIED"}'
+        values: '0+3x40'
+      - series: 'hubble_drop_total{site="home",node="w2",source="sandbox/blog",reason="CT_MAP_INSERTION_FAILED"}'
+        values: '0+3x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: NetworkPolicyDrops
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              site: oci
+              node: a1
+              source: sandbox/rsshub
+            exp_annotations:
+              summary: "sandbox/rsshub の通信が NetworkPolicy で拒否され続けています（oci a1）"

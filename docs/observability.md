@@ -65,6 +65,7 @@ kubectl -n observability port-forward svc/vmalert 8880:8880          # http://lo
 | `kubelet-node-filesystem` | 各ノードのルートディスクの容量と使用量だけ（60 秒間隔） |
 | `host-node` | ホストの node_exporter（`192.168.122.1:9100`） |
 | `kubernetes-pods-annotated` | `prometheus.io/scrape` の annotation を付けた Pod |
+| `hubble` | 各ノードの Cilium の Hubble（拒否・ポリシーの判定・DNS の問い合わせ。`source` / `destination` は namespace/ワークロード名） |
 
 - kubelet には ServiceAccount の token で接続し、クラスタ CA で証明書を検証します（[serving 証明書](nodes.md#kubelet-の-serving-証明書) が前提）。
   権限は `nodes/metrics` の `get` だけで、`nodes/proxy` は与えていません。
@@ -110,6 +111,7 @@ Alloy が 1 分ごとに、クラスタ内から次を確認します（[config.
 | GitOps・基盤 | `ArgoCDApplicationOutOfSync`、`ArgoCDApplicationUnhealthy` | 15 分 / 10 分続く |
 | | `ExternalSecretNotReady`、`GatewayNotProgrammed`、`CertificateNotReady` | Ready でない |
 | | `CiliumAgentUnavailable`、`CiliumOperatorUnavailable` | Cilium の agent・operator の停止 |
+| | `NetworkPolicyDrops` | NetworkPolicy で拒否された通信が 15 分続く（許可の不足か想定外の通信。相手は Hubble で見る） |
 | 証明書 | `EndpointCertificateExpiring`（14 日未満）、`ControlPlaneCertificateExpiring`（45 日未満）、`KubeletServingCSRPending` | [対処](nodes.md#kubelet-の-serving-証明書) |
 | 外形 | `EndpointProbeFailed`、`EndpointProbeMissing` | 応答や名前解決の失敗が 5 分、結果の欠損が 15 分 |
 | ホスト | `HostMetricsUnavailable`、`HostMemoryLow`、`HostSwapThrashing`、`HostCPUPressure`、`HostDiskSpaceLow` | [容量の考え方](nodes.md#容量の考え方) |

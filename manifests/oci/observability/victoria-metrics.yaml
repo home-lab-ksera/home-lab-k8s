@@ -65,6 +65,24 @@ data:
             action: keep
             regex: 'container_fs_(limit|usage)_bytes;/;/dev/sda1'
 
+      # Cilium の Hubble のメトリクス（拒否・ポリシーの判定・DNS）。agent は hostNetwork なので Pod の IP はノードの IP。
+      - job_name: hubble
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [kube-system]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_k8s_app]
+            action: keep
+            regex: cilium
+          - source_labels: [__meta_kubernetes_pod_ip]
+            target_label: __address__
+            replacement: $1:9965
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
+          - target_label: site
+            replacement: oci
+
       - job_name: kubernetes-pods-annotated
         kubernetes_sd_configs:
           - role: pod

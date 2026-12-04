@@ -27,18 +27,24 @@ enableIPv4Masquerade: true
 # LoadBalancer の IP は MetalLB が割り当てる。Cilium の LB IPAM には触らせない。
 defaultLBServiceIPAM: none
 
-# メモリを抑えるため、L7 のポリシー用の Envoy は置かない。
-# ドメインで絞る（toFQDNs）ポリシーは agent の DNS proxy だけで動く。
-l7Proxy: false
+# 外向きをドメインで絞る（CiliumNetworkPolicy の toFQDNs）ため、L7 proxy を有効にする（agent の DNS proxy は l7Proxy が無効だと起動しない）。
+# L7 の HTTP のルールは使わないので、Envoy の DaemonSet は置かない（tasks/network-plan.md）。
+l7Proxy: true
 envoy:
   enabled: false
 
-# Hubble は agent の中だけで動かす（各ノードの agent の Pod で `hubble observe`）。
-# relay と UI は置かないので、relay との TLS も使わない。
+# Hubble は agent の中だけで動かす（各ノードの agent の Pod で `hubble observe`）。relay と UI は置かないので、relay との TLS も使わない。
+# 拒否・ポリシーの判定・DNS の問い合わせをメトリクスにして、VictoriaMetrics が 9965 番から集める（scrape の job は hubble）。
 hubble:
   enabled: true
   tls:
     enabled: false
+  metrics:
+    enabled:
+      # source / destination は「namespace/ワークロード名」。| は最初に取れたものを使う（並べて全部ではない）。
+      - drop:sourceContext=workload|reserved-identity;destinationContext=workload|dns|ip
+      - policy:sourceContext=workload|reserved-identity;destinationContext=workload|dns|reserved-identity
+      - dns:query;ignoreAAAA;sourceContext=workload
 
 # agent と operator の metrics を、Pod の annotation で VictoriaMetrics に収集させる。
 prometheus:

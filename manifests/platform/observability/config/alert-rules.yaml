@@ -291,6 +291,15 @@ groups:
           severity: warning
         annotations:
           summary: "録画時間帯にcameraの録画が停止しています"
+      # NetworkPolicy・CiliumNetworkPolicy で拒否された通信が続いている（許可の不足か、想定外の通信）。
+      # 誰から誰への通信かは Hubble で見る（docs/network-policy.md）。監査モードの間は拒否されないので出ない。
+      - alert: NetworkPolicyDrops
+        expr: sum by(site, node, source) (rate(hubble_drop_total{reason="POLICY_DENIED"}[10m])) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.source }} の通信が NetworkPolicy で拒否され続けています（{{ $labels.site }} {{ $labels.node }}）"
       # agent が止まっても、動いている Pod の通信と NetworkPolicy は eBPF に残って効き続ける。
       # 止まったノードでは新しい Pod に IP が付かず、ポリシーの変更も反映されない。
       - alert: CiliumAgentUnavailable
