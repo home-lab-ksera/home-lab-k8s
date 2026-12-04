@@ -1,0 +1,40 @@
+# 自宅（platform/observability）と OCI（oci/observability）が共有する設定。
+# 内容を変えると名前の hash が変わり、Pod が作り直されて新しいルールと設定を読み込む。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+configMapGenerator:
+  - name: observability-alert-rules
+    namespace: observability
+    files:
+      - alert-rules.yaml
+      - workload-rules.yaml
+  - name: observability-alertmanager-config
+    namespace: observability
+    files:
+      - alertmanager.yaml
+  - name: grafana-config
+    namespace: observability
+    files:
+      - grafana.ini
+  - name: grafana-datasources
+    namespace: observability
+    files:
+      - datasources.yaml=grafana-datasources.yaml
+  - name: grafana-dashboard-provider
+    namespace: observability
+    files:
+      - provider.yaml=grafana-dashboard-provider.yaml
+  - name: grafana-dashboards
+    namespace: observability
+    files:
+      - home-lab.json=home-lab-dashboard.json
+      - workloads.json=workloads-dashboard.json
+      - storage.json=storage-dashboard.json
+      - postgresql.json=postgresql-dashboard.json
+      - market.json=market-dashboard.json
+      - review.json=review-dashboard.json
+  - name: loki-config
+    namespace: observability
+    files:
+      - loki.yaml
