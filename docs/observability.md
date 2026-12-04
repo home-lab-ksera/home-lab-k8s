@@ -1,24 +1,33 @@
 # 監視
 
-構成の正本は [observability/](../manifests/platform/observability/) です。すべて `observability` namespace の 1 つの Application で管理します。
+監視の本体（保存・ルール・通知・画面）は OCI の k3s にあり（[oci/observability/](../manifests/oci/observability/)、Application `oci-observability`）、
+自宅（[platform/observability/](../manifests/platform/observability/)、Application `observability`）は集めて送るだけです。
+自宅が止まっても、監視と通知は OCI で動き続けます。ルール・ダッシュボード・Grafana と Loki の設定は [config/](../manifests/platform/observability/config/) を両方で共有します。
 
 ## 構成
 
-| コンポーネント | 役割 | データ |
-|---|---|---|
-| VictoriaMetrics | メトリクスの収集と保存、VMUI | NFS、30 日 |
-| vmalert | 30 秒ごとにルールを評価 | 状態は VictoriaMetrics に保存 |
-| Alertmanager | 通知の集約と送信 | なし（silence は Pod の再作成で消える） |
-| kube-state-metrics | Kubernetes、ArgoCD、ESO、Gateway、Certificate の状態 | なし |
-| metrics-server | `kubectl top` | なし |
-| Grafana | ダッシュボード、探索 | local-path（内部 DB） |
-| Loki | `sandbox` の Pod ログ | local-path、7 日 |
-| Alloy | ログの収集と転送、外形監視 | local-path（送信待ち） |
+| 場所 | コンポーネント | 役割 | データ |
+|---|---|---|---|
+| OCI | VictoriaMetrics | メトリクスの保存、VMUI、OCI のクラスタ自身の収集（`site="oci"`） | local-path、30 日 |
+| OCI | vmalert | 30 秒ごとにルールを評価 | 状態は VictoriaMetrics に保存 |
+| OCI | Alertmanager | 通知の集約と送信 | なし（silence は Pod の再作成で消える） |
+| OCI | Grafana | ダッシュボード、探索 | local-path（内部 DB、SQLite） |
+| OCI | Loki | `sandbox` の Pod ログ | local-path、7 日 |
+| 両方 | kube-state-metrics | Kubernetes、ArgoCD、ESO、Gateway、Certificate の状態 | なし |
+| 自宅 | vmagent | 自宅の収集（[scrape-config.yaml](../manifests/platform/observability/scrape-config.yaml)）。`site="home"` を付けて OCI に送る | 送れない間は emptyDir に 1Gi まで |
+| 自宅 | Alloy | ログの収集と転送、外形監視（`site="home"`） | local-path（送信待ち） |
+| 自宅 | metrics-server | `kubectl top` | なし |
+
+自宅から OCI へは Tailscale の egress（[oci-egress.yaml](../manifests/platform/observability/oci-egress.yaml)、`tag:k8s-egress`）で送り、
+OCI 側は VictoriaMetrics・Loki・Grafana を tailnet に出しています（`tag:oci-svc`）。
+自宅からのメトリクスが 10 分届かないと `HomeSiteMetricsMissing`（critical）が出ます。
 
 ## 画面
 
-- Grafana: `https://grafana.internal.qroksera.com`
-- VMUI: `https://observability.internal.qroksera.com/vmui/`
+- Grafana: `https://grafana.internal.qroksera.com`（自宅の Gateway から OCI の Grafana へ中継）
+- VMUI: `https://observability.internal.qroksera.com/vmui/`（同じく OCI の VictoriaMetrics へ中継）
+
+どちらも自宅の Gateway を通るので、自宅が止まっている間は開けません。
 
 | ダッシュボード | 内容 |
 |---|---|
@@ -46,7 +55,8 @@ kubectl -n observability port-forward svc/vmalert 8880:8880          # http://lo
 
 ## メトリクス
 
-[victoria-metrics.yaml](../manifests/platform/observability/victoria-metrics.yaml) の scrape 設定が正本です。
+自宅の分は [scrape-config.yaml](../manifests/platform/observability/scrape-config.yaml)（vmagent）、OCI のクラスタ自身の分は [oci/observability/victoria-metrics.yaml](../manifests/oci/observability/victoria-metrics.yaml) の scrape 設定が正本です。
+自宅の系列には `site="home"`、OCI の系列には `site="oci"` が付きます。
 
 | job | 対象 |
 |---|---|

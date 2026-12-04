@@ -12,7 +12,8 @@ import time
 import urllib.request
 
 RUSTFS_URL = os.environ.get('RUSTFS_URL', 'http://rustfs-svc.rustfs.svc:9000')
-METRICS_URL = os.environ.get('METRICS_URL', 'http://victoria-metrics.observability.svc:8428/api/v1/import/prometheus')
+# OCI の VictoriaMetrics（自宅の egress oci-victoria-metrics）。自宅の系列として site="home" を付ける。
+METRICS_URL = os.environ.get('METRICS_URL', 'http://oci-victoria-metrics.observability.svc:8428/api/v1/import/prometheus?extra_label=site=home')
 REGION, SERVICE = 'us-east-1', 's3'
 
 

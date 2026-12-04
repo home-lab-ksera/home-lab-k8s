@@ -7,8 +7,14 @@ CONFIG_DIR="$ROOT_DIR/manifests/platform/observability/config"
 # renovate.json の customManagers が版を追う。
 RENOVATE_IMAGE="ghcr.io/renovatebot/renovate:44.166.0"
 
+# Alloy は自宅（platform/observability）、Loki と Alertmanager は OCI（oci/observability）のマニフェストにある。
 workload_image() {
-  sed -n 's/^ *image: *\([^ ]*\)$/\1/p' "$ROOT_DIR/manifests/platform/observability/$1.yaml" | head -n 1
+  local file
+  for file in "$ROOT_DIR/manifests/platform/observability/$1.yaml" "$ROOT_DIR/manifests/oci/observability/$1.yaml"; do
+    [[ -f "$file" ]] && { sed -n 's/^ *image: *\([^ ]*\)$/\1/p' "$file" | head -n 1; return; }
+  done
+  echo "$1 のマニフェストがありません" >&2
+  return 1
 }
 
 docker run --rm -v "$CONFIG_DIR:/config:ro" "$(workload_image loki)" \

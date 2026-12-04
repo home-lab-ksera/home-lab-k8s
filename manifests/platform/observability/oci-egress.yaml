@@ -1,4 +1,5 @@
-# OCI の VictoriaMetrics・Loki（tailnet の oci-victoria-metrics / oci-loki）へ出る egress（tasks/oci-cluster.md の段階 2）。
+# OCI の VictoriaMetrics・Loki・Grafana（tailnet の oci-victoria-metrics / oci-loki / oci-grafana）へ出る egress。
+# Grafana は自宅の Gateway（grafana.internal.qroksera.com）から、この Service を宛先にする。
 # Tailscale operator が proxy の Pod を作り、spec.externalName を書き換える（Application observability の ignoreDifferences）。
 apiVersion: v1
 kind: Service
@@ -30,4 +31,20 @@ spec:
   ports:
     - name: http
       port: 3100
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oci-grafana
+  namespace: observability
+  annotations:
+    tailscale.com/tailnet-fqdn: oci-grafana.tailf0e718.ts.net
+    tailscale.com/tags: tag:k8s-egress
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+    - name: http
+      port: 3000
       protocol: TCP

@@ -44,9 +44,10 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      # OCI の VictoriaMetrics への egress（platform/observability/oci-egress.yaml）。
       backendRefs:
         - group: ""
           kind: Service
-          name: victoria-metrics
+          name: oci-victoria-metrics
           port: 8428
           weight: 1

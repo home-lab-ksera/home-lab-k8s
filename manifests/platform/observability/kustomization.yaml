@@ -1,20 +1,14 @@
+# 自宅の監視は収集だけ。保存・通知・表示は OCI（oci/observability）。
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - config
+  - scrape-config.yaml
   - kube-state-metrics.yaml
-  - victoria-metrics.yaml
-  - vmalert.yaml
-  - alertmanager.yaml
-  - grafana.yaml
-  - loki.yaml
-  - alloy.yaml
   - vmagent.yaml
+  - alloy.yaml
   - oci-egress.yaml
-  - logging-networkpolicy.yaml
 
-# 内容変更時に Pod を更新する。共有の設定（ルール、Grafana、Loki）は config/kustomization.yaml。
 configMapGenerator:
   - name: alloy-config
     namespace: observability

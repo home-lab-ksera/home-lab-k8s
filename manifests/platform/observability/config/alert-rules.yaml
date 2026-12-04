@@ -10,6 +10,15 @@ groups:
           severity: none
         annotations:
           summary: "監視経路の生存確認用。常に発火します"
+      # 自宅の vmagent が送るメトリクスが途絶えた。自宅の停電・回線や Wi-Fi の断・vmagent や egress の停止のどれか。
+      # 監視は OCI にあるので、自宅が止まってもこのアラートは届く（OCI 自身の停止は healthchecks.io が知らせる）。
+      - alert: HomeSiteMetricsMissing
+        expr: absent_over_time(up{site="home",job="kube-state-metrics"}[5m])
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "自宅のクラスタからメトリクスが届いていません（停電・回線・Wi-Fi・vmagent のどれか）"
   - name: home-lab-node-storage
     interval: 1m
     rules:
@@ -17,10 +26,10 @@ groups:
       # 5GiBの動画 + 4GiBの保護領域より早く警告し、割合でもkubeletの退避前に検知する。
       - alert: KubernetesNodeDiskSpaceLow
         expr: >-
-          ((max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"}) > 0)
-          - max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"}) < 12 * 1024^3)
-          or (max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"})
-          / (max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"}) > 0) > 0.8)
+          ((max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"}) > 0)
+          - max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"}) < 12 * 1024^3)
+          or (max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"})
+          / (max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"}) > 0) > 0.8)
         for: 10m
         labels:
           severity: warning
@@ -28,10 +37,10 @@ groups:
           summary: "Node {{ $labels.node }} のルートディスク空き推定値が12GiBまたは20%未満です"
       - alert: KubernetesNodeDiskSpaceCritical
         expr: >-
-          ((max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"}) > 0)
-          - max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"}) < 9 * 1024^3)
-          or (max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"})
-          / (max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"}) > 0) > 0.85)
+          ((max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"}) > 0)
+          - max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"}) < 9 * 1024^3)
+          or (max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"})
+          / (max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"}) > 0) > 0.85)
         for: 5m
         labels:
           severity: critical
@@ -41,8 +50,8 @@ groups:
         expr: >-
           max by(node) (kube_node_info)
           unless on(node)
-          ((max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"}) > 0)
-          and on(node) max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"}))
+          ((max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"}) > 0)
+          and on(node) max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"}))
         for: 5m
         labels:
           severity: warning
@@ -50,8 +59,8 @@ groups:
           summary: "Node {{ $labels.node }} のルートディスク容量を収集できません"
       - alert: KubernetesNodeDiskFillingUp
         expr: >-
-          predict_linear((max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"})
-          - max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device="/dev/vda1"}))[3d:30m], 14 * 86400) < 0
+          predict_linear((max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"})
+          - max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"}))[3d:30m], 14 * 86400) < 0
         for: 6h
         labels:
           severity: warning

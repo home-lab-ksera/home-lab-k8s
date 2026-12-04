@@ -1,0 +1,30 @@
+rule_files:
+  - ../../../manifests/platform/observability/config/alert-rules.yaml
+evaluation_interval: 1m
+tests:
+  # 自宅の vmagent が site="home" で送っている間は出ない。
+  - interval: 1m
+    input_series:
+      - series: 'up{site="home",job="kube-state-metrics"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: HomeSiteMetricsMissing
+        exp_alerts: []
+  # 途絶えて 5 分（absent_over_time の窓）+ 5 分（for）で出る。site のない系列（OCI 自身）は数えない。
+  - interval: 1m
+    input_series:
+      - series: 'up{site="home",job="kube-state-metrics"}'
+        values: '1x5'
+      - series: 'up{site="oci",job="kube-state-metrics"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 18m
+        alertname: HomeSiteMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              site: home
+              job: kube-state-metrics
+            exp_annotations:
+              summary: "自宅のクラスタからメトリクスが届いていません（停電・回線・Wi-Fi・vmagent のどれか）"

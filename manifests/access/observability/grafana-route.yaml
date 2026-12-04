@@ -44,9 +44,10 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      # OCI の Grafana への egress（platform/observability/oci-egress.yaml）。NGF は ExternalName を DNS で引く。
       backendRefs:
         - group: ""
           kind: Service
-          name: grafana
+          name: oci-grafana
           port: 3000
           weight: 1

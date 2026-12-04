@@ -8,7 +8,6 @@ import yaml
 ROOT = Path(__file__).resolve().parents[3]
 POLICIES = list(yaml.safe_load_all((ROOT / 'manifests/core/workload-networkpolicies.yaml').read_text()))
 for policy_file in ['manifests/core/application-networkpolicies.yaml',
-                    'manifests/platform/observability/logging-networkpolicy.yaml',
                     'manifests/platform/shared-postgresql/application-networkpolicy.yaml',
                     'manifests/platform/shared-postgresql/postgresql.yaml']:
     POLICIES.extend(doc for doc in yaml.safe_load_all((ROOT / policy_file).read_text())
