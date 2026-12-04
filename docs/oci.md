@@ -9,6 +9,7 @@ OCI（ap-tokyo-1）の Always Free の A1 2 台に、k3s のクラスタを置�
 | 監視の本体（VictoriaMetrics、vmalert、Alertmanager、Loki、Grafana） | [監視](observability.md) |
 | rsshub、market-collector、hitomi、blog | [アプリ一覧](apps.md) |
 | Internet 向けの入口（`blog.qroksera.com`） | [アクセス経路](access.md#internet-への公開) |
+| レシピ（cooklog の DB）の月 1 回のバックアップ | [PostgreSQL](postgresql.md#レシピの-oci-へのバックアップ) |
 
 ## 構成
 
@@ -64,6 +65,7 @@ Tailscale operator が割り当てた tailnet の IP などを、マニフェス
 - OCI の security list `always-free-public-security`: 同じサブネット（`10.20.1.0/24`）からの全通信、Cloudflare の IPv4 の範囲からの 80 / 443。22 は開けていません
 - ノードの iptables（`/etc/iptables/rules.v4`）: `10.20.1.0/24` と Pod（`10.42.0.0/16`）からの受信の許可（`k3s-bootstrap.sh` が入れる）
 - `/etc/default/tailscaled` の `TS_DEBUG_DISABLE_SRC_VALID_MARK=true`（`k3s-bootstrap.sh` が入れる）。tailscaled が `src_valid_mark=1` にすると Cilium の DNS proxy が答えなくなり、DNS のルールや `toFQDNs` のある Pod が名前を引けなくなる
+- Object Storage のバケット `cooklog-backup`（365 日で消すライフサイクル）、動的グループ `oci-k8s-nodes`（A1 の 2 台の instance.id。作り直したら直す）、ポリシー `cooklog-backup`（そのバケットへの新規作成と一覧だけ）
 - tailnet の Split DNS の `oci-dns`、Cloudflare のゾーンの SSL の設定
 - Secret のうち Git と ESC に無いもの: `argocd/cluster-oci`、OCI の `pulumi-esc-token`・`grafana-admin`・`postgresql-ca`（[Secret 管理](secrets.md)）
 

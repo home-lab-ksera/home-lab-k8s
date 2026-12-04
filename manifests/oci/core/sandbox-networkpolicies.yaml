@@ -269,3 +269,25 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
+---
+# cooklog のバックアップ: インスタンス・プリンシパルの証明書（インスタンスのメタデータ）と、OCI の認証・Object Storage。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-cooklog-backup-object-storage
+  namespace: sandbox
+spec:
+  endpointSelector:
+    matchLabels:
+      app: cooklog-backup
+  egress:
+    - toCIDR: [169.254.169.254/32]
+      toPorts:
+        - ports:
+            - {port: "80", protocol: TCP}
+    - toFQDNs:
+        - matchName: auth.ap-tokyo-1.oraclecloud.com
+        - matchName: objectstorage.ap-tokyo-1.oraclecloud.com
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}

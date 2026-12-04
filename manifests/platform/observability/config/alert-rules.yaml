@@ -468,6 +468,20 @@ groups:
           namespace: database
         annotations:
           summary: "共通PostgreSQLの日次バックアップが26時間以上成功していません。kubectl -n database get jobs とJobのログを確認してください"
+      # レシピの OCI の Object Storage へのバックアップ（OCI の k3s、毎月 1 日 04:10 JST）。作ったばかりで成功の記録が無い間は作成時刻から数える。
+      - alert: CooklogBackupStale
+        expr: >-
+          time() - max by(namespace, cronjob) (
+            kube_cronjob_status_last_successful_time{namespace="sandbox",cronjob="cooklog-backup"}
+            or kube_cronjob_created{namespace="sandbox",cronjob="cooklog-backup"}
+          ) > 33 * 86400
+          or absent(kube_cronjob_created{namespace="sandbox",cronjob="cooklog-backup"})
+        for: 30m
+        labels:
+          severity: warning
+          namespace: sandbox
+        annotations:
+          summary: "レシピ（cooklog）の OCI へのバックアップが 33 日以上成功していません。scripts/oci-kube.sh -n sandbox get jobs と Job のログを確認してください"
       # 週次の復元訓練（土曜 19:30 UTC）。失敗そのものは KubernetesCronJobFailed が通知する。
       # ここでは「訓練が動いていない」状態（成功が8日ない、CronJob が無い）を拾う。
       - alert: PostgreSQLRestoreDrillStale

@@ -117,6 +117,16 @@ kubectl -n database get jobs
 
 dump のファイルは、ホストの `/mnt/k8s-storage/nfs-share/database-postgresql-backup-pvc-<uid>/` にあります。
 
+## レシピの OCI へのバックアップ
+
+レシピ（DB `cooklog`）だけは、自宅の HDD ごと失っても戻せるよう、OCI の Object Storage にも置きます（2026-12-04、ユーザーの判断。ほかの DB は外に出しません）。
+
+- OCI の k3s の CronJob [cooklog-backup](../manifests/oci/platform/cooklog-backup/cronjob.yaml) が、毎月 1 日 04:10 JST に tailnet 経由で `pg_dump -Fc` を取り、バケット `cooklog-backup` に `cooklog-<UTC の日時>.dump` を置きます
+- 認証は OCI のノードのインスタンス・プリンシパルで、鍵はありません。権限はそのバケットへの新規作成と一覧だけです（上書き・削除・読み出しはできない）。365 日より古いものはバケットのライフサイクルが消します
+- 33 日成功していないと `CooklogBackupStale` が通知します
+
+戻すときは、管理者の権限（`ksera524/oci-always-free` の `oci_rest.py` か OCI の画面）で dump を取り出し、`pg_restore --clean --if-exists -d cooklog` で入れます。
+
 ## 復元訓練
 
 CronJob [postgresql-restore-drill](../manifests/platform/shared-postgresql/restore-drill.yaml) が毎週日曜 04:30 JST に、
