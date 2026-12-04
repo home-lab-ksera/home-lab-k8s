@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: oci-relay
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "13"
+spec:
+  project: access
+  source:
+    repoURL: https://github.com/home-lab-ksera/home-lab-k8s.git
+    targetRevision: HEAD
+    path: manifests/access/oci-relay
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sandbox
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+  ignoreDifferences:
+    # Tailscale operator が egress の proxy に書き換える。
+    - group: ""
+      kind: Service
+      name: oci-rsshub
+      jsonPointers:
+        - /spec/externalName

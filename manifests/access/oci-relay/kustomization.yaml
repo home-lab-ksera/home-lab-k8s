@@ -1,0 +1,6 @@
+# 自宅の Gateway から、OCI の k3s に移したアプリへ中継する経路（Application oci-relay）。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - rsshub.yaml

@@ -173,6 +173,9 @@ spec:
       namespace: database
     - server: https://kubernetes.default.svc
       namespace: sandbox
+    # OCI の k3s で動かすアプリ（tasks/oci-cluster.md の段階 3）。
+    - name: oci
+      namespace: sandbox
     - server: https://kubernetes.default.svc
       namespace: tools
   clusterResourceWhitelist: []

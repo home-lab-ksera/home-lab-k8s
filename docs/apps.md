@@ -1,6 +1,8 @@
 # アプリ一覧
 
 アプリはすべて `sandbox` namespace にあり、1 アプリが 1 つの ArgoCD Application です。
+rsshub と market-collector は OCI の k3s で動きます（Application の destination が `oci`）。
+OCI のアプリは、自宅の PostgreSQL と api-hub を自宅と同じ名前で使います（[oci/platform/home-services](../manifests/oci/platform/home-services/)）。
 ソースは `home-lab-ksera` の各リポジトリ、マニフェストは [manifests/apps/](../manifests/apps/) にあります。
 追加と配布の手順は [アプリ配布](app-delivery.md) です。
 
@@ -105,6 +107,8 @@ StatefulSet 1 つに、recorder（`--record`）と uploader（`--upload`）の 2
 
 ## market-collector
 
+OCI の k3s で動きます。
+
 取得の規則と表の定義は [market-collector の README](https://github.com/home-lab-ksera/market-collector#readme) にあります。
 
 | リソース | 内容 |
@@ -174,6 +178,9 @@ kubectl -n sandbox exec job/oci-always-free -- cat /data/all/retry-status.json
 ```
 
 ## rsshub
+
+OCI の k3s で動きます。`rsshub.internal.qroksera.com` は OCI の Gateway から出し、自宅の Gateway からも中継します（[oci-relay](../manifests/access/oci-relay/rsshub.yaml)）。
+自宅のアプリ（hitomi など）は自宅の Gateway の中継を通ります。
 
 自作のルートの一覧は [RSSHub-private の CUSTOM_RSS.md](https://github.com/home-lab-ksera/RSSHub-private/blob/master/CUSTOM_RSS.md) にあります。
 

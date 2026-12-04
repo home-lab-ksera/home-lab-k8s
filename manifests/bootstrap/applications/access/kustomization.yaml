@@ -4,5 +4,6 @@ kind: Kustomization
 resources:
   - gateway-shared.yaml
   - platform-access.yaml
+  - oci-relay.yaml
   - dns-core.yaml
   - dns-tailscale.yaml
