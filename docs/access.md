@@ -104,6 +104,7 @@ PostgreSQL 用のクラスタ内 CA は別です（[PostgreSQL](postgresql.md#�
 | tailnet の管理者 | `tag:oci-k8s` の 22 / 6443 |
 | `tag:k8s-egress`（自宅のクラスタの egress proxy） | `tag:oci-k8s` の 6443（自宅の ArgoCD → OCI の k3s） |
 | `tag:k8s-egress` | `tag:oci-svc`（OCI の Service の proxy）の 8428 / 3100 / 3000（OCI の VictoriaMetrics・Loki・Grafana） |
+| tailnet の利用者 | `tag:oci-svc` の 80 / 443（OCI の Gateway）、53（OCI の DNS） |
 
 経路を増減するときは `tests` も直します。許可を誤ると、CI から Harbor、端末から Gateway への経路を塞ぎます。
 workflow は `policy_file` スコープだけの OAuth クライアントを使います（repository secret の `TS_POLICY_CLIENT_ID` / `TS_POLICY_CLIENT_SECRET`）。

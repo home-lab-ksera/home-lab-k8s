@@ -193,6 +193,8 @@ spec:
     - https://helm.cilium.io
     - https://charts.external-secrets.io
     - https://pkgs.tailscale.com/helmcharts
+    - https://charts.jetstack.io
+    - oci://ghcr.io/nginx/charts/nginx-gateway-fabric
   destinations:
     - name: oci
       namespace: "*"

@@ -9,3 +9,7 @@ resources:
   - secrets.yaml
   - tailscale-operator.yaml
   - observability.yaml
+  - cert-manager.yaml
+  - cert-manager-config.yaml
+  - nginx-gateway-fabric.yaml
+  - access.yaml

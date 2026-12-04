@@ -1,0 +1,7 @@
+# OCI の入口（Gateway と経路）。Application oci-access。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - gateway
+  - observability

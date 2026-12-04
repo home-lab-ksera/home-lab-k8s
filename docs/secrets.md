@@ -35,6 +35,7 @@ flowchart LR
 | | `grafana-admin`（observability） | なし（ESO の Password generator が 1 度だけ生成） |
 | `oci/` | OCI の k3s の `operator-oauth`（tailscale） | `tailscale.client_id` / `client_secret`（自宅と同じ） |
 | | OCI の k3s の `alertmanager-slack`、`alertmanager-heartbeat`（observability） | 自宅と同じキー |
+| | OCI の k3s の `cloudflare-api-token`（cert-manager） | `dns-01`（自宅と同じ） |
 | `postgresql/` | `postgresql-input`（database） | `postgresql.admin_password` / `postgresql.password` |
 | | `application-postgresql`（sandbox）、`harbor-database-secret`（harbor） | `postgresql.password` |
 
