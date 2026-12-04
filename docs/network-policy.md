@@ -20,7 +20,7 @@ NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium
 | ファイル | 内容 |
 |---|---|
 | [core/workload-networkpolicies.yaml](../manifests/core/workload-networkpolicies.yaml) | `sandbox`・`tools`・`harbor` の default-deny と、アプリ・Harbor の許可 |
-| [core/application-networkpolicies.yaml](../manifests/core/application-networkpolicies.yaml) | Gateway → media API、VictoriaMetrics → アプリの metrics |
+| [core/application-networkpolicies.yaml](../manifests/core/application-networkpolicies.yaml) | Gateway → media API、VictoriaMetrics・vmagent → アプリの metrics |
 | [core/networkpolicies.yaml](../manifests/core/networkpolicies.yaml) | RustFS への受信（Gateway、api-hub） |
 | [shared-postgresql/postgresql.yaml](../manifests/platform/shared-postgresql/postgresql.yaml)、[application-networkpolicy.yaml](../manifests/platform/shared-postgresql/application-networkpolicy.yaml) | PostgreSQL への受信と、sandbox からの送信 |
 | [rustfs/lifecycle-networkpolicy.yaml](../manifests/platform/rustfs/lifecycle-networkpolicy.yaml) | lifecycle Job → RustFS |
@@ -42,7 +42,7 @@ NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium
 | cooklog、market-collector、oci-always-free | 外部の 443 |
 | home-camera-recorder | カメラ `192.168.10.4` の RTSP（TCP 554、UDP 1024-65535。UDP は受信も許可） |
 | nature-remo | Remo 本体 `192.168.10.2:80` |
-| VictoriaMetrics | api-hub:3000、media-api:3000、hitomi-outbox:9090、home-camera-recorder:9090（metrics） |
+| VictoriaMetrics、vmagent | api-hub:3000、media-api:3000、hitomi-outbox:9090、home-camera-recorder:9090（metrics） |
 
 `harbor` では、Harbor の Pod 同士、Gateway → core / portal（8080）、Harbor → PostgreSQL（5432）を許可しています。
 
@@ -71,7 +71,7 @@ NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium
 2. `sandbox` は送信も default-deny なので、Pod 同士の通信は **送信側の Egress と受信側の Ingress の両方** を書く。
 3. 同じ `from` / `to` の要素に `namespaceSelector` と `podSelector` を並べると「両方を満たす」、別の要素に書くと「どちらかを満たす」になる。
 4. DB を使う Pod には `database.k8s-myhome.local/shared-postgresql: "true"` のラベルを付ける（ポリシーの追加は不要）。
-5. metrics を収集させるなら、[application-networkpolicies.yaml](../manifests/core/application-networkpolicies.yaml) に VictoriaMetrics からの受信を足す。
+5. metrics を収集させるなら、[application-networkpolicies.yaml](../manifests/core/application-networkpolicies.yaml) に VictoriaMetrics と vmagent からの受信を足す。
 
 `automation/tests/setup/test_workload_networkpolicies.py` が許可の組み合わせを検証しています。許可を変えたらテストも直します。
 

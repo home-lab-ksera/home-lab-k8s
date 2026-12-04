@@ -59,6 +59,8 @@ class NetworkPolicyTests(unittest.TestCase):
         for app, port in [('api-hub', 3000), ('media-api', 3000), ('hitomi-outbox', 9090)]:
             self.assertTrue(allowed('sandbox', {'app': app}, 'Ingress', 'observability',
                                     {'app.kubernetes.io/name': 'victoria-metrics'}, '10.244.1.2', port))
+            self.assertTrue(allowed('sandbox', {'app': app}, 'Ingress', 'observability',
+                                    {'app.kubernetes.io/name': 'vmagent'}, '10.244.1.2', port))
             self.assertFalse(allowed('sandbox', {'app': app}, 'Ingress', 'observability',
                                      {'app.kubernetes.io/name': 'grafana'}, '10.244.1.2', port))
             self.assertFalse(allowed('sandbox', {'app': app}, 'Ingress', 'sandbox',
