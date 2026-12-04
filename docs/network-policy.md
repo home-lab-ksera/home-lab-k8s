@@ -29,7 +29,7 @@ NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium
 
 ## sandbox で許可している通信
 
-自宅の sandbox です。OCI に移したアプリ（rsshub、market-collector、hitomi、blog）の許可は OCI の k3s にあります（[ネットワークの計画](../tasks/network-plan.md) で作っている途中）。
+自宅の sandbox です。OCI に移したアプリ（rsshub、market-collector、hitomi、blog）の許可は OCI の k3s の [oci/core](../manifests/oci/core/) にあります（[ネットワークの計画](../tasks/network-plan.md) の監査モードの途中）。
 
 | 送信元 | 宛先 |
 |---|---|

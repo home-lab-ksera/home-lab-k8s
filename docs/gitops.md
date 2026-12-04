@@ -118,6 +118,7 @@ API には egress の Service `argocd/oci-k8s-api`（Tailscale）を通って届
 | 6 | oci-access | oci | `oci/access`（Gateway と、Grafana・VMUI の経路、tailnet の Split DNS） | nginx-gateway |
 | 13 | oci-relay | access | `access/oci-relay`（自宅の Gateway から OCI のアプリへの中継。今は rsshub） | sandbox |
 | 5 | oci-external-dns | oci | Helm `external-dns`（Gateway public の HTTPRoute から Cloudflare に公開の名前を作る。upsert-only） | external-dns |
+| 3 | oci-core | oci | `oci/core`（sandbox の NetworkPolicy、基盤の外向きの CiliumNetworkPolicy、ノードの host firewall） | sandbox |
 | 3 | oci-system-upgrade | oci | `oci/platform/system-upgrade`（system-upgrade-controller と k3s の Plan） | system-upgrade |
 | 4 | oci-home-services | oci | `oci/platform/home-services`（自宅の PostgreSQL・api-hub を同じ名前で使う Service と、DB の接続情報） | sandbox |
 

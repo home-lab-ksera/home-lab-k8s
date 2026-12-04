@@ -1,0 +1,271 @@
+# OCI の sandbox の通信の許可（tasks/network-plan.md）。自宅の core/workload-networkpolicies.yaml と同じ考え方で、
+# 受信・送信とも default-deny にし、通信の相手ごとに許可する。もう一方のクラスタ（自宅）の Service は tailnet の proxy の IP で書く
+# （Cilium は Service の宛先を転送先に書き換えてから判定する。IP は docs/oci.md の「作り直すと変わる値」）。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: sandbox
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# 共有 Gateway（tailnet の oci-gateway）と Internet 向けの Gateway（public）→ アプリ。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-gateway
+  namespace: sandbox
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [rsshub, blog]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: nginx-gateway
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: nginx-gateway-nginx
+      ports:
+        - {protocol: TCP, port: 1200}
+        - {protocol: TCP, port: 80}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-public-gateway-blog
+  namespace: sandbox
+spec:
+  podSelector:
+    matchLabels:
+      app: blog
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: nginx-gateway
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: public-nginx
+      ports:
+        - {protocol: TCP, port: 80}
+---
+# 自宅の Gateway からの中継（自宅の egress → tailnet → OCI の Tailscale の proxy）。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-relay-from-tailnet
+  namespace: sandbox
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [rsshub, blog]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+          podSelector:
+            matchLabels:
+              tailscale.com/parent-resource: rsshub
+              tailscale.com/parent-resource-ns: sandbox
+      ports:
+        - {protocol: TCP, port: 1200}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+          podSelector:
+            matchLabels:
+              tailscale.com/parent-resource: blog
+              tailscale.com/parent-resource-ns: sandbox
+      ports:
+        - {protocol: TCP, port: 80}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-rsshub-cache-egress
+  namespace: sandbox
+spec:
+  podSelector:
+    matchLabels:
+      app: rsshub
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: rsshub-redis
+      ports:
+        - {protocol: TCP, port: 6379}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-rsshub-cache-ingress
+  namespace: sandbox
+spec:
+  podSelector:
+    matchLabels:
+      app: rsshub-redis
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: rsshub
+      ports:
+        - {protocol: TCP, port: 6379}
+---
+# 自宅の PostgreSQL（tailnet の home-postgresql の proxy）。DB を使う Pod は自宅と同じラベルを付ける。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-home-postgresql
+  namespace: sandbox
+spec:
+  podSelector:
+    matchLabels:
+      database.k8s-myhome.local/shared-postgresql: "true"
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 100.101.144.118/32
+      ports:
+        - {protocol: TCP, port: 5432}
+---
+# 自宅の api-hub（tailnet の home-api-hub の proxy）。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-home-api-hub
+  namespace: sandbox
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [hitomi-monitor, hitomi-outbox, market-collector]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 100.80.107.77/32
+      ports:
+        - {protocol: TCP, port: 3000}
+---
+# 内部の RSSHub の URL（rsshub.internal.qroksera.com は OCI の Gateway）。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-hitomi-rsshub-gateway
+  namespace: sandbox
+spec:
+  podSelector:
+    matchLabels:
+      app: hitomi-monitor
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: nginx-gateway
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: nginx-gateway-nginx
+      ports:
+        - {protocol: TCP, port: 443}
+---
+# 宛先が利用者の登録で増えるもの（RSS の取得元、漫画の配信元）は、外部の 80 / 443 まで。DNS の記録で追う。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-public-web
+  namespace: sandbox
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [rsshub, hitomi-monitor]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16]
+      ports:
+        - {protocol: TCP, port: 80}
+        - {protocol: TCP, port: 443}
+---
+# market-collector の取得元。監査の DNS の記録からドメインを決め、手順 4 で CiliumNetworkPolicy の toFQDNs に替える。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-market-collector-https
+  namespace: sandbox
+spec:
+  podSelector:
+    matchLabels:
+      app: market-collector
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16]
+      ports:
+        - {protocol: TCP, port: 443}
+---
+# OCI の VictoriaMetrics → hitomi-outbox の metrics。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-hitomi-outbox-metrics
+  namespace: sandbox
+spec:
+  podSelector:
+    matchLabels:
+      app: hitomi-outbox
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: victoria-metrics
+      ports:
+        - {protocol: TCP, port: 9090}
+---
+# DNS は DNS のルール付きで許可し、Cilium の DNS proxy を通す（問い合わせた名前が Hubble と toFQDNs に使われる）。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: sandbox
+spec:
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"

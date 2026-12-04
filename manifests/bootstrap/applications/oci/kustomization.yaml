@@ -16,3 +16,4 @@ resources:
   - home-services.yaml
   - external-dns.yaml
   - system-upgrade.yaml
+  - core.yaml
