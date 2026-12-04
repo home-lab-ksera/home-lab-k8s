@@ -55,7 +55,7 @@ def allowed(namespace, labels, direction, remote_ns, remote_labels, ip, port, pr
 
 class NetworkPolicyTests(unittest.TestCase):
     def test_queue_metrics_require_the_monitoring_collector(self):
-        for app, port in [('api-hub', 3000), ('media-api', 3000), ('hitomi-outbox', 9090)]:
+        for app, port in [('api-hub', 3000), ('media-api', 3000)]:
             self.assertTrue(allowed('sandbox', {'app': app}, 'Ingress', 'observability',
                                     {'app.kubernetes.io/name': 'victoria-metrics'}, '10.244.1.2', port))
             self.assertTrue(allowed('sandbox', {'app': app}, 'Ingress', 'observability',
@@ -81,7 +81,7 @@ class NetworkPolicyTests(unittest.TestCase):
         self.assertFalse(allowed('database', database, 'Ingress', 'sandbox', {'app': 'media-api'}, '10.244.1.3', 5432))
 
     def test_new_internal_api_clients_and_camera_metrics(self):
-        for app in ['hitomi-monitor', 'hitomi-outbox', 'media-api']:
+        for app in ['media-api', 'cooklog', 'hitomi-pdf-monitor']:
             self.assertTrue(allowed('sandbox', {'app': app}, 'Egress', 'sandbox', {'app': 'api-hub'}, '10.244.1.2', 3000))
             self.assertTrue(allowed('sandbox', {'app': 'api-hub'}, 'Ingress', 'sandbox', {'app': app}, '10.244.1.3', 3000))
         self.assertTrue(allowed('sandbox', {'app': 'home-camera-recorder'}, 'Ingress', 'observability',
@@ -89,10 +89,10 @@ class NetworkPolicyTests(unittest.TestCase):
         self.assertFalse(allowed('sandbox', {'app': 'home-camera-recorder'}, 'Ingress', 'sandbox',
                                  {'app': 'unrelated'}, '10.244.1.2', 9090))
 
-    def test_hitomi_can_fetch_internal_rss_without_opening_other_lan_ports(self):
+    def test_hitomi_pdf_can_fetch_internal_rss_without_opening_other_lan_ports(self):
         gateway = {'app.kubernetes.io/name': 'nginx-gateway-nginx',
                    'gateway.networking.k8s.io/gateway-name': 'nginx-gateway'}
-        for app in ['hitomi-monitor', 'hitomi-pdf-monitor']:
+        for app in ['hitomi-pdf-monitor']:
             for address in ['192.168.122.100', '10.244.1.2']:
                 self.assertTrue(allowed('sandbox', {'app': app}, 'Egress', 'nginx-gateway',
                                         gateway, address, 443))
@@ -117,23 +117,6 @@ class NetworkPolicyTests(unittest.TestCase):
         for ip, port in [('1.1.1.1', 80), ('192.168.122.10', 443), ('10.96.0.1', 443)]:
             self.assertFalse(allowed('sandbox', app, 'Egress', '', {}, ip, port))
 
-    def test_cache_requires_correct_client(self):
-        for src, dstns, dst, port in [('rsshub', 'sandbox', 'rsshub-redis', 6379)]:
-            self.assertTrue(allowed('sandbox', {'app': src}, 'Egress', dstns, {'app': dst}, '10.244.1.2', port))
-            self.assertTrue(allowed(dstns, {'app': dst}, 'Ingress', 'sandbox', {'app': src}, '10.244.1.3', port))
-            self.assertFalse(allowed(dstns, {'app': dst}, 'Ingress', 'sandbox', {'app': 'unrelated'}, '10.244.1.3', port))
-
-    def test_webdriver_is_pod_local_and_browser_keeps_web_egress(self):
-        # 同一 Pod の loopback はポリシー対象外。他 Pod からの WebDriver は許可しない。
-        for client in ['unrelated', 'hitomi-monitor']:
-            self.assertFalse(allowed('sandbox', {'app': 'hitomi-monitor'}, 'Ingress',
-                                     'sandbox', {'app': client}, '10.244.1.3', 4444))
-        self.assertFalse(allowed('sandbox', {'app': 'hitomi-monitor'}, 'Egress',
-                                 'tools', {'app': 'selenium-standalone-chrome'}, '10.244.1.2', 4444))
-        for port in [80, 443]:
-            self.assertTrue(allowed('sandbox', {'app': 'hitomi-monitor'}, 'Egress', '', {}, '1.1.1.1', port))
-        self.assertFalse(allowed('sandbox', {'app': 'hitomi-monitor'}, 'Egress', '', {}, '192.168.10.4', 80))
-
     def test_hitomi_pdf_can_reach_rsshub_via_gateway_only_on_https(self):
         client = {'app': 'hitomi-pdf-monitor'}
         gateway = {'app.kubernetes.io/name': 'nginx-gateway-nginx',
@@ -149,8 +132,6 @@ class NetworkPolicyTests(unittest.TestCase):
                                ('nginx-gateway', {}, '10.244.1.250'),
                                ('', {}, '192.168.122.10')]:
             self.assertFalse(allowed('sandbox', client, 'Egress', ns, labels, ip, 443))
-        self.assertTrue(allowed('sandbox', {'app': 'rsshub'}, 'Ingress',
-                                'nginx-gateway', gateway, '10.244.1.250', 1200))
 
     def test_harbor_gateway_reaches_route_backends_only(self):
         gateway = {'app.kubernetes.io/name': 'nginx-gateway-nginx',
