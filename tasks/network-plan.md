@@ -32,7 +32,9 @@ OCI のクラスタができて（[OCI のクラスタ](../docs/oci.md)）、ア
 - ドメインで絞らない許可は標準の NetworkPolicy（自宅と同じ。テストも同じ仕組みで書ける）、ドメインで絞る許可は CiliumNetworkPolicy
 - OCI のノードには Cilium の host firewall も入れる（Internet に面しているので、security list に加えてノード自身でも 80 / 443・tailnet・同じサブネット以外を拒否する）
 - OCI の基盤の namespace のうち、Cloudflare の token を持つ external-dns と cert-manager、Slack に送る observability も、外向きをドメインで絞る
-- いきなり止めない: OCI は Cilium の監査モード（拒否せず、拒否するはずだった通信を記録する）で 1 週間動かし、記録を見て許可を直してから止める。監査モードの間は今と同じく制限が無いので、期間を短くしても安全にはならない。ドメインの許可の一覧も、この間の DNS の記録から作る
+- いきなり止めない: OCI は Cilium の監査モード（拒否せず、拒否するはずだった通信を記録する）で **24 時間**動かし（2026-12-04、ユーザーが決めた）、記録を見て許可を直してから止める。ドメインの許可の一覧も、この間の DNS の記録から作る
+  - 平日に始める。24 時間の中に hitomi-monitor（1 日 6 回）と market-collector の 2 つ（日経225 は平日 17:30、S&P500 は火〜土 7:30）が入るようにする
+  - 24 時間では起きない通信は、記録ではなく既知の宛先で許可する: 証明書の更新（cert-manager、60 日ごと）、critical のときだけの Slack への通知（Alertmanager）、k3s の更新（週 1 回、system-upgrade-controller の drain）
 
 ## OCI の sandbox で許可するもの
 
@@ -88,9 +90,9 @@ Cilium の host firewall（`hostFirewall.enabled: true`）を OCI だけで有�
 1. **拒否と DNS を見えるようにする**（両クラスタ）: L7 proxy を有効にし（メモリを測る）、Hubble のメトリクス（`drop`、`policy` の判定、`dns`）を VictoriaMetrics に集め、拒否が続いたら warning を出す。監査モードの記録もこれで見る
 2. **自宅の掃除と文書の訂正**（上の表。Pod が無いので止まるものは無い）。`network-policy.md` と Cilium の values のコメントの `toFQDNs` の記述も直す
 3. **OCI に許可と host firewall を入れ、監査モードで動かす**: Cilium の `policyAuditMode: true`（OCI だけ。この間は OCI の Loki の受信の制限も記録だけになる）。DNS の記録からドメインの一覧を作る
-4. **1 週間記録を見る**: hitomi-monitor（1 日 6 回）、market-collector（平日 2 回）、k3s の更新の drain を含めて、監査モードで「拒否するはずだった」通信が無いことを確かめ、あれば許可を足す
-5. **止める**: `policyAuditMode` を外す。拒否のアラートと Hubble で 1 週間見る
-5'. **自宅の外向きをドメインで絞る**: api-hub・oci-always-free・cert-manager の `toFQDNs` を、自宅でも同じく監査の記録を見てから入れる（自宅の監査モードは sandbox 以外にも効くので、許可を入れる前に 1 週間記録する）
+4. **24 時間記録を見る**: hitomi-monitor と market-collector の実行を含めて、監査モードで「拒否するはずだった」通信が無いことを確かめ、あれば許可を足す
+5. **止める**: `policyAuditMode` を外す。拒否のアラートと Hubble で見続ける
+5'. **自宅の外向きをドメインで絞る**: api-hub・oci-always-free・cert-manager の `toFQDNs` を、自宅でも同じく監査の記録を見てから入れる（自宅の監査モードは sandbox 以外にも効くので、許可を入れる前に 24 時間記録する）
 6. docs/ に移す（network-policy.md を両クラスタの構成に書き直し、oci.md の「知っておくこと」から NetworkPolicy の項を消す）
 
 ## 戻し方
@@ -101,5 +103,5 @@ Cilium の host firewall（`hostFirewall.enabled: true`）を OCI だけで有�
 ## 決めたこと
 
 - ドメインで絞る（L7 proxy を有効にする）: 絞る。宛先が利用者の登録で増えるものは 80 / 443 のまま、DNS を記録する（2026-12-04）
-- 監査モードの期間: 1 週間（監査の間は今と同じなので、短くしても安全にはならない）
+- 監査モードの期間: 24 時間（平日に始め、24 時間で起きない通信は既知の宛先で許可する）
 - OCI のノードの host firewall と、OCI の基盤の namespace の外向きの制限も入れる
