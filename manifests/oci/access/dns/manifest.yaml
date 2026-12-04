@@ -1,0 +1,112 @@
+# tailnet の Split DNS（internal.qroksera.com）の 1 番目。OCI に置いたものは OCI の Gateway（tailnet の oci-gateway）で答え、
+# それ以外は tailnet 経由で自宅の Split DNS（192.168.122.101）に聞く。自宅が止まっても OCI のものは引ける。
+# oci-gateway の IP は Tailscale operator が割り当てたもの（proxy の状態が残る限り変わらない）。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: oci-split-dns
+  namespace: tailscale
+data:
+  Corefile: |
+    internal.qroksera.com:53 {
+        errors
+        health
+        ready
+        hosts {
+            100.67.122.111 grafana.internal.qroksera.com
+            100.67.122.111 observability.internal.qroksera.com
+            fallthrough
+        }
+        forward . 192.168.122.101
+        cache 30
+        reload
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oci-split-dns
+  namespace: tailscale
+  labels:
+    app: oci-split-dns
+spec:
+  revisionHistoryLimit: 3
+  replicas: 1
+  selector:
+    matchLabels:
+      app: oci-split-dns
+  template:
+    metadata:
+      labels:
+        app: oci-split-dns
+    spec:
+      containers:
+        - name: coredns
+          image: registry.k8s.io/coredns/coredns:v1.14.7
+          args:
+            - -conf
+            - /etc/coredns/Corefile
+          ports:
+            - name: dns-udp
+              containerPort: 53
+              protocol: UDP
+            - name: dns-tcp
+              containerPort: 53
+              protocol: TCP
+            - name: metrics
+              containerPort: 9153
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+              scheme: HTTP
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8181
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: config-volume
+              mountPath: /etc/coredns
+      volumes:
+        - name: config-volume
+          configMap:
+            name: oci-split-dns
+            items:
+              - key: Corefile
+                path: Corefile
+---
+# tailnet にだけ出す（OCI の Tailscale operator。proxy は tag:oci-svc）。
+apiVersion: v1
+kind: Service
+metadata:
+  name: oci-split-dns
+  namespace: tailscale
+  annotations:
+    tailscale.com/hostname: oci-dns
+spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
+  selector:
+    app: oci-split-dns
+  ports:
+    - name: dns-udp
+      port: 53
+      targetPort: 53
+      protocol: UDP
+    - name: dns-tcp
+      port: 53
+      targetPort: 53
+      protocol: TCP
