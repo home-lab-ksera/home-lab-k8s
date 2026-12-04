@@ -43,6 +43,7 @@ NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium
 | home-camera-recorder | カメラ `192.168.10.4` の RTSP（TCP 554、UDP 1024-65535。UDP は受信も許可） |
 | nature-remo | Remo 本体 `192.168.10.2:80` |
 | VictoriaMetrics、vmagent | api-hub:3000、media-api:3000、hitomi-outbox:9090、home-camera-recorder:9090（metrics） |
+| Tailscale の proxy（OCI の k3s から tailnet で） | api-hub:3000（`allow-api-hub-from-tailnet`）、PostgreSQL:5432 |
 
 `harbor` では、Harbor の Pod 同士、Gateway → core / portal（8080）、Harbor → PostgreSQL（5432）を許可しています。
 
