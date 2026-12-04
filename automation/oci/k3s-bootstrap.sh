@@ -12,7 +12,8 @@ SSH_USER="${OCI_SSH_USER:-ubuntu}"
 SSH_KEY="${OCI_SSH_KEY:-$HOME/.ssh/id_ed25519}"
 SUBNET=10.20.1.0/24
 POD_CIDR=10.42.0.0/16
-K3S_VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/automation/oci/k3s-version.txt")"
+# k3s の版は system-upgrade-controller の Plan が正本（以後の更新もそこから）。
+K3S_VERSION="$(awk '/^  version:/ { print $2; exit }' "$ROOT_DIR/manifests/oci/platform/system-upgrade/plans.yaml")"
 # Cilium は ArgoCD の Application oci-cilium と同じ版にする。
 CILIUM_VERSION="$(awk '/chart: cilium/ { f = 1; next } f && /targetRevision:/ { print $2; exit }' \
   "$ROOT_DIR/manifests/bootstrap/applications/oci/cilium.yaml")"

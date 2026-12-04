@@ -115,6 +115,18 @@
       ]
     },
     {
+      "description": "OCI の k3s も minor を 1 つずつ PR にする（k3s は minor を飛ばせない）。マージがそのまま適用の承認になる",
+      "matchPackageNames": [
+        "k3s-io/k3s"
+      ],
+      "separateMultipleMinor": true,
+      "minimumReleaseAge": "7 days",
+      "commitMessageTopic": "k3s（OCI）",
+      "prBodyNotes": [
+        "**マージすると、OCI の system-upgrade-controller が k3s を server、agent の順に 1 台ずつ上げます。** OCI のアプリが一時的に止まります。自宅の Kubernetes と同じ minor かも確かめます。"
+      ]
+    },
+    {
       "description": "GitHub Actions は tag で追従する。共通 workflow（@main）は対象外",
       "matchManagers": [
         "github-actions"
@@ -158,12 +170,13 @@
       "platformAutomerge": true
     },
     {
-      "description": "止まる更新（Kubernetes の drain、DB・Harbor・RustFS の再起動）は、録画をしない日曜の昼のメンテナンスの時間に PR を作り、自動マージする（docs/operations.md）",
+      "description": "止まる更新（Kubernetes と OCI の k3s の drain、DB・Harbor・RustFS の再起動）は、録画をしない日曜の昼のメンテナンスの時間に PR を作り、自動マージする（docs/operations.md）",
       "matchDepNames": [
         "kubernetes/kubernetes",
         "postgres",
         "harbor",
-        "rustfs"
+        "rustfs",
+        "k3s-io/k3s"
       ],
       "schedule": [
         "* 9-10 * * 0"
@@ -193,6 +206,19 @@
       "depNameTemplate": "kubernetes/kubernetes",
       "datasourceTemplate": "github-releases",
       "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "OCI の k3s の版（system-upgrade-controller の Plan）。マージすると OCI の k3s が server、agent の順に上がる",
+      "managerFilePatterns": [
+        "/^manifests/oci/platform/system-upgrade/plans\\.yaml$/"
+      ],
+      "matchStrings": [
+        "version: (?<currentValue>v\\d+\\.\\d+\\.\\d+\\+k3s\\d+)"
+      ],
+      "depNameTemplate": "k3s-io/k3s",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$"
     },
     {
       "customType": "regex",

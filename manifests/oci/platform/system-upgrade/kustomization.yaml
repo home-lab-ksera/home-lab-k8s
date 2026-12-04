@@ -1,0 +1,9 @@
+# system-upgrade-controller は配布物（v0.21.1 の crd.yaml、system-upgrade-controller.yaml）をそのまま置く。
+# 上げるときは同じ版の 2 つを取り直す（docs/updates.md）。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - crd.yaml
+  - system-upgrade-controller.yaml
+  - plans.yaml
