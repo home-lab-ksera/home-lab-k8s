@@ -6,3 +6,4 @@ resources:
   - cert-manager-letsencrypt-cloudflare-staging-issuer.yaml
   - internal-certificates.yaml
   - postgresql-certificates.yaml
+  - egress.yaml

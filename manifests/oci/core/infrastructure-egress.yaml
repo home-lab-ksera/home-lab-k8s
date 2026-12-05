@@ -1,4 +1,4 @@
-# OCI の基盤のうち、外部の秘密（Cloudflare の token、Slack の webhook）を持つものの外向きをドメインで絞る（tasks/network-plan.md）。
+# OCI の基盤のうち、外部の秘密（Cloudflare の token、Slack の webhook）を持つものの外向きをドメインで絞る（docs/network-policy.md）。
 # egress だけを書くので受信は変わらない。DNS は DNS のルール付きで許可する（toFQDNs は DNS proxy が見た答えの IP だけを通す）。
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

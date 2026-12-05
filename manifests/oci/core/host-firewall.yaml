@@ -1,4 +1,4 @@
-# OCI のノードへの受信を絞る host firewall（tasks/network-plan.md）。Internet に面しているので、security list に加えてノード自身でも絞る。
+# OCI のノードへの受信を絞る host firewall（docs/network-policy.md）。Internet に面しているので、security list に加えてノード自身でも絞る。
 # 許可: クラスタの中（Pod・ノード同士・health）、同じサブネット（API・kubelet・VXLAN）、tailnet（SSH・kubectl・Tailscale の proxy）、
 # Tailscale の WireGuard の直接接続（UDP 41641）、Cloudflare からの 80 / 443（oci-k8s-1 の Gateway public）。
 # 間違えると API サーバーや tailnet の SSH も止まるので、Cilium の監査モード（policyAuditMode）で記録を見てから止める。
