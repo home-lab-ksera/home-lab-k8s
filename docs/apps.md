@@ -129,7 +129,7 @@ OCI の k3s で動きます。
   条件は 15 日のうち 12 日以上上昇・15 日目の出来高が 1 日目の 1.25 倍以上・株価が 16 営業日前の終値から +20% 以上の 3 つすべてです。
   指数と取引日ごとに 1 通で、条件を満たしている間は毎日送ります。該当が無い日は送りません。
 - Grafana のダッシュボード「05 株価 / 銘柄」で、銘柄ごとの終値・出来高・MVP 指標を見られます。
-- 通信は外部への HTTPS と api-hub:3000 だけです（`allow-market-collector-https`、`allow-api-hub-clients-egress`）。
+- 通信は取得元の 3 つのドメイン（`en.wikipedia.org`、`indexes.nikkei.co.jp`、`query1.finance.yahoo.com`）の 443 と、自宅の PostgreSQL・api-hub だけです（OCI の `allow-market-collector-https`、`allow-home-postgresql`、`allow-home-api-hub`）。取得元を足したら `allow-market-collector-https` にもドメインを足します。
 
 ```bash
 kubectl -n sandbox create job "market-collector-manual-$(date +%Y%m%d%H%M%S)" --from=cronjob/market-collector-sp500

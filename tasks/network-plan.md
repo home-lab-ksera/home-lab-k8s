@@ -92,6 +92,12 @@ Cilium の host firewall（`hostFirewall.enabled: true`）を OCI だけで有�
 - 手順 3: 済み。OCI を監査モードにし host firewall を有効にし（#330）、許可を入れた（#331、Application `oci-core`）
   - DNS proxy を通すと OCI の Pod が名前を引けなくなった（約 15 分、許可を手で外して止血）。原因は tailscaled がノードに設定する `net.ipv4.conf.all.src_valid_mark=1` で、proxy に回したパケットをカーネルが送信元の確認で捨てていた。`k3s-bootstrap.sh` で tailscaled の設定を止めて直した（この PR）
   - **監査の 24 時間は 2026-12-04 08:26 UTC（17:26 JST）から**（許可を入れ直した時点）
+- 手順 4: 済み（2026-12-05 04:30 UTC に約 20 時間ぶんを確認。夜のバッチ（market-collector の sp500・nikkei225、hitomi-monitor）は全部動いた後）
+  - 監査（拒否するはずだった通信）は 94 件で、受信（host firewall を含む）は 0。足す許可は無い
+    - hitomi-monitor・rsshub のブラウザーの 80 / 443 以外（`stun.cloudflare.com`、`mtalk.google.com`、広告の `adsco.re` の 2087 など）。自宅でも同じ許可で拒否していたもので、Job は成功しているので拒否のままにする
+    - cooklog-backup の、許可を入れる前の試験の分
+  - 基盤の外向き（external-dns、cert-manager、Alertmanager）は許可の範囲だけ。hitomi-outbox は Slack に直接は出ていない（api-hub 経由だけ）
+  - market-collector を `toFQDNs` の 3 ドメインに絞った（この PR）
 
 ## 進め方
 
