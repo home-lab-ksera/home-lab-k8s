@@ -5,6 +5,7 @@ resources:
   - priority-classes.yaml
   - networkpolicies.yaml
   - workload-networkpolicies.yaml
+  - fqdn-egress.yaml
   - storage-classes/nfs-postgresql.yaml
   - application-networkpolicies.yaml
   - admission

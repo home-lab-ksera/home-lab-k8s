@@ -28,7 +28,7 @@ enableIPv4Masquerade: true
 defaultLBServiceIPAM: none
 
 # 外向きをドメインで絞る（CiliumNetworkPolicy の toFQDNs）ため、L7 proxy を有効にする（agent の DNS proxy は l7Proxy が無効だと起動しない）。
-# L7 の HTTP のルールは使わないので、Envoy の DaemonSet は置かない（tasks/network-plan.md）。
+# L7 の HTTP のルールは使わないので、Envoy の DaemonSet は置かない（docs/network-policy.md）。
 l7Proxy: true
 envoy:
   enabled: false

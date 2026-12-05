@@ -1,0 +1,56 @@
+# sandbox の外向きをドメインで絞るもの（CiliumNetworkPolicy。docs/network-policy.md）。
+# DNS は DNS のルール付きで許可する（toFQDNs は DNS proxy が見た答えの IP だけを通し、問い合わせは Hubble に記録される）。
+# oci-always-free は OCI の API と Slack の Webhook だけを HTTPS で呼ぶ。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-oci-always-free-https
+  namespace: sandbox
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  endpointSelector:
+    matchLabels:
+      app: oci-always-free
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchPattern: "*.oraclecloud.com"
+        - matchName: hooks.slack.com
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
+---
+# api-hub の DNS の問い合わせを記録する（許可は allow-public-web のまま。tasks/network-plan.md の手順 5'）。
+# 記録から宛先を決めたら、allow-public-web から api-hub を外し、ここに toFQDNs を足す。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: api-hub-dns-visibility
+  namespace: sandbox
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  endpointSelector:
+    matchLabels:
+      app: api-hub
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"

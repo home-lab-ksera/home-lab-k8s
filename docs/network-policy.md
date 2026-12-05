@@ -1,19 +1,29 @@
 # NetworkPolicy
 
-NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium/values.yaml) が eBPF で実行します。
-ここにあるのは標準の NetworkPolicy だけで、Cilium 独自の CiliumNetworkPolicy はまだ使っていません。
+自宅と OCI の 2 つのクラスタは、どちらも CNI の Cilium（[自宅](../manifests/infrastructure/networking/cilium/values.yaml)、[OCI](../manifests/oci/infrastructure/cilium/values.yaml)）が eBPF で通信を制限します。
+考え方は 2 つのクラスタで同じです。
+
+- **アプリの namespace は default-deny（受信・送信とも）で、通信の相手ごとに許可します。** 相手の指定は、クラスタの中はラベル、外は IP（`ipBlock`）です。
+  もう一方のクラスタの Service は、tailnet の proxy の IP（`/32`）で指定します。
+- **基盤の namespace は、受信を絞る必要があるものと、外部の秘密（Cloudflare の token、Slack の webhook）を持つものの外向きだけを絞ります。**
+- **外向きは、宛先が決まっているものはドメインで絞ります**（CiliumNetworkPolicy の `toFQDNs`）。
+  宛先が利用者の登録で増えるもの（rsshub、hitomi-monitor、cooklog、hitomi-pdf-monitor）は「外部の 80 / 443」のままにし、DNS の問い合わせを Hubble に記録します。
+- ドメインで絞らない許可は標準の NetworkPolicy、ドメインで絞る許可は CiliumNetworkPolicy で書きます。
+- **OCI のノードは Internet に面しているので、Cilium の host firewall でノードへの受信も絞ります**（OCI の security list に加えて）。
 
 ## どこを絞っているか
 
-| Namespace | 方針 |
-|---|---|
-| `sandbox`、`tools`、`harbor` | 受信・送信とも default-deny。必要な通信だけを許可 |
-| `database`、`rustfs` | 受信だけを絞る（PostgreSQL、RustFS への接続元を限定） |
-| `observability` | 自宅は制限なし。OCI では Loki への受信だけを絞る（[loki-networkpolicy.yaml](../manifests/oci/observability/loki-networkpolicy.yaml)） |
-| `argocd` | upstream が同梱するポリシー |
-| それ以外（`cert-manager`、`external-secrets-system`、`nginx-gateway`、`tailscale` など） | 制限なし |
-
-基盤の namespace を絞っていないのは、入口が LAN と Tailscale に限られていて、保守の手間に見合わないためです。
+| Namespace | 自宅 | OCI |
+|---|---|---|
+| `sandbox` | 受信・送信とも default-deny | 受信・送信とも default-deny |
+| `tools`、`harbor` | 受信・送信とも default-deny | 無い |
+| `database`、`rustfs` | 受信だけ（PostgreSQL、RustFS への接続元を限定） | 無い |
+| `observability` | 制限なし | Loki への受信、Alertmanager の外向き（`hooks.slack.com`、`hc-ping.com`） |
+| `cert-manager` | controller の外向き（Let's Encrypt、`api.cloudflare.com`、DoH の `1.1.1.1`） | 同じ |
+| `external-dns` | 無い | 外向き（`api.cloudflare.com`） |
+| `argocd` | upstream が同梱するポリシー | 無い |
+| それ以外（`external-secrets-system`、`nginx-gateway`、`tailscale` など） | 制限なし | 制限なし |
+| ノード | ホストの ufw（[ホストとノード](nodes.md)） | host firewall（下の「OCI のノード」） |
 
 ## 定義の場所
 
@@ -26,10 +36,13 @@ NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium
 | [rustfs/lifecycle-networkpolicy.yaml](../manifests/platform/rustfs/lifecycle-networkpolicy.yaml) | lifecycle Job → RustFS |
 | [oci/observability/loki-networkpolicy.yaml](../manifests/oci/observability/loki-networkpolicy.yaml) | OCI の Grafana と Tailscale の proxy（自宅の Alloy から）→ Loki |
 | [apps/nature-remo/access.yaml](../manifests/apps/nature-remo/access.yaml) | nature-remo の受信と、Remo 本体への送信 |
+| [core/fqdn-egress.yaml](../manifests/core/fqdn-egress.yaml) | 自宅の sandbox のドメインで絞る外向き（oci-always-free）と、api-hub の DNS の記録 |
+| [security/cert-manager/egress.yaml](../manifests/infrastructure/security/cert-manager/egress.yaml) | 自宅の cert-manager の外向き |
+| [oci/core/sandbox-networkpolicies.yaml](../manifests/oci/core/sandbox-networkpolicies.yaml) | OCI の sandbox の default-deny と許可（Application `oci-core`） |
+| [oci/core/infrastructure-egress.yaml](../manifests/oci/core/infrastructure-egress.yaml) | OCI の external-dns・cert-manager・Alertmanager の外向き |
+| [oci/core/host-firewall.yaml](../manifests/oci/core/host-firewall.yaml) | OCI のノードへの受信（host firewall） |
 
-## sandbox で許可している通信
-
-自宅の sandbox です。OCI に移したアプリ（rsshub、market-collector、hitomi、blog）の許可は OCI の k3s の [oci/core](../manifests/oci/core/) にあります（[ネットワークの計画](../tasks/network-plan.md)）。
+## 自宅の sandbox で許可している通信
 
 | 送信元 | 宛先 |
 |---|---|
@@ -40,7 +53,8 @@ NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium
 | `database.k8s-myhome.local/shared-postgresql: "true"` のラベルを持つ Pod | PostgreSQL:5432 |
 | hitomi-pdf-monitor | 共有 Gateway:443（内部の RSSHub URL を使うため。RSSHub は OCI にあり、Gateway から中継する） |
 | api-hub、hitomi-pdf-monitor | 外部の 80 / 443 |
-| cooklog、oci-always-free | 外部の 443 |
+| cooklog | 外部の 443 |
+| oci-always-free | `*.oraclecloud.com`、`hooks.slack.com` の 443 |
 | home-camera-recorder | カメラ `192.168.10.4` の RTSP（TCP 554、UDP 1024-65535。UDP は受信も許可） |
 | nature-remo | Remo 本体 `192.168.10.2:80` |
 | VictoriaMetrics、vmagent | api-hub:3000、media-api:3000、home-camera-recorder:9090（metrics） |
@@ -50,11 +64,42 @@ NetworkPolicy は CNI の [Cilium](../manifests/infrastructure/networking/cilium
 
 「外部」は `0.0.0.0/0` から private・loopback・link-local・CGNAT の範囲を除いたものです。IPv6 の許可はありません。
 
+## OCI の sandbox で許可している通信
+
+| 送信元 | 宛先 |
+|---|---|
+| すべての Pod | CoreDNS（53、DNS のルール付き） |
+| OCI の Gateway（`nginx-gateway-nginx`）、公開の Gateway（`public`） | rsshub:1200、blog:80（公開は blog だけ） |
+| Tailscale の proxy（自宅の Gateway からの中継） | rsshub:1200、blog:80 |
+| rsshub | rsshub-redis:6379 |
+| `database.k8s-myhome.local/shared-postgresql: "true"` のラベルを持つ Pod | 自宅の PostgreSQL の proxy（`100.101.144.118/32`）:5432 |
+| hitomi-monitor、hitomi-outbox、market-collector | 自宅の api-hub の proxy（`100.80.107.77/32`）:3000 |
+| hitomi-monitor | OCI の Gateway:443（内部の RSSHub の URL） |
+| rsshub、hitomi-monitor | 外部の 80 / 443 |
+| market-collector | `en.wikipedia.org`、`indexes.nikkei.co.jp`、`query1.finance.yahoo.com` の 443 |
+| cooklog-backup | メタデータ（`169.254.169.254:80`）、`auth`・`objectstorage.ap-tokyo-1.oraclecloud.com` の 443 |
+| VictoriaMetrics | hitomi-outbox:9090（metrics） |
+
+proxy の IP は、作り直すと変わることがあります（[OCI のクラスタ](oci.md#作り直すと変わる値)）。
+
+## OCI のノード（host firewall）
+
+Cilium の host firewall（`hostFirewall.enabled: true`、OCI だけ）で、ノードへの受信を次だけにしています。
+
+- クラスタの中（Pod、`fromEntities: cluster`）
+- 同じサブネット（`10.20.1.0/24`。ノード同士の API・kubelet・VXLAN・health）と tailnet（`100.64.0.0/10`）
+- tailscaled の UDP 41641
+- Cloudflare の IPv4 の範囲からの 80 / 443（公開の Gateway。security list と同じ範囲）
+
+Cloudflare の範囲は、host firewall と OCI の security list に直接書いています。Cloudflare が範囲を変えたら（<https://www.cloudflare.com/ips-v4>）、両方を直します。
+
 ## 知っておくこと
 
 - **標準の NetworkPolicy では宛先のドメインを絞れません。** 外部 443 を許可した Pod は、どの HTTPS サイトにも接続できます。
   ドメインで絞るには CiliumNetworkPolicy の `toFQDNs` を使います。Cilium の DNS proxy（L7 proxy を有効にしたときだけ動く）が DNS の答えから IP を覚えるので、
-  同じ Pod の DNS の問い合わせを、DNS のルール（`rules.dns`）付きで許可する必要があります。
+  同じ Pod の DNS の問い合わせを、DNS のルール（`rules.dns`）付きで許可する必要があります。取得元を足したら、`toFQDNs` にもドメインを足します。
+- **Tailscale を入れたノードでは、tailscaled の `src_valid_mark=1` で DNS proxy が答えなくなります。** OCI は `k3s-bootstrap.sh` が止めています（[OCI のクラスタ](oci.md#リポジトリの外にある設定)）。
+- **ブラウザーを使うアプリ（rsshub、hitomi-monitor）は、80 / 443 以外（QUIC、STUN、広告の別 port）への拒否が少し出ます。** ブラウザーが TCP の 443 に戻るので、取得は成功します。
 - **Gateway を許可すると、同じ Gateway の他の URL にも届きます。** hitomi からは RSSHub 以外の内部 URL にも到達できます。
 - **許可は足し算です。** 狭いポリシーを足しても、別の広い許可は消えません。
 - **Service の port と Pod の port は別です。** Service が 80 → 8080 なら、HTTPRoute は 80、NetworkPolicy は 8080 を書きます。
@@ -85,11 +130,24 @@ kubectl -n kube-system exec ds/cilium -- cilium-dbg status
 kubectl get networkpolicy -A
 # 拒否された通信（ds/cilium は 1 台の agent に入るので、見たいノードの Pod を指定する）
 kubectl -n kube-system exec <cilium-xxxxx> -- hubble observe --verdict DROPPED --last 50
+# Pod の DNS の問い合わせ（toFQDNs に足すドメインを探す）
+kubectl -n kube-system exec <cilium-xxxxx> -- hubble observe --type l7 --protocol dns --pod sandbox/<pod>
 ```
+
+Hubble の記録は agent の中に十数分ぶんしか残りません。長い期間は VictoriaMetrics のメトリクスで見ます（`site` は `home` / `oci`）。
+拒否が 15 分続くと `NetworkPolicyDrops`（warning）が通知されます。
+
+| 見たいもの | メトリクス |
+|---|---|
+| 拒否（ポリシーによるもの） | `hubble_drop_total{reason="POLICY_DENIED"}`（`source`、`destination`） |
+| ポリシーの判定（許可・拒否・監査） | `hubble_policy_verdicts_total`（`action`、`source`、`destination` にドメイン） |
+| DNS の問い合わせ | `hubble_dns_queries_total`（DNS のルールのある Pod だけ。`source`、`query`） |
 
 拒否の確認は、Pod から Pod へ実際に接続して行います。port-forward やノードからの接続では確認になりません。
 HTTP 403 が返るのは、通信がアプリまで届いている状態です。
 検証用の Pod に本番の Service と同じラベルを付けると、Service の配信先に入ってしまうので避けます。
 
-切り戻しは Git の revert です。ポリシーの誤りで ArgoCD 自体が同期できなくなった場合は、
+切り戻しは Git の revert です。新しい許可を試すときや、急いで全部の拒否を止めたいときは、Cilium の values で `policyAuditMode: true` にすると、
+拒否せずに「拒否するはずだった」通信を記録します（`hubble_policy_verdicts_total{action="audit"}`）。クラスタ全体の制限が止まるので、長く置きません。
+ポリシーの誤りで ArgoCD 自体が同期できなくなった場合は、
 該当の NetworkPolicy を `kubectl delete` で外してから Git を直します（selfHeal で戻るため、先に Git を直せるならそうします）。

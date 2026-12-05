@@ -1,4 +1,4 @@
-# OCI の sandbox の通信の許可（tasks/network-plan.md）。自宅の core/workload-networkpolicies.yaml と同じ考え方で、
+# OCI の sandbox の通信の許可（docs/network-policy.md）。自宅の core/workload-networkpolicies.yaml と同じ考え方で、
 # 受信・送信とも default-deny にし、通信の相手ごとに許可する。もう一方のクラスタ（自宅）の Service は tailnet の proxy の IP で書く
 # （Cilium は Service の宛先を転送先に書き換えてから判定する。IP は docs/oci.md の「作り直すと変わる値」）。
 apiVersion: networking.k8s.io/v1

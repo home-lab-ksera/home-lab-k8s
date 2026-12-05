@@ -111,12 +111,6 @@ class NetworkPolicyTests(unittest.TestCase):
         for ip, port in [('192.168.122.10', 443), ('169.254.169.254', 80), ('1.1.1.1', 22)]:
             self.assertFalse(allowed('sandbox', {'app': 'api-hub'}, 'Egress', '', {}, ip, port))
 
-    def test_oci_always_free_reaches_public_https_only(self):
-        app = {'app': 'oci-always-free'}
-        self.assertTrue(allowed('sandbox', app, 'Egress', '', {}, '1.1.1.1', 443))
-        for ip, port in [('1.1.1.1', 80), ('192.168.122.10', 443), ('10.96.0.1', 443)]:
-            self.assertFalse(allowed('sandbox', app, 'Egress', '', {}, ip, port))
-
     def test_hitomi_pdf_can_reach_rsshub_via_gateway_only_on_https(self):
         client = {'app': 'hitomi-pdf-monitor'}
         gateway = {'app.kubernetes.io/name': 'nginx-gateway-nginx',
