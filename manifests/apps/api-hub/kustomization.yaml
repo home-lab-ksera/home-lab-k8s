@@ -7,4 +7,4 @@ images:
   - name: harbor.internal.qroksera.com/sandbox/api-hub
     newTag: latest
     newName: harbor.internal.qroksera.com/sandbox/api-hub
-    digest: sha256:b5c70f6419e4001f58ad02493a61d8899cd20cfb709e8bb10829416f3ecdf6e4
+    digest: sha256:4337cbd63b2ba9fcf578759d03e15af7dfa5470eb646675ce86d26666a33ef7b
