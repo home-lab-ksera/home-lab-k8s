@@ -42,6 +42,30 @@ spec:
         - method: GET
           path:
             type: PathPrefix
+            value: /pdfs-saved/hitomi/
+        - method: GET
+          path:
+            type: PathPrefix
+            value: /pdfs-saved/videos/
+        - method: HEAD
+          path:
+            type: PathPrefix
+            value: /pdfs-saved/hitomi/
+        - method: HEAD
+          path:
+            type: PathPrefix
+            value: /pdfs-saved/videos/
+        - method: OPTIONS
+          path:
+            type: PathPrefix
+            value: /pdfs-saved/hitomi/
+        - method: OPTIONS
+          path:
+            type: PathPrefix
+            value: /pdfs-saved/videos/
+        - method: GET
+          path:
+            type: PathPrefix
             value: /home-camera-recordings/
         - method: HEAD
           path:

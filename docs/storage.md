@@ -67,13 +67,14 @@ ssh ksera@192.168.10.11 'df -h /mnt/k8s-storage; du -sh /mnt/k8s-storage/nfs-sha
 |---|---|
 | S3 | クラスタ内 `rustfs-svc.rustfs.svc:9000`。外からは `s3.internal.qroksera.com` の読み取りだけ |
 | コンソール | `https://rustfs.internal.qroksera.com` |
-| bucket | `pdfs`（PDF、プレビュー、動画）、`home-camera-recordings`（録画） |
+| bucket | `pdfs`（PDF、プレビュー、動画）、`pdfs-saved`（dashboard で「保存」したもの）、`home-camera-recordings`（録画） |
 | 認証 | Secret `rustfs-auth`（rustfs と sandbox に同じもの） |
 | 接続元 | S3 に直接つなぐのは api-hub と lifecycle Job だけ。ほかのアプリは api-hub 経由 |
 
 ### 30 日で消す
 
-両方の bucket に「30 日で期限切れ」の lifecycle を設定しています。
+すべての bucket に「30 日で期限切れ」の lifecycle を設定しています。
+`pdfs-saved` には `pdfs` から保存した時点でコピーするので、保存から 30 日は消えません。
 同期のたびに PostSync Job `rustfs-lifecycle` が [lifecycle.json](../manifests/platform/rustfs/lifecycle.json) と
 [cors.json](../manifests/platform/rustfs/cors.json) を [buckets.txt](../manifests/platform/rustfs/buckets.txt) の bucket に適用します。
 bucket 自体は作りません。日数や対象の変え方は [rustfs/README.md](../manifests/platform/rustfs/README.md) を参照してください。
