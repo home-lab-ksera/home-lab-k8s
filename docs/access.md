@@ -19,7 +19,7 @@ flowchart LR
 
 | 名前 | 宛先 | 備考 |
 |---|---|---|
-| `argocd` | ArgoCD | GitHub でログイン |
+| `argocd` | ArgoCD | GitHub でログイン（パスワードのログインは無効。`admin.enabled: "false"`） |
 | `harbor` | Harbor | イメージの push / pull もこの名前 |
 | `grafana` | Grafana | |
 | `observability` | VictoriaMetrics | VMUI は `/vmui/` |
