@@ -16,5 +16,6 @@ resources:
   - home-services.yaml
   - external-dns.yaml
   - system-upgrade.yaml
+  - kured.yaml
   - core.yaml
   - cooklog-backup.yaml
