@@ -10,8 +10,9 @@ data:
   # ArgoCD URL設定
   url: https://argocd.internal.qroksera.com
 
-  # admin アカウントで API トークン発行を許可
-  accounts.admin: apiKey, login
+  # ローカルの admin（パスワードのログインと API トークン）は使わない。ログインは GitHub（Dex）だけ。
+  # 緊急時は kubectl（argocd の Application を直接編集する）で操作する。
+  admin.enabled: "false"
 
   # Git・クラスタ差分の定期確認間隔（既定は約3分）。controller の CPU を下げるため延ばす。
   # Git webhook は未設定のため、Image Updater の書き戻しから配布開始までも最大この間隔待つ。
