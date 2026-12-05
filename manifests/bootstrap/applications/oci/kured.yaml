@@ -1,0 +1,55 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: oci-kured
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: oci
+  # OCI のノードの OS の再起動（docs/updates.md）。unattended-upgrades が更新を入れて /var/run/reboot-required ができたら、
+  # 日曜 04:00〜06:00 JST に 1 台ずつ drain して再起動する。k3s の更新（日曜 9〜10 時）や hitomi-monitor（02:55・06:55）と重ならない時間。
+  source:
+    repoURL: https://kubereboot.github.io/charts
+    chart: kured
+    targetRevision: 6.1.0
+    helm:
+      values: |
+        configuration:
+          rebootDays: [su]
+          startTime: "04:00"
+          endTime: "06:00"
+          timeZone: Asia/Tokyo
+          # 2 時間の中で 2 台目まで回るよう、確認の間隔を既定の 1 時間から縮める。
+          period: 10m
+          # drain が終わらなければ再起動せず、次の確認でやり直す。
+          drainTimeout: 15m
+          forceReboot: false
+          annotateNodes: true
+          messageTemplateDrain: "[OCI kured] %s を drain して再起動します"
+          messageTemplateReboot: "[OCI kured] %s を再起動します"
+          messageTemplateUncordon: "[OCI kured] %s が再起動から戻りました"
+        # Slack の webhook は ESC から（oci-secrets の kured-slack）。
+        extraEnvVars:
+          - name: KURED_SLACK_HOOK_URL
+            valueFrom:
+              secretKeyRef:
+                name: kured-slack
+                key: webhook-url
+        resources:
+          requests:
+            cpu: 5m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+  destination:
+    name: oci
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

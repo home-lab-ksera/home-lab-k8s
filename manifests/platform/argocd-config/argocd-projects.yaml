@@ -199,6 +199,7 @@ spec:
     - https://charts.jetstack.io
     - oci://ghcr.io/nginx/charts/nginx-gateway-fabric
     - https://kubernetes-sigs.github.io/external-dns/
+    - https://kubereboot.github.io/charts
   destinations:
     - name: oci
       namespace: "*"

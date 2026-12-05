@@ -10,6 +10,7 @@
 | Kubernetes | Renovate の PR が自動でマージされ、ホストの timer が自動で適用（下記） |
 | OCI の k3s | Renovate が [plans.yaml](../manifests/oci/platform/system-upgrade/plans.yaml) の版の PR を作り（minor は 1 つずつ、日曜のメンテナンスの時間に自動マージ）、system-upgrade-controller が server、agent の順に上げる |
 | OCI の system-upgrade-controller | 手作業。同じ版の配布物（`crd.yaml`、`system-upgrade-controller.yaml`）を [system-upgrade/](../manifests/oci/platform/system-upgrade/) に取り直す |
+| OCI のノードの OS | unattended-upgrades がセキュリティ更新を入れ、再起動が要るときは kured（`oci-kured`）が**日曜 04:00〜06:00 JST** に 1 台ずつ drain して再起動する。Slack に知らせる |
 | containerd | スクリプト（下記） |
 | ホストの OS | unattended-upgrades。再起動は毎週日曜 13:30 に自動（[日常運用](operations.md#ホストの自動再起動)） |
 
