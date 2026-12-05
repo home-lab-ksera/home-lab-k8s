@@ -24,7 +24,8 @@ spec:
             dns:
               - matchPattern: "*"
     - toFQDNs:
-        - matchPattern: "*.oraclecloud.com"
+        # * は 1 段のサブドメインだけに当たるので、リージョンまで書く（identity.ap-tokyo-1.oraclecloud.com など）。
+        - matchPattern: "*.ap-tokyo-1.oraclecloud.com"
         - matchName: hooks.slack.com
       toPorts:
         - ports:

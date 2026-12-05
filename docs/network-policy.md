@@ -54,7 +54,7 @@
 | hitomi-pdf-monitor | 共有 Gateway:443（内部の RSSHub URL を使うため。RSSHub は OCI にあり、Gateway から中継する） |
 | api-hub、hitomi-pdf-monitor | 外部の 80 / 443 |
 | cooklog | 外部の 443 |
-| oci-always-free | `*.oraclecloud.com`、`hooks.slack.com` の 443 |
+| oci-always-free | `*.ap-tokyo-1.oraclecloud.com`、`hooks.slack.com` の 443 |
 | home-camera-recorder | カメラ `192.168.10.4` の RTSP（TCP 554、UDP 1024-65535。UDP は受信も許可） |
 | nature-remo | Remo 本体 `192.168.10.2:80` |
 | VictoriaMetrics、vmagent | api-hub:3000、media-api:3000、home-camera-recorder:9090（metrics） |
@@ -98,6 +98,7 @@ Cloudflare の範囲は、host firewall と OCI の security list に直接書�
 - **標準の NetworkPolicy では宛先のドメインを絞れません。** 外部 443 を許可した Pod は、どの HTTPS サイトにも接続できます。
   ドメインで絞るには CiliumNetworkPolicy の `toFQDNs` を使います。Cilium の DNS proxy（L7 proxy を有効にしたときだけ動く）が DNS の答えから IP を覚えるので、
   同じ Pod の DNS の問い合わせを、DNS のルール（`rules.dns`）付きで許可する必要があります。取得元を足したら、`toFQDNs` にもドメインを足します。
+- **`toFQDNs` の `matchPattern` の `*` は 1 段のサブドメインにだけ当たります。** `*.oraclecloud.com` は `identity.ap-tokyo-1.oraclecloud.com` に当たりません。
 - **Tailscale を入れたノードでは、tailscaled の `src_valid_mark=1` で DNS proxy が答えなくなります。** OCI は `k3s-bootstrap.sh` が止めています（[OCI のクラスタ](oci.md#リポジトリの外にある設定)）。
 - **ブラウザーを使うアプリ（rsshub、hitomi-monitor）は、80 / 443 以外（QUIC、STUN、広告の別 port）への拒否が少し出ます。** ブラウザーが TCP の 443 に戻るので、取得は成功します。
 - **Gateway を許可すると、同じ Gateway の他の URL にも届きます。** hitomi からは RSSHub 以外の内部 URL にも到達できます。
