@@ -44,6 +44,9 @@ prometheus:
   enabled: true
 operator:
   replicas: 1
+  # cilium-config を変えたら operator も入れ替える（agent の rollOutCiliumPods と同じ）。古い設定のままだと、
+  # l7Proxy を有効にした後も DNS のルールのある CiliumNetworkPolicy を「L7 proxy が無効」として Valid=False にする。
+  rollOutPods: true
   prometheus:
     enabled: true
   resources:
