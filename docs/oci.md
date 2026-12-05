@@ -71,5 +71,5 @@ Tailscale operator が割り当てた tailnet の IP などを、マニフェス
 
 ## 知っておくこと
 
-- OCI の通信の制限（`oci/core`）は監査モードで動かしています（[ネットワークの計画](../tasks/network-plan.md)）
+- OCI の通信の制限（`oci/core`）とノードの host firewall は、拒否を有効にしています（[ネットワークの計画](../tasks/network-plan.md)）
 - Always Free の課金を超えないよう、OCI の予算アラートを置いています（Git の外）

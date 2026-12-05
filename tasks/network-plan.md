@@ -97,7 +97,8 @@ Cilium の host firewall（`hostFirewall.enabled: true`）を OCI だけで有�
     - hitomi-monitor・rsshub のブラウザーの 80 / 443 以外（`stun.cloudflare.com`、`mtalk.google.com`、広告の `adsco.re` の 2087 など）。自宅でも同じ許可で拒否していたもので、Job は成功しているので拒否のままにする
     - cooklog-backup の、許可を入れる前の試験の分
   - 基盤の外向き（external-dns、cert-manager、Alertmanager）は許可の範囲だけ。hitomi-outbox は Slack に直接は出ていない（api-hub 経由だけ）
-  - market-collector を `toFQDNs` の 3 ドメインに絞った（この PR）
+  - market-collector を `toFQDNs` の 3 ドメインに絞った（#335）
+- 手順 5: 済み（2026-12-05、ユーザーの判断で 24 時間を待たずに監査モードを外した。この PR）
 
 ## 進め方
 

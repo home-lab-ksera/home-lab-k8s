@@ -11,8 +11,7 @@ rollOutCiliumPods: true
 # OCI のノード自身への受信も CiliumClusterwideNetworkPolicy で絞る（oci/core/host-firewall.yaml）。
 hostFirewall:
   enabled: true
-# 監査モード: 拒否せず、拒否するはずだった通信を Hubble に記録する（tasks/network-plan.md の手順 3〜4。許可を入れ終えてから 24 時間）。
-policyAuditMode: true
+# 監査モード（拒否せず記録だけ）は手順 4 で外した。急いで戻すときは policyAuditMode: true に戻す（rollOutCiliumPods で agent が入れ替わる）。
 
 # OCI の VCN は、VNIC の IP 以外を送信元・宛先にしたパケットを落とすので、Pod 同士はトンネル（VXLAN）でつなぐ。
 routingMode: tunnel
