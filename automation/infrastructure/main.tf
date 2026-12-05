@@ -280,6 +280,16 @@ evictionHard:
   imagefs.inodesFree: 5%
 EOL
       EOF
+      ,
+      # worker と同じく、古い image を早めに回収する（既定の 85% だと KubernetesNodeDiskSpaceLow が先に鳴る）。
+      <<-EOF
+        sudo tee /etc/kubernetes/kubelet.conf.d/60-image-gc.conf > /dev/null <<EOL
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+imageGCHighThresholdPercent: 70
+imageGCLowThresholdPercent: 60
+EOL
+      EOF
     ]
   }
 
