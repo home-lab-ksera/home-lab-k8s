@@ -209,24 +209,25 @@ spec:
         - {protocol: TCP, port: 80}
         - {protocol: TCP, port: 443}
 ---
-# market-collector の取得元。監査の DNS の記録からドメインを決め、手順 4 で CiliumNetworkPolicy の toFQDNs に替える。
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
+# market-collector の取得元（構成銘柄は Wikipedia と日経、株価は Yahoo Finance）。ソースの URL と監査の DNS の記録で確かめた。
+# 取得元を足したら、ここにもドメインを足す。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
 metadata:
   name: allow-market-collector-https
   namespace: sandbox
 spec:
-  podSelector:
+  endpointSelector:
     matchLabels:
       app: market-collector
-  policyTypes: [Egress]
   egress:
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16]
-      ports:
-        - {protocol: TCP, port: 443}
+    - toFQDNs:
+        - matchName: en.wikipedia.org
+        - matchName: indexes.nikkei.co.jp
+        - matchName: query1.finance.yahoo.com
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
 ---
 # OCI の VictoriaMetrics → hitomi-outbox の metrics。
 apiVersion: networking.k8s.io/v1
