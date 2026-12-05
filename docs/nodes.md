@@ -72,7 +72,7 @@ VM を縮めるときは、先に全ノードの memory requests の合計が縮
 | 対象 | ファイル | 内容 |
 |---|---|---|
 | control-plane の kubelet | `/etc/kubernetes/kubelet.conf.d/50-control-plane-reserved.conf` | systemReserved 200m / 512Mi、evictionHard memory.available 300Mi |
-| worker の kubelet | `/etc/kubernetes/kubelet.conf.d/60-image-gc.conf` | image GC を 70% で開始、60% まで削除 |
+| 全 VM の kubelet | `/etc/kubernetes/kubelet.conf.d/60-image-gc.conf` | image GC を 70% で開始、60% まで削除 |
 | 全 VM の journald | `/etc/systemd/journald.conf.d/50-size.conf` | 500MB まで |
 | control-plane の API サーバー | `/etc/kubernetes/security/` | Secret の暗号化鍵と監査ポリシー |
 | 全 VM のカーネルモジュール | `/etc/modprobe.d/disable-sctp.conf` | `install sctp /bin/false`。SCTP を使わないため読み込ませない（自動ロードも止まる） |

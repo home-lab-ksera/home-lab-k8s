@@ -101,6 +101,7 @@ Cloudflare の範囲は、host firewall と OCI の security list に直接書�
 - **`toFQDNs` の `matchPattern` の `*` は 1 段のサブドメインにだけ当たります。** `*.oraclecloud.com` は `identity.ap-tokyo-1.oraclecloud.com` に当たりません。
 - **Tailscale を入れたノードでは、tailscaled の `src_valid_mark=1` で DNS proxy が答えなくなります。** OCI は `k3s-bootstrap.sh` が止めています（[OCI のクラスタ](oci.md#リポジトリの外にある設定)）。
 - **ブラウザーを使うアプリ（rsshub、hitomi-monitor）は、80 / 443 以外（QUIC、STUN、広告の別 port）への拒否が少し出ます。** ブラウザーが TCP の 443 に戻るので、取得は成功します。
+  閉じた後に届いた DNS の答えに Pod が返す ICMP（port unreachable、宛先は kube-dns の Service の IP）の拒否も出ますが、名前解決は成功しています。
 - **Gateway を許可すると、同じ Gateway の他の URL にも届きます。** hitomi からは RSSHub 以外の内部 URL にも到達できます。
 - **許可は足し算です。** 狭いポリシーを足しても、別の広い許可は消えません。
 - **Service の port と Pod の port は別です。** Service が 80 → 8080 なら、HTTPRoute は 80、NetworkPolicy は 8080 を書きます。
