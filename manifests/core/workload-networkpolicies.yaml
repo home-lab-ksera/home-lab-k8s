@@ -357,12 +357,8 @@ metadata:
   namespace: sandbox
 spec:
   podSelector:
-    matchExpressions:
-    - key: app
-      operator: In
-      values:
-      - api-hub
-      - hitomi-pdf-monitor
+    matchLabels:
+      app: hitomi-pdf-monitor
   policyTypes:
   - Egress
   egress:

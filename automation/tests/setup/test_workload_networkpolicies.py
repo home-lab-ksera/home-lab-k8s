@@ -107,9 +107,11 @@ class NetworkPolicyTests(unittest.TestCase):
                 self.assertFalse(allowed(ns, {}, 'Egress', '', {}, ip, 443))
 
     def test_web_permission_does_not_open_private_network_or_other_ports(self):
-        self.assertTrue(allowed('sandbox', {'app': 'api-hub'}, 'Egress', '', {}, '1.1.1.1', 443))
+        self.assertTrue(allowed('sandbox', {'app': 'hitomi-pdf-monitor'}, 'Egress', '', {}, '1.1.1.1', 443))
         for ip, port in [('192.168.122.10', 443), ('169.254.169.254', 80), ('1.1.1.1', 22)]:
-            self.assertFalse(allowed('sandbox', {'app': 'api-hub'}, 'Egress', '', {}, ip, port))
+            self.assertFalse(allowed('sandbox', {'app': 'hitomi-pdf-monitor'}, 'Egress', '', {}, ip, port))
+        # api-hub の外向きは CiliumNetworkPolicy（Slack のドメインだけ）。NetworkPolicy では外へ出さない。
+        self.assertFalse(allowed('sandbox', {'app': 'api-hub'}, 'Egress', '', {}, '1.1.1.1', 443))
 
     def test_hitomi_pdf_can_reach_rsshub_via_gateway_only_on_https(self):
         client = {'app': 'hitomi-pdf-monitor'}
