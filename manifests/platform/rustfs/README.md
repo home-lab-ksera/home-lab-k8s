@@ -1,7 +1,8 @@
 # RustFS のバケットライフサイクル
 
-`buckets.txt` の `pdfs`、`pdfs-saved`、`home-camera-recordings` に、`lifecycle.json` の
-30日後の期限切れルールを適用する。1か月は暦月ではなく30日として扱い、
+`buckets.txt` の `pdfs`、`home-camera-recordings` に、`lifecycle.json` の
+30日後の期限切れルールを適用する。`permanent-buckets.txt` の `pdfs-saved`（dashboard で保存したもの）は永久に残すので、
+このルールを外す（他の ID のルールは維持し、外れたことを読み戻して確かめる）。1か月は暦月ではなく30日として扱い、
 既存オブジェクトも対象になる。実際の削除は RustFS のバックグラウンド処理で行われる。
 
 ## GitOps による反映
@@ -16,7 +17,7 @@ Job はバケットごとに既存設定を取得し、ID `expire-all-objects-af
 ルールのみを置換する。他の ID のルールは保持し、適用後に読み戻して検証する。
 既存設定がない場合のみ新規作成し、認証・通信エラーは失敗として扱う。
 対象バケットは事前に存在する必要があり、Job はバケットを作成しない。
-新しいバケットは、`buckets.txt` に足す前に api-hub 経由で作る（作り直したクラスタでも同じ）。
+新しいバケットは、`buckets.txt` か `permanent-buckets.txt` に足す前に api-hub 経由で作る（作り直したクラスタでも同じ）。
 
 ```bash
 kubectl -n sandbox port-forward svc/api-hub 18080:3000 &
@@ -42,4 +43,4 @@ kubectl -n rustfs logs job/rustfs-lifecycle
 
 参考: [ArgoCD Sync Phases and Waves](https://argo-cd.readthedocs.io/en/stable/user-guide/sync-waves/)
 
-viewer用CORSは `buckets.txt` の全バケットへ適用する。内部S3経路は録画バケットのGET/HEAD/OPTIONSにも対応し、api-hubが発行する署名で再生する。
+viewer用CORSは `buckets.txt` と `permanent-buckets.txt` の全バケットへ適用する。内部S3経路は録画バケットのGET/HEAD/OPTIONSにも対応し、api-hubが発行する署名で再生する。

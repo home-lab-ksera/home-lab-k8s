@@ -38,6 +38,38 @@ while IFS= read -r bucket || [[ -n "$bucket" ]]; do
   echo "$bucket: ライフサイクルを適用・検証しました"
 done < "$config_dir/buckets.txt"
 
+# 永久に残すバケットからは、管理対象のルールだけを外す（他の ID のルールは維持する）。
+# Git から外すだけでは S3 内のルールは残るため、ここで消して読み戻す。
+remove_query="Rules[?ID != 'expire-all-objects-after-30-days']"
+while IFS= read -r bucket || [[ -n "$bucket" ]]; do
+  [[ -n "$bucket" ]] || continue
+  s3 head-bucket --bucket "$bucket"
+  if s3 get-bucket-lifecycle-configuration --bucket "$bucket" \
+    --query "{Rules: $remove_query}" --output json > "$work_dir/kept.json" 2> "$work_dir/error"; then
+    if [[ "$(jq '.Rules | length' "$work_dir/kept.json")" == 0 ]]; then
+      s3 delete-bucket-lifecycle --bucket "$bucket"
+    else
+      s3 put-bucket-lifecycle-configuration --bucket "$bucket" \
+        --lifecycle-configuration "file://$work_dir/kept.json"
+    fi
+  elif ! grep -q '(NoSuchLifecycleConfiguration)' "$work_dir/error"; then
+    cat "$work_dir/error" >&2
+    exit 1
+  fi
+  if s3 get-bucket-lifecycle-configuration --bucket "$bucket" \
+    --query "length(Rules[?ID == 'expire-all-objects-after-30-days'])" --output text \
+    > "$work_dir/left" 2> "$work_dir/error"; then
+    if [[ "$(cat "$work_dir/left")" != 0 ]]; then
+      echo "$bucket: 期限切れのルールを外せませんでした" >&2
+      exit 1
+    fi
+  elif ! grep -q '(NoSuchLifecycleConfiguration)' "$work_dir/error"; then
+    cat "$work_dir/error" >&2
+    exit 1
+  fi
+  echo "$bucket: 期限切れのルールが無いことを確かめました"
+done < "$config_dir/permanent-buckets.txt"
+
 # viewer用ルールだけを更新し、他のCORSルールを維持する。
 desired_cors="$(cat "$config_dir/cors.json")"
 cors_merge="{CORSRules: [CORSRules[?ID != 'media-viewer'], \`$desired_cors\`.CORSRules][]}"
@@ -60,4 +92,4 @@ while IFS= read -r bucket || [[ -n "$bucket" ]]; do
     exit 1
   fi
   echo "$bucket: viewer CORSを適用・検証しました"
-done < "$config_dir/buckets.txt"
+done < <(cat "$config_dir/buckets.txt" "$config_dir/permanent-buckets.txt")

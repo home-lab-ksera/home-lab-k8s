@@ -13,6 +13,7 @@ configMapGenerator:
       - lifecycle.json
       - cors.json
       - buckets.txt
+      - permanent-buckets.txt
       - apply-lifecycle.sh
   - name: rustfs-scanner-monitor
     namespace: rustfs
