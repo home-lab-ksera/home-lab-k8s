@@ -54,10 +54,11 @@ spec:
             # winston の logger を詰まらせ、標準出力のログまで止まるため、ファイル出力を無効にする。
             - name: NO_LOGFILES
               value: "true"
+          # 7 日間の実測の最大は CPU 30m・メモリ 739Mi（2026-12）。
           resources:
             requests:
-              cpu: 100m
-              memory: 256Mi
+              cpu: 50m
+              memory: 512Mi
             limits:
               cpu: "2"
               memory: 2Gi

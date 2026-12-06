@@ -65,13 +65,14 @@ spec:
           capabilities:
             drop:
             - ALL
+        # 起動直後に 505Mi まで使う（2026-12 の 7 日間の実測。kured の再起動の後など）。
         resources:
           requests:
             cpu: 100m
-            memory: 256Mi
+            memory: 384Mi
           limits:
             cpu: 500m
-            memory: 512Mi
+            memory: 768Mi
         env:
         - name: POSTGRESQL_PASSWORD
           valueFrom:

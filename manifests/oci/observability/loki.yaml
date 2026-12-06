@@ -64,7 +64,8 @@ spec:
             - ALL
         resources:
           requests:
-            cpu: 100m
+            # 7 日間の実測の最大は 4m。
+            cpu: 25m
             memory: 256Mi
           limits:
             cpu: '1'
