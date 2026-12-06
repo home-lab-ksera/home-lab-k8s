@@ -12,7 +12,7 @@ spec:
   # 自宅の tailscale-operator と同じ版。OCI の Service を tailnet に出す proxy は tag:oci-svc。
   source:
     repoURL: https://pkgs.tailscale.com/helmcharts
-    targetRevision: 1.104.7
+    targetRevision: 1.106.3
     chart: tailscale-operator
     helm:
       values: |
