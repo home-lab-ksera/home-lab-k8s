@@ -81,7 +81,7 @@ OCI の k3s で動きます。hitomi-monitor のブラウザーは arm64 にも�
   worker は replica 1 / Recreate を保ちます（一時領域を共有しないため）。
 - PDF と動画は、ブラウザーが署名付き URL で S3 から直接取得します。URL は api-hub が発行します。
 - S3 のオブジェクトは 30 日で消えます（[RustFS](storage.md#30-日で消す)）。カタログ側の期限整理は `media-reconcile` が行います。
-  dashboard の「保存」は、そのファイルを `pdfs-saved` に移し、期限を保存から 30 日に延ばします。
+  dashboard の「保存」は、そのファイルを lifecycle の無い `pdfs-saved` に移し、解除するまで永久に残します。解除すると `pdfs` に戻り、解除から 30 日で消えます。
 - 既存の S3 オブジェクトをカタログに登録し直す `--import` は、通常の同期では実行しません。
   必要なときだけ [明示的な Job](../automation/examples/media-import/README.md) で実行します。
 

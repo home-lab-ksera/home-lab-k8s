@@ -73,10 +73,11 @@ ssh ksera@192.168.10.11 'df -h /mnt/k8s-storage; du -sh /mnt/k8s-storage/nfs-sha
 
 ### 30 日で消す
 
-すべての bucket に「30 日で期限切れ」の lifecycle を設定しています。
-`pdfs-saved` には `pdfs` から保存した時点でコピーするので、保存から 30 日は消えません。
+`pdfs` と `home-camera-recordings` に「30 日で期限切れ」の lifecycle を設定しています。
+`pdfs-saved`（dashboard で保存したもの）には設定せず、保存を解除するまで永久に残します。容量は保存した分だけ増え続けます。
 同期のたびに PostSync Job `rustfs-lifecycle` が [lifecycle.json](../manifests/platform/rustfs/lifecycle.json) と
-[cors.json](../manifests/platform/rustfs/cors.json) を [buckets.txt](../manifests/platform/rustfs/buckets.txt) の bucket に適用します。
+[cors.json](../manifests/platform/rustfs/cors.json) を [buckets.txt](../manifests/platform/rustfs/buckets.txt) の bucket に適用し、
+[permanent-buckets.txt](../manifests/platform/rustfs/permanent-buckets.txt) の bucket からは lifecycle のルールを外します（CORS は適用）。
 bucket 自体は作りません。日数や対象の変え方は [rustfs/README.md](../manifests/platform/rustfs/README.md) を参照してください。
 
 ```bash
