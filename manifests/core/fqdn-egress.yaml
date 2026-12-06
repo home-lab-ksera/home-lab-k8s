@@ -31,12 +31,12 @@ spec:
         - ports:
             - {port: "443", protocol: TCP}
 ---
-# api-hub の DNS の問い合わせを記録する（許可は allow-public-web のまま。tasks/network-plan.md の手順 5'）。
-# 記録から宛先を決めたら、allow-public-web から api-hub を外し、ここに toFQDNs を足す。
+# api-hub は Slack の Web API（chat.postMessage など）と、ファイルの upload 先（files.slack.com）だけに HTTPS でつなぐ。
+# 宛先は 2026-12-05〜06 の DNS の記録（Hubble）で確かめた。S3（RustFS）と PostgreSQL はクラスタの中なので NetworkPolicy で許可している。
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: api-hub-dns-visibility
+  name: allow-api-hub-slack
   namespace: sandbox
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
@@ -55,3 +55,9 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
+    - toFQDNs:
+        - matchName: slack.com
+        - matchName: files.slack.com
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
