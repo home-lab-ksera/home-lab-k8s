@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ホームラボの構成（自宅と OCI）</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1d1f; --muted: #5f6368; --line: #c9ccd1;
+    --home: #2f6fd6; --home-bg: #eef3fc; --oci: #c4581b; --oci-bg: #fcf1ea;
+    --net: #1f8a5b; --net-bg: #e9f6ef; --ext: #6b5bb5; --ext-bg: #f1effa; --chip: #f2f3f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141517; --panel: #1c1d20; --ink: #e8e8ea; --muted: #a0a4ab; --line: #3a3d43;
+      --home: #7aa7f0; --home-bg: #1a2433; --oci: #f0995f; --oci-bg: #33241b;
+      --net: #5fcf9a; --net-bg: #17291f; --ext: #a99cf0; --ext-bg: #231f36; --chip: #2a2c30;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.6 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width: 1320px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 16px; }
+  .figure { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px; overflow-x: auto; }
+  svg { display: block; width: 100%; min-width: 1100px; height: auto; }
+  svg text { fill: var(--ink); font-family: inherit; }
+  .t-muted { fill: var(--muted); }
+  .home-box { fill: var(--home-bg); stroke: var(--home); stroke-width: 1.5; }
+  .oci-box { fill: var(--oci-bg); stroke: var(--oci); stroke-width: 1.5; }
+  .ext-box { fill: var(--ext-bg); stroke: var(--ext); stroke-width: 1.2; }
+  .net-box { fill: var(--net-bg); stroke: var(--net); stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .grp { fill: var(--panel); stroke: var(--line); }
+  .home-title { fill: var(--home); font-weight: 700; }
+  .oci-title { fill: var(--oci); font-weight: 700; }
+  .net-title { fill: var(--net); font-weight: 700; }
+  .ext-title { fill: var(--ext); font-weight: 700; }
+  .g-title { font-weight: 700; font-size: 13px; }
+  .chip { fill: var(--chip); }
+  .arrow { stroke: var(--muted); stroke-width: 1.6; fill: none; }
+  .arrow-net { stroke: var(--net); stroke-width: 2; fill: none; }
+  .arrow-pub { stroke: var(--oci); stroke-width: 2; fill: none; }
+  .head-muted { fill: var(--muted); } .head-net { fill: var(--net); } .head-pub { fill: var(--oci); }
+  .badge { fill: var(--net); } .badge-text { fill: #fff; font-size: 11px; font-weight: 700; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 8px; }
+  .card ul, .card ol { margin: 0; padding-left: 1.2em; }
+  .card li { margin: 2px 0; }
+  code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--chip); padding: 1px 4px; border-radius: 4px; }
+  .foot { color: var(--muted); font-size: 12.5px; margin-top: 16px; }
+  a { color: var(--home); }
+</style>
+</head>
+<body>
+<main>
+  <h1>ホームラボの構成（自宅と OCI）</h1>
+  <p class="lead">自宅の kubeadm クラスタと OCI の k3s クラスタを、自宅の ArgoCD が 1 つのリポジトリから管理しています。2 つは Tailscale（tailnet）でつながります。2026-12-06 時点。</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1280 820" role="img" aria-label="自宅と OCI の 2 つのクラスタ、利用者、外部サービス、その間のつながりの図">
+    <defs>
+      <marker id="m-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="head-muted"/></marker>
+      <marker id="m-net" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="head-net"/></marker>
+      <marker id="m-pub" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="head-pub"/></marker>
+    </defs>
+
+    <!-- 上段: 利用者・GitHub・外部サービス・Internet -->
+    <rect x="40" y="20" width="230" height="92" rx="10" class="ext-box"/>
+    <text x="56" y="44" class="ext-title">利用者</text>
+    <text x="56" y="66" font-size="12.5">LAN と tailnet の端末</text>
+    <text x="56" y="86" font-size="12.5" class="t-muted">*.internal.qroksera.com</text>
+    <text x="56" y="103" font-size="12.5" class="t-muted">（Internet には出していない）</text>
+
+    <rect x="290" y="20" width="250" height="92" rx="10" class="ext-box"/>
+    <text x="306" y="44" class="ext-title">GitHub</text>
+    <text x="306" y="66" font-size="12.5">home-lab-k8s（マニフェストの正本）</text>
+    <text x="306" y="86" font-size="12.5" class="t-muted">Actions（検証・イメージの build）</text>
+    <text x="306" y="103" font-size="12.5" class="t-muted">Renovate（依存の更新）</text>
+
+    <rect x="560" y="20" width="420" height="92" rx="10" class="ext-box"/>
+    <text x="576" y="44" class="ext-title">外部サービス</text>
+    <text x="576" y="66" font-size="12.5">Pulumi ESC … Secret の正本（両クラスタの ESO が読む）</text>
+    <text x="576" y="86" font-size="12.5">Slack … 通知（api-hub、Alertmanager、kured）</text>
+    <text x="576" y="103" font-size="12.5">healthchecks.io … 監視自体の生存（デッドマンスイッチ）</text>
+
+    <rect x="1000" y="20" width="240" height="92" rx="10" class="ext-box"/>
+    <text x="1016" y="44" class="ext-title">Internet</text>
+    <text x="1016" y="66" font-size="12.5">Cloudflare（プロキシ・DNS）</text>
+    <text x="1016" y="86" font-size="12.5">blog.qroksera.com だけ公開</text>
+    <text x="1016" y="103" font-size="12.5" class="t-muted">Let's Encrypt（DNS-01）</text>
+
+    <!-- 自宅 -->
+    <rect x="40" y="160" width="520" height="590" rx="14" class="home-box"/>
+    <text x="60" y="190" class="home-title" font-size="17">自宅</text>
+    <text x="60" y="742" font-size="12.5" class="t-muted">ホスト ksera-T100 上の libvirt の VM 2 台 / kubeadm v1.37 / Cilium</text>
+
+    <rect x="60" y="210" width="235" height="120" rx="8" class="grp"/>
+    <text x="74" y="232" class="g-title">入口</text>
+    <text x="74" y="254" font-size="12.5">共有 Gateway（NGINX Gateway Fabric）</text>
+    <text x="74" y="272" font-size="12.5" class="t-muted">MetalLB 192.168.122.100</text>
+    <text x="74" y="292" font-size="12.5">Split DNS・subnet router</text>
+    <text x="74" y="310" font-size="12.5" class="t-muted">tailnet から 192.168.122.0/24 へ</text>
+
+    <rect x="310" y="210" width="230" height="120" rx="8" class="grp"/>
+    <text x="324" y="232" class="g-title">GitOps と基盤</text>
+    <text x="324" y="254" font-size="12.5">ArgoCD（両クラスタを管理）</text>
+    <text x="324" y="272" font-size="12.5">Image Updater・ESO</text>
+    <text x="324" y="292" font-size="12.5">cert-manager・Tailscale operator</text>
+    <text x="324" y="310" font-size="12.5" class="t-muted">Reloader・descheduler</text>
+
+    <rect x="60" y="345" width="480" height="150" rx="8" class="grp"/>
+    <text x="74" y="367" class="g-title">アプリ（sandbox）</text>
+    <g font-size="12.5">
+      <rect x="74" y="378" width="140" height="26" rx="6" class="chip"/><text x="84" y="396">api-hub</text>
+      <rect x="222" y="378" width="140" height="26" rx="6" class="chip"/><text x="232" y="396">dashboard</text>
+      <rect x="370" y="378" width="156" height="26" rx="6" class="chip"/><text x="380" y="396">cooklog</text>
+      <rect x="74" y="412" width="140" height="26" rx="6" class="chip"/><text x="84" y="430">home-camera</text>
+      <rect x="222" y="412" width="140" height="26" rx="6" class="chip"/><text x="232" y="430">nature-remo</text>
+      <rect x="370" y="412" width="156" height="26" rx="6" class="chip"/><text x="380" y="430">hitomi-pdf（media）</text>
+      <rect x="74" y="446" width="140" height="26" rx="6" class="chip"/><text x="84" y="464">oci-always-free</text>
+    </g>
+    <text x="222" y="464" font-size="12" class="t-muted">LAN の機器と大きなデータに縛られるもの</text>
+
+    <rect x="60" y="510" width="235" height="140" rx="8" class="grp"/>
+    <text x="74" y="532" class="g-title">データ</text>
+    <text x="74" y="554" font-size="12.5">PostgreSQL（全アプリの DB）</text>
+    <text x="74" y="574" font-size="12.5">RustFS（S3 互換）</text>
+    <text x="74" y="594" font-size="12.5">Harbor（自作イメージ）</text>
+    <text x="74" y="614" font-size="12.5">NFS（ホストの HDD、RAID1）</text>
+    <text x="74" y="634" font-size="12.5" class="t-muted">local-path（worker2 のディスク）</text>
+
+    <rect x="310" y="510" width="230" height="140" rx="8" class="grp"/>
+    <text x="324" y="532" class="g-title">監視の送り手</text>
+    <text x="324" y="554" font-size="12.5">vmagent（メトリクス）</text>
+    <text x="324" y="574" font-size="12.5">Alloy（ログ）</text>
+    <text x="324" y="594" font-size="12.5">kube-state-metrics</text>
+    <text x="324" y="614" font-size="12.5" class="t-muted">保存・通知・画面は OCI</text>
+
+    <rect x="60" y="660" width="235" height="58" rx="8" class="grp"/>
+    <text x="74" y="682" class="g-title">k8s-control-plane</text>
+    <text x="74" y="702" font-size="12" class="t-muted">2 vCPU・API・アプリも載る</text>
+    <rect x="310" y="660" width="230" height="58" rx="8" class="grp"/>
+    <text x="324" y="682" class="g-title">k8s-worker2</text>
+    <text x="324" y="702" font-size="12" class="t-muted">PV（local-path）はここ</text>
+
+    <!-- OCI -->
+    <rect x="720" y="160" width="520" height="590" rx="14" class="oci-box"/>
+    <text x="740" y="190" class="oci-title" font-size="17">OCI</text>
+    <text x="740" y="742" font-size="12.5" class="t-muted">ap-tokyo-1 / Always Free の A1 2 台 / k3s v1.37 / Cilium（VXLAN）</text>
+
+    <rect x="740" y="210" width="235" height="120" rx="8" class="grp"/>
+    <text x="754" y="232" class="g-title">入口</text>
+    <text x="754" y="254" font-size="12.5">Gateway oci-gateway（tailnet）</text>
+    <text x="754" y="272" font-size="12.5" class="t-muted">Grafana・VMUI・RSSHub・blog</text>
+    <text x="754" y="292" font-size="12.5">Gateway public（Internet）</text>
+    <text x="754" y="310" font-size="12.5" class="t-muted">Cloudflare の範囲からだけ</text>
+
+    <rect x="990" y="210" width="230" height="120" rx="8" class="grp"/>
+    <text x="1004" y="232" class="g-title">基盤と運用</text>
+    <text x="1004" y="254" font-size="12.5">cert-manager・external-dns</text>
+    <text x="1004" y="272" font-size="12.5">ESO・Tailscale operator</text>
+    <text x="1004" y="292" font-size="12.5">system-upgrade-controller（k3s）</text>
+    <text x="1004" y="310" font-size="12.5">kured（OS の再起動）</text>
+
+    <rect x="740" y="345" width="480" height="150" rx="8" class="grp"/>
+    <text x="754" y="367" class="g-title">アプリ（sandbox）</text>
+    <g font-size="12.5">
+      <rect x="754" y="378" width="150" height="26" rx="6" class="chip"/><text x="764" y="396">rsshub（+ redis）</text>
+      <rect x="912" y="378" width="150" height="26" rx="6" class="chip"/><text x="922" y="396">blog</text>
+      <rect x="1070" y="378" width="136" height="26" rx="6" class="chip"/><text x="1080" y="396">market-collector</text>
+      <rect x="754" y="412" width="150" height="26" rx="6" class="chip"/><text x="764" y="430">hitomi-monitor</text>
+      <rect x="912" y="412" width="150" height="26" rx="6" class="chip"/><text x="922" y="430">hitomi-outbox</text>
+      <rect x="1070" y="412" width="136" height="26" rx="6" class="chip"/><text x="1080" y="430">cooklog-backup</text>
+    </g>
+    <text x="754" y="464" font-size="12" class="t-muted">外向きのものと、自宅が止まっても動いていてほしいもの</text>
+    <text x="754" y="482" font-size="12" class="t-muted">DB と api-hub は自宅のものを tailnet 経由で使う</text>
+
+    <rect x="740" y="510" width="235" height="140" rx="8" class="grp"/>
+    <text x="754" y="532" class="g-title">監視の本体</text>
+    <text x="754" y="554" font-size="12.5">VictoriaMetrics・vmalert</text>
+    <text x="754" y="574" font-size="12.5">Alertmanager → Slack</text>
+    <text x="754" y="594" font-size="12.5">Loki・Grafana</text>
+    <text x="754" y="614" font-size="12.5" class="t-muted">Hubble（拒否・DNS）も集める</text>
+
+    <rect x="990" y="510" width="230" height="140" rx="8" class="grp"/>
+    <text x="1004" y="532" class="g-title">OCI のサービス</text>
+    <text x="1004" y="554" font-size="12.5">Object Storage</text>
+    <text x="1004" y="574" font-size="12.5" class="t-muted">cooklog-backup（月 1 回）</text>
+    <text x="1004" y="594" font-size="12.5">予算 payg-guard</text>
+    <text x="1004" y="614" font-size="12.5" class="t-muted">security list（Cloudflare だけ）</text>
+
+    <rect x="740" y="660" width="235" height="58" rx="8" class="grp"/>
+    <text x="754" y="682" class="g-title">a1-1（server）</text>
+    <text x="754" y="702" font-size="12" class="t-muted">公開 IP・監視の PV</text>
+    <rect x="990" y="660" width="230" height="58" rx="8" class="grp"/>
+    <text x="1004" y="682" class="g-title">a1-2（agent）</text>
+    <text x="1004" y="702" font-size="12" class="t-muted">1 OCPU / 6GB（a1-1 も同じ）</text>
+
+    <!-- tailnet の帯 -->
+    <rect x="574" y="200" width="132" height="550" rx="10" class="net-box"/>
+    <text x="640" y="222" text-anchor="middle" class="net-title">tailnet</text>
+    <text x="640" y="240" text-anchor="middle" font-size="11.5" class="t-muted">Tailscale・ACL で絞る</text>
+
+    <!-- 横の矢印（番号は下の「つながり」と対応） -->
+    <path d="M540 285 H738" class="arrow-net" marker-end="url(#m-net)"/>
+    <circle cx="590" cy="285" r="9" class="badge"/><text x="590" y="289" text-anchor="middle" class="badge-text">1</text>
+    <text x="640" y="276" text-anchor="middle" font-size="11.5">API を管理</text>
+
+    <path d="M738 440 H542" class="arrow-net" marker-end="url(#m-net)"/>
+    <circle cx="590" cy="440" r="9" class="badge"/><text x="590" y="444" text-anchor="middle" class="badge-text">2</text>
+    <text x="645" y="431" text-anchor="middle" font-size="11.5">DB・api-hub</text>
+
+    <path d="M180 330 V338 H600 C 660 338, 690 320, 738 318" class="arrow-net" marker-end="url(#m-net)"/>
+    <circle cx="590" cy="338" r="9" class="badge"/><text x="590" y="342" text-anchor="middle" class="badge-text">3</text>
+    <text x="645" y="358" text-anchor="middle" font-size="11.5">中継</text>
+
+    <path d="M540 575 H738" class="arrow-net" marker-end="url(#m-net)"/>
+    <circle cx="590" cy="575" r="9" class="badge"/><text x="590" y="579" text-anchor="middle" class="badge-text">4</text>
+    <text x="645" y="566" text-anchor="middle" font-size="11.5">メトリクス・ログ</text>
+
+    <path d="M738 690 H562" class="arrow-net" marker-end="url(#m-net)"/>
+    <circle cx="590" cy="690" r="9" class="badge"/><text x="590" y="694" text-anchor="middle" class="badge-text">5</text>
+    <text x="645" y="681" text-anchor="middle" font-size="11.5">Harbor から pull</text>
+
+    <!-- 上からの矢印 -->
+    <path d="M155 112 V208" class="arrow" marker-end="url(#m-muted)"/>
+    <text x="163" y="150" font-size="11.5" class="t-muted">HTTPS</text>
+    <path d="M415 112 V208" class="arrow" marker-end="url(#m-muted)"/>
+    <text x="423" y="150" font-size="11.5" class="t-muted">Git を同期</text>
+    <path d="M1120 112 C 1120 160, 900 160, 880 208" class="arrow-pub" marker-end="url(#m-pub)"/>
+    <text x="1010" y="150" font-size="11.5" class="t-muted">80 / 443</text>
+
+    <!-- 凡例 -->
+    <g font-size="12">
+      <line x1="40" y1="785" x2="72" y2="785" class="arrow-net"/><text x="80" y="789">tailnet の通信（番号は下の表）</text>
+      <line x1="290" y1="785" x2="322" y2="785" class="arrow-pub"/><text x="330" y="789">Internet からの公開（blog だけ）</text>
+      <line x1="560" y1="785" x2="592" y2="785" class="arrow"/><text x="600" y="789">LAN・tailnet・GitHub から</text>
+    </g>
+  </svg>
+  </div>
+
+  <div class="cards">
+    <section class="card">
+      <h2>tailnet のつながり</h2>
+      <ol>
+        <li>自宅の ArgoCD → OCI の k3s の API（6443。egress の proxy）</li>
+        <li>OCI のアプリ → 自宅の PostgreSQL・api-hub（自宅の Service を tailnet に出し、OCI に同じ名前の Service を置く）</li>
+        <li>自宅の共有 Gateway → OCI の rsshub・blog（同じ URL で自宅からも届く）</li>
+        <li>自宅の vmagent・Alloy → OCI の VictoriaMetrics・Loki</li>
+        <li>OCI のノード → 自宅の Harbor（subnet route と Split DNS）</li>
+      </ol>
+    </section>
+    <section class="card">
+      <h2>守り</h2>
+      <ul>
+        <li>アプリの namespace は両クラスタとも default-deny。相手ごとに許可</li>
+        <li>外向きは宛先が決まっているものをドメインで絞る（Cilium の <code>toFQDNs</code>）</li>
+        <li>OCI のノードは security list と Cilium の host firewall で受信を絞る（SSH は tailnet から）</li>
+        <li>Pod Security は baseline、自宅は admission の規則で外への公開と <code>:latest</code> を拒否</li>
+        <li>ArgoCD は GitHub でだけログイン。Secret は Pulumi ESC から ESO で配る</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>更新と再起動（自動）</h2>
+      <ul>
+        <li>依存・chart・Kubernetes・k3s: Renovate の PR。major 以外は CI が通れば自動でマージ</li>
+        <li>自宅の Kubernetes: ホストの timer が日曜の昼に適用。ホストの再起動は日曜 13:30</li>
+        <li>OCI の k3s: system-upgrade-controller が 1 台ずつ</li>
+        <li>OCI の OS: kured が日曜 04:00〜06:00 JST に 1 台ずつ drain して再起動</li>
+        <li>自作アプリ: Actions が build し、Image Updater が配る</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>置き場所の決め方</h2>
+      <ul>
+        <li><strong>自宅</strong>: LAN の機器（カメラ・Remo）と大きなデータ（NFS・RustFS・PostgreSQL・Harbor）に縛られるもの</li>
+        <li><strong>OCI</strong>: 自宅が止まっても動いていてほしいもの（監視・通知）と、外向きのもの（RSS・株価の収集・公開の blog）</li>
+        <li>冗長化はしない。止まったら監視（デッドマンスイッチ）が外から知らせる</li>
+        <li>OCI は Always Free の枠の中だけで使う（予算アラートで見張る）</li>
+      </ul>
+    </section>
+  </div>
+
+  <p class="foot">詳しくは <a href="docs/architecture.md">全体構成</a>、<a href="docs/oci.md">OCI のクラスタ</a>、<a href="docs/access.md">アクセス経路</a>、<a href="docs/network-policy.md">NetworkPolicy</a>、<a href="docs/updates.md">更新</a>。構成を変えたら、この図も直します。</p>
+</main>
+</body>
+</html>

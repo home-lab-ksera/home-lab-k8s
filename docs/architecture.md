@@ -16,6 +16,7 @@ flowchart TD
 
 OCI の Always Free にも k3s のクラスタがあり、同じ ArgoCD が管理します。監視の本体、rsshub・market-collector・hitomi・blog、
 Internet 向けの入口は OCI にあります（[OCI のクラスタ](oci.md)）。このページは自宅のクラスタの構成です。
+2 つのクラスタとその間のつながりは [cluster-diagram.html](../cluster-diagram.html) に 1 枚にまとめています（構成を変えたら直す）。
 
 ## ノードとネットワーク
 
@@ -53,7 +54,7 @@ Internet に公開している経路はありません。利用者は LAN また
 | ストレージ | local-path（ノードのディスク）、NFS subdir provisioner（ホストの HDD） |
 | レジストリ | Harbor（自作イメージの保管。Trivy は無効） |
 | データ | RustFS（S3 互換）、PostgreSQL（単一の StatefulSet） |
-| 監視 | VictoriaMetrics、vmalert、Alertmanager、kube-state-metrics、metrics-server、Grafana、Loki、Alloy |
+| 監視 | 送り手だけ（vmagent、Alloy、kube-state-metrics、metrics-server）。保存・通知・画面（VictoriaMetrics、vmalert、Alertmanager、Loki、Grafana）は OCI（[監視](observability.md)） |
 | 補助 | Reloader（Secret / ConfigMap の変更で Pod を再起動）、kubelet-csr-approver（kubelet の serving 証明書の CSR を承認）、descheduler（drain で偏った Pod を戻す） |
 
 アプリは api-hub、blog、cooklog、dashboard、hitomi、hitomi-pdf、home-camera、market-collector、nature-remo、oci-always-free、rsshub の 11 個で、

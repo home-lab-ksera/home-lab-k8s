@@ -40,7 +40,7 @@
 | VM | vCPU / メモリ | ディスク | 役割 |
 |---|---|---|---|
 | `k8s-control-plane` | 2 / 5GiB | 50GiB | control-plane。アプリの Pod も動く |
-| `k8s-worker2` | 4 / 8GiB | 60GiB | local-path の PV（PostgreSQL、Loki、Grafana、Alloy）を持つ |
+| `k8s-worker2` | 4 / 8GiB | 60GiB | local-path の PV（PostgreSQL、Alloy）を持つ |
 
 - CPU mode は `host-model`、memballoon の free page reporting を有効にしています。
 - ノード名が `k8s-worker2` なのは、local-path の PV がこの名前に固定されているためです。名前を変えると PV を使えなくなります。

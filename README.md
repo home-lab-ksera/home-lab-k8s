@@ -6,6 +6,7 @@ Ubuntu / libvirt / Terraform で VM と kubeadm クラスタを用意し、ArgoC
 ## ドキュメント
 
 [docs/README.md](docs/README.md) が入口です。現在の構成と手順だけを載せています。
+自宅と OCI の 2 つのクラスタの全体は [cluster-diagram.html](cluster-diagram.html)（ブラウザーで開く 1 枚の図）で見られます。
 
 - [全体構成](docs/architecture.md) / [ホストとノード](docs/nodes.md)
 - [GitOps（配置規約と Application 一覧）](docs/gitops.md) / [検証と CI](docs/validation.md)
