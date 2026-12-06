@@ -47,8 +47,7 @@ metadata:
   name: homelab-no-external-service
 spec:
   policyName: homelab-no-external-service
-  # 誤検知が無いことを確かめるまでは警告と監査ログだけ。
-  validationActions: [Warn, Audit]
+  validationActions: [Deny, Audit]
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -56,4 +55,4 @@ metadata:
   name: homelab-no-ingress
 spec:
   policyName: homelab-no-ingress
-  validationActions: [Warn, Audit]
+  validationActions: [Deny, Audit]

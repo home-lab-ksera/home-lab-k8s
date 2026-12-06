@@ -40,12 +40,12 @@ OCI では tailnet への公開に `loadBalancerClass: tailscale` の LoadBalanc
 | `homelab-first-party-latest-*` | sandbox 以外での、自作イメージ（`harbor.internal.qroksera.com/`）の `:latest` |
 | `homelab-application-prune` | `argocd-projects` と `argocd-core` 以外の Application の `prune: false` |
 
-Binding は今は `validationActions: [Warn, Audit]` で、止めずに警告と監査ログを残します。違反は次で見ます。
+Binding は `validationActions: [Deny, Audit]` で、違反する作成・変更を拒否し、監査ログにも残します（2026-12-06 から。それまで 1 週間 `[Warn, Audit]` で違反が無いことを確かめた）。
+拒否は kubectl や ArgoCD の同期の応答に出ます。規則で正当なものが止まったら、規則か許可リストを直します。
 
 ```bash
-kubectl get events -A --field-selector reason=FailedAdmission   # Warn は kubectl / ArgoCD の応答にも出る
-# control-plane で
-sudo grep -h 'validation.policy.admission.k8s.io' /var/log/kubernetes/audit/audit.log | tail
+# control-plane で（監査ログは 100MB ごとに audit-<日時>.log へ回る）
+sudo sh -c "grep -h 'validation.policy.admission.k8s.io' /var/log/kubernetes/audit/*.log | tail"
 ```
 
 静的検証で分からないこと:
