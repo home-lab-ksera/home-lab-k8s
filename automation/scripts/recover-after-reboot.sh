@@ -37,7 +37,17 @@ start_k8s_vms() {
       log_status "すでに起動済み: ${vm_name}"
       continue
     fi
-    virsh start "$vm_name" >/dev/null
+    # libvirt の autostart が同時に起動することがある（再起動の直後は libvirtd の起動と重なる）。
+    # start が失敗しても、その時点で running なら起動済みとして扱う。
+    if ! virsh start "$vm_name" >/dev/null; then
+      state="$(virsh domstate "$vm_name" | tr -d '[:space:]')"
+      if [[ "$state" != "running" ]]; then
+        log_error "起動できません: ${vm_name}（状態: ${state}）"
+        exit 1
+      fi
+      log_status "autostart で起動済み: ${vm_name}"
+      continue
+    fi
     log_status "起動: ${vm_name}"
   done <<< "$vm_names"
 }
