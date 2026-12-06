@@ -15,7 +15,6 @@ OCI のアプリは、自宅の PostgreSQL と api-hub を自宅と同じ名前�
 | home-camera | home-camera | カメラの録画と S3 への送信、動きの解析と朝の通知 | なし |
 | market-collector | market-collector | S&P500・日経225 の全構成銘柄の終値と出来高、組み入れ・除外を DB に保存し、MVP 該当銘柄を通知 | なし |
 | nature-remo | nature-remo | 家電リモコンの API（Nature Remo の Local API）。画面は dashboard の「リモコン」 | `dashboard` の `/remo/api/` |
-| oci-always-free | （Git 管理外） | OCI Always Free 枠の確保を再試行 | なし |
 | rsshub | RSSHub-private | RSS の生成 | `rsshub` |
 | blog | blog | 静的サイト | `blog` |
 | cooklog | cookLog | レシピの取り込み（Slack・dashboard）と検索の API。画面は dashboard の「レシピ」 | `dashboard` の `/cook/api/` |
@@ -156,29 +155,6 @@ Nature のクラウドが使えないときでも家電を操作できるよう�
   PVC は ArgoCD が消さない設定（`Prune=false,Delete=false`）にしています。
 - 送信は自動で再送しません。失敗と表示されても家電が動いていることがあるため、実物を確認します。
 - エアコンなどの現在の状態は分かりません。登録した信号を送るだけです。
-
-## oci-always-free
-
-OCI の Always Free 枠を確保する再試行 Job です。ソースは `ksera524/oci-always-free`（Git 管理外。運用は同ディレクトリの CONTAINERS.md）。
-A1 以外のリソースは作成済みで、残りは A1 の VM 2 台の空き待ちです。
-
-- 状態（作成記録・ロック・DB パスワード）は NFS の PVC `oci-always-free-state` にあります。消えると OCI のリソースを二重に作るおそれがあるため、
-  PVC は ArgoCD が消さない設定（`Prune=false,Delete=false`）です。
-- Secret `oci-always-free-credentials`（OCI の署名鍵・config・SSH 公開鍵）と `oci-always-free-slack` は手で作ったもので、Git と ESC にはありません。
-  クラスタを作り直したら作り直しが必要です。
-- 通信は OCI の API と Slack への HTTPS だけです（`allow-oci-always-free-https`）。
-- Job は 120 秒ごとに再試行し、A1 2 台を含む全リソースがそろったら Slack に通知して完了します。
-  それまで Application は Progressing のままで、これが平常です（健全性ゲートは annotation `health-gate: allow-progressing` で通します）。
-  Oracle が自動で止めた Autonomous DB（7 日間操作なし）は、Job が起動し直します。
-- 終了コード 78 は人の確認が要る安全停止で、Job が失敗になります（Application が Degraded になり通知が出ます）。
-  原因はログの `Safety stop:` の行にあります。直したら ArgoCD で Job を作り直します（Replace で再作成されます）。
-- イメージは手元で build して Harbor に push し、[kustomization.yaml](../manifests/apps/oci-always-free/kustomization.yaml) の digest を書き換えます。
-  Image Updater の対象外です。
-
-```bash
-kubectl -n sandbox logs -f job/oci-always-free
-kubectl -n sandbox exec job/oci-always-free -- cat /data/all/retry-status.json
-```
 
 ## rsshub
 
