@@ -83,7 +83,7 @@ metadata:
   name: homelab-first-party-latest-pod
 spec:
   policyName: homelab-first-party-latest-pod
-  validationActions: [Warn, Audit]
+  validationActions: [Deny, Audit]
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -91,7 +91,7 @@ metadata:
   name: homelab-first-party-latest-workload
 spec:
   policyName: homelab-first-party-latest-workload
-  validationActions: [Warn, Audit]
+  validationActions: [Deny, Audit]
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -99,4 +99,4 @@ metadata:
   name: homelab-first-party-latest-cronjob
 spec:
   policyName: homelab-first-party-latest-cronjob
-  validationActions: [Warn, Audit]
+  validationActions: [Deny, Audit]

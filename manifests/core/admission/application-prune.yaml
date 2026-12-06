@@ -25,4 +25,4 @@ metadata:
   name: homelab-application-prune
 spec:
   policyName: homelab-application-prune
-  validationActions: [Warn, Audit]
+  validationActions: [Deny, Audit]
