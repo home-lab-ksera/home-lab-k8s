@@ -36,7 +36,7 @@
 | [rustfs/lifecycle-networkpolicy.yaml](../manifests/platform/rustfs/lifecycle-networkpolicy.yaml) | lifecycle Job → RustFS |
 | [oci/observability/loki-networkpolicy.yaml](../manifests/oci/observability/loki-networkpolicy.yaml) | OCI の Grafana と Tailscale の proxy（自宅の Alloy から）→ Loki |
 | [apps/nature-remo/access.yaml](../manifests/apps/nature-remo/access.yaml) | nature-remo の受信と、Remo 本体への送信 |
-| [core/fqdn-egress.yaml](../manifests/core/fqdn-egress.yaml) | 自宅の sandbox のドメインで絞る外向き（api-hub、oci-always-free） |
+| [core/fqdn-egress.yaml](../manifests/core/fqdn-egress.yaml) | 自宅の sandbox のドメインで絞る外向き（api-hub） |
 | [security/cert-manager/egress.yaml](../manifests/infrastructure/security/cert-manager/egress.yaml) | 自宅の cert-manager の外向き |
 | [oci/core/sandbox-networkpolicies.yaml](../manifests/oci/core/sandbox-networkpolicies.yaml) | OCI の sandbox の default-deny と許可（Application `oci-core`） |
 | [oci/core/infrastructure-egress.yaml](../manifests/oci/core/infrastructure-egress.yaml) | OCI の external-dns・cert-manager・Alertmanager の外向き |
@@ -55,7 +55,6 @@
 | hitomi-pdf-monitor | 外部の 80 / 443 |
 | api-hub | `slack.com`、`files.slack.com` の 443 |
 | cooklog | 外部の 443 |
-| oci-always-free | `*.ap-tokyo-1.oraclecloud.com`、`hooks.slack.com` の 443 |
 | home-camera-recorder | カメラ `192.168.10.4` の RTSP（TCP 554、UDP 1024-65535。UDP は受信も許可） |
 | nature-remo | Remo 本体 `192.168.10.2:80` |
 | VictoriaMetrics、vmagent | api-hub:3000、media-api:3000、home-camera-recorder:9090（metrics） |

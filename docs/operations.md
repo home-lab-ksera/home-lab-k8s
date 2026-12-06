@@ -12,8 +12,7 @@ kubectl get pods -A | grep -vE 'Running|Completed'
 kubectl get events -A --sort-by='.lastTimestamp' | tail -20
 ```
 
-正常な状態は、Node が Ready、43 個の Application（root の `bootstrap-root` を含む）がすべて Synced / Healthy、Slack で発火中のアラートがないことです。
-oci-always-free だけは、枠の確保が終わるまで Progressing が平常です（[oci-always-free](apps.md#oci-always-free)）。
+正常な状態は、Node が Ready、すべての Application（root の `bootstrap-root` を含む。OCI のものも）が Synced / Healthy、Slack で発火中のアラートがないことです。
 
 目的別の確認先:
 
@@ -90,7 +89,7 @@ unattended-upgrades がカーネルなどを入れて再起動が要るように
 
 - 再起動が要らなければ何もしません。
 - Kubernetes の自動更新が動いている、API に届かない、CronJob の Job が 1 時間待っても終わらない、のどれかなら見送り、翌週に再判定します。
-  単独の Job（`oci-always-free` など、再試行を続けるもの）は待ちません。
+  単独の Job（CronJob から作られていないもの）は待ちません。
 - 再起動の前と、起動後の確認の結果を Slack（`[k8s-auto-reboot]`）に送ります。起動後は `k8s-auto-reboot-check.service` が
   `make recover` と同じ復旧を待ち、NFS の export、Node の Ready、全 Application の Healthy を確かめます。
 - ホストは Wi-Fi だけなので、起動後にネットワークが戻らないとホストに入れません。そのときはデッドマンスイッチが知らせます。

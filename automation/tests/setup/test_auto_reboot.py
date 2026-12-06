@@ -63,8 +63,8 @@ esac''')
     def test_reboots_when_only_standalone_jobs_are_running(self):
         self.reboot_required.write_text('*** System restart required ***\n')
         (self.root / 'reboot-required.pkgs').write_text('linux-base\nlinux-image\nlinux-base\n')
-        # 単独の Job（oci-always-free のような再試行 Job）は待たない。終わった CronJob の Job も待たない。
-        jobs = 'sandbox oci-always-free 1 <none>\\nsandbox hitomi-monitor-1 <none> CronJob\\n'
+        # 単独の Job（CronJob から作られていない再試行 Job など）は待たない。終わった CronJob の Job も待たない。
+        jobs = 'sandbox retry-job 1 <none>\\nsandbox hitomi-monitor-1 <none> CronJob\\n'
         result, trace = self.run_script(JOBS=jobs)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('systemctl reboot', trace)
