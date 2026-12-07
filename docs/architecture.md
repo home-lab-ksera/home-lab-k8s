@@ -87,7 +87,8 @@ Internet に公開している経路はありません。利用者は LAN また
 - Pulumi ESC の値（すべての Secret の元）
 - Cloudflare の API token と DNS ゾーン（証明書の DNS-01 用）
 - Tailscale の OAuth クライアント、Split DNS の設定、CI 用の trust credential
-- GitHub の OAuth App（ArgoCD ログイン）、Deploy Key（Image Updater）、Actions の Secret
+- GitHub の OAuth App（ArgoCD ログイン）、Deploy Key（Image Updater）、Actions の Secret、webhook（ArgoCD の同期）、GitHub App（OCI の arm64 の runner）
+- Cloudflare の SSL の設定（Full (strict)）と Authenticated Origin Pulls のクライアント証明書
 - Harbor の project・Robot Account・保持ルール・GC（Harbor の DB に保存。DB の dump に含まれる）
 - ホストの OS 設定（NFS export、ufw、node_exporter）
 - NFS 上のデータと PostgreSQL のデータ
