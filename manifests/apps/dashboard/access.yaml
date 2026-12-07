@@ -60,3 +60,17 @@ spec:
           name: dashboard
           port: 80
           weight: 1
+---
+# 「保存済み」からの PDF のアップロード（media-api の MAX_UPLOAD_BYTES 既定 512MiB）を通す。既定は 1MiB。
+apiVersion: gateway.nginx.org/v1alpha1
+kind: ClientSettingsPolicy
+metadata:
+  name: dashboard-internal-client-settings
+  namespace: sandbox
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: dashboard-internal
+  body:
+    maxSize: 513m

@@ -71,7 +71,7 @@ OCI の k3s で動きます。hitomi-monitor のブラウザーは arm64 にも�
 |---|---|
 | CronJob `hitomi-pdf-monitor` | JST 00:50 と 07:50。`--plan` で取得する項目を DB に登録 |
 | Deployment `media-worker` | `--worker`。登録された項目を取得し、api-hub 経由で S3 に置く |
-| Deployment `media-api` | `--serve`。カタログの API。dashboard が使う |
+| Deployment `media-api` | `--serve`。カタログの API と PDF のアップロード。dashboard が使う |
 | CronJob `media-reconcile` | 毎時 20 分。期限切れや古い未完了の整理（S3 には接続しない） |
 | CronJob `media-verify-objects` | 毎日 04:40 JST。カタログにあるオブジェクトが S3 に実在するか確認 |
 
@@ -89,7 +89,7 @@ OCI の k3s で動きます。hitomi-monitor のブラウザーは arm64 にも�
 画面の構成と開発の手順は [dashboard の README](https://github.com/home-lab-ksera/dashboard#readme) にあります。
 
 - Deployment 1 つ（busybox httpd）で静的ファイルを配るだけです。API は持ちません。
-- `https://dashboard.internal.qroksera.com` の `/media/` は media-api へ、それ以外は dashboard へ振り分けます（[access.yaml](../manifests/apps/dashboard/access.yaml)）。
+- `https://dashboard.internal.qroksera.com` の `/media/` は media-api へ、それ以外は dashboard へ振り分けます（[access.yaml](../manifests/apps/dashboard/access.yaml)）。PDF のアップロードを通すため、この経路の本文の上限を 513MiB にしています（ClientSettingsPolicy）。
 - api-hub（署名付き URL の発行と S3 の一覧）は別の Origin で呼びます。api-hub と RustFS の CORS は dashboard の Origin だけを許可します。
 - 外部の CDN に依存しません。アセットはすべてイメージに含めます。
 
