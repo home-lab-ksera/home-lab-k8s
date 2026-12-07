@@ -1,0 +1,126 @@
+# rootless の buildkitd。runner（arc-runners の oci-arm64）が docker buildx の remote driver で使い、Harbor に直接 push する
+# （Harbor にはノードの tailnet から届く。認証は runner の docker の設定が build のたびに渡す）。
+# 同時に動く runner は 1 つなので、ビルドも 1 つずつ。キャッシュは PVC に残し、15GB を超えたら古いものから消す。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: buildkitd
+  namespace: buildkit
+data:
+  buildkitd.toml: |
+    [worker.oci]
+      gc = true
+      maxUsedSpace = "15GB"
+      minFreeSpace = "8GB"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: buildkitd-cache
+  namespace: buildkit
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 15Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: buildkitd
+  namespace: buildkit
+  labels:
+    app.kubernetes.io/name: buildkitd
+spec:
+  selector:
+    app.kubernetes.io/name: buildkitd
+  ports:
+    - name: buildkit
+      port: 1234
+      targetPort: buildkit
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: buildkitd
+  namespace: buildkit
+  labels:
+    app.kubernetes.io/name: buildkitd
+spec:
+  revisionHistoryLimit: 3
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: buildkitd
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: buildkitd
+    spec:
+      automountServiceAccountToken: false
+      # server（a1-1）は API・監視・公開の Gateway を持つので、空いている agent に置く（PVC は最初に置いたノードに固定される）。
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+      containers:
+        - name: buildkitd
+          image: moby/buildkit:v0.35.1-rootless
+          imagePullPolicy: IfNotPresent
+          args:
+            - --addr
+            - unix:///run/user/1000/buildkit/buildkitd.sock
+            - --addr
+            - tcp://0.0.0.0:1234
+            - --config
+            - /etc/buildkit/buildkitd.toml
+            - --oci-worker-no-process-sandbox
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: Unconfined
+            appArmorProfile:
+              type: Unconfined
+          ports:
+            - name: buildkit
+              containerPort: 1234
+          readinessProbe:
+            exec:
+              command: [buildctl, debug, workers]
+            initialDelaySeconds: 5
+            periodSeconds: 30
+          livenessProbe:
+            exec:
+              command: [buildctl, debug, workers]
+            initialDelaySeconds: 30
+            periodSeconds: 60
+          # ノードは 1 OCPU。ほかの Pod の分を残すため CPU の上限を置く。Rust のリンクに備えてメモリは大きめ。
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              cpu: 750m
+              memory: 3584Mi
+          volumeMounts:
+            - name: cache
+              mountPath: /home/user/.local/share/buildkit
+            - name: config
+              mountPath: /etc/buildkit
+              readOnly: true
+      volumes:
+        - name: cache
+          persistentVolumeClaim:
+            claimName: buildkitd-cache
+        - name: config
+          configMap:
+            name: buildkitd

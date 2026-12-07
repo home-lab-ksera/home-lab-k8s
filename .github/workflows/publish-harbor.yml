@@ -1,6 +1,9 @@
 # アプリリポジトリから呼ぶ共通 publish workflow（docs/app-delivery.md）。
 # build → smoke → Trivy（報告のみ）は常に実行し、既定ブランチへの push だけ
 # Tailscale OIDC で Harbor へ接続して versioned tag と latest を公開する。
+# arm64 は別の job（build-arm64）が作る。public のリポジトリは GitHub の無料の arm64 runner、
+# private のリポジトリは ubuntu-latest の QEMU（Dockerfile のクロスコンパイルなら速い）か、arm64_on_oci のとき OCI の
+# self-hosted runner（oci-arm64。同時に 1 つだけで、ほかの job は待ち行列）。
 #
 # 呼び出し側の例:
 #   publish:
@@ -53,12 +56,142 @@ on:
         required: false
         type: string
         default: linux/amd64
+      arm64_on_oci:
+        description: private のリポジトリの arm64 を OCI の self-hosted runner（oci-arm64、1 OCPU）でネイティブに作る。QEMU では遅すぎる Dockerfile 向け。public では無視する
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  build-arm64:
+    if: contains(inputs.platforms, 'linux/arm64')
+    runs-on: ${{ !github.event.repository.private && 'ubuntu-24.04-arm' || (inputs.arm64_on_oci && 'oci-arm64' || 'ubuntu-latest') }}
+    # oci-arm64 は 1 OCPU のノードで動くので長めにとる（待ち行列の時間は含まれない）。
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: harbor-publish-arm64-${{ github.repository }}-${{ github.ref }}-${{ inputs.image_name }}
+      cancel-in-progress: false
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    env:
+      HARBOR_URL: harbor.internal.qroksera.com
+      IMAGE: harbor.internal.qroksera.com/sandbox/${{ inputs.image_name }}:build-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}-arm64
+      # OCI の self-hosted runner には docker daemon が無い。ビルドは同じクラスタの buildkitd に頼み、Harbor にはノードの tailnet で届く。
+      SELF_HOSTED: ${{ github.event.repository.private && inputs.arm64_on_oci }}
+      EMULATE: ${{ github.event.repository.private && !inputs.arm64_on_oci }}
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v6
+
+    # docker login は daemon を使うので、認証は設定ファイルに直接書く。builder の設定も同じ場所に置かれるので、buildx より先に決める。
+    - name: Prepare registry credentials
+      env:
+        HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
+        HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
+      run: |
+        set -euo pipefail
+        umask 077
+        config="$RUNNER_TEMP/docker-config"
+        mkdir -p "$config"
+        echo "DOCKER_CONFIG=$config" >> "$GITHUB_ENV"
+        if [[ "$PUBLISH" == true ]]; then
+          if [[ -z "$HARBOR_USERNAME" || -z "$HARBOR_PASSWORD" ]]; then
+            echo "::error::Required secret is unavailable: HARBOR_USERNAME / HARBOR_PASSWORD"
+            exit 1
+          fi
+          auth=$(printf '%s:%s' "$HARBOR_USERNAME" "$HARBOR_PASSWORD" | base64 -w0)
+          printf '{"auths":{"%s":{"auth":"%s"}}}' "$HARBOR_URL" "$auth" > "$config/config.json"
+        fi
+
+    - name: Set up Docker Buildx (OCI buildkitd)
+      if: env.SELF_HOSTED == 'true'
+      uses: docker/setup-buildx-action@v4
+      with:
+        driver: remote
+        endpoint: tcp://buildkitd.buildkit.svc.cluster.local:1234
+
+    # Dockerfile の build 段を `FROM --platform=$BUILDPLATFORM` にすれば、その段は amd64 のまま速く動く。
+    - name: Set up QEMU
+      if: env.EMULATE == 'true'
+      uses: docker/setup-qemu-action@v4
+
+    - name: Set up Docker Buildx
+      if: env.SELF_HOSTED != 'true'
+      uses: docker/setup-buildx-action@v4
+
+    - name: Connect to Tailscale with GitHub OIDC
+      if: env.PUBLISH == 'true' && env.SELF_HOSTED != 'true'
+      uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
+      with:
+        oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+        audience: ${{ secrets.TS_AUDIENCE }}
+        tags: tag:ci-harbor
+        args: --accept-dns=false
+        hostname: ${{ inputs.image_name }}-ci-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+
+    - name: Resolve Harbor and verify HTTPS connectivity
+      if: env.PUBLISH == 'true' && env.SELF_HOSTED != 'true'
+      run: |
+        set -euo pipefail
+        printf '192.168.122.100 %s\n' "$HARBOR_URL" | sudo tee -a /etc/hosts > /dev/null
+        for attempt in {1..6}; do
+          status=$(curl --silent --show-error --connect-timeout 10 --max-time 15 \
+            --output /dev/null --write-out '%{http_code}' "https://$HARBOR_URL/v2/") || status=000
+          if [[ "$status" == 200 || "$status" == 401 ]]; then
+            exit 0
+          fi
+          echo "Harbor not ready (HTTP $status, attempt $attempt/6)."
+          sleep 5
+        done
+        echo "::error::Cannot reach Harbor over Tailscale. Check subnet route approval and grants."
+        exit 1
+
+    # 公開しないとき（PR など）は build だけ確かめる。provenance を付けると manifest list になり、publish job で 1 つにまとめられない。
+    - name: Build arm64 image
+      id: build
+      uses: docker/build-push-action@v7
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.dockerfile }}
+        build-args: ${{ inputs.build_args }}
+        platforms: linux/arm64
+        provenance: false
+        tags: ${{ env.IMAGE }}
+        push: ${{ env.PUBLISH == 'true' }}
+        # OCI の buildkitd はキャッシュを自分の PVC に持つ。
+        cache-from: ${{ env.SELF_HOSTED != 'true' && format('type=gha,scope={0}-arm64', inputs.image_name) || '' }}
+        cache-to: ${{ env.SELF_HOSTED != 'true' && format('type=gha,scope={0}-arm64,mode=max', inputs.image_name) || '' }}
+
+    - name: Verify pushed arm64 image
+      if: env.PUBLISH == 'true'
+      env:
+        EXPECTED: ${{ steps.build.outputs.digest }}
+      run: |
+        set -euo pipefail
+        published=$(docker buildx imagetools inspect "$IMAGE" --format '{{json .Manifest}}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])')
+        if [[ "$published" != "$EXPECTED" ]]; then
+          echo "::error::Published arm64 digest does not match the build (build=$EXPECTED published=$published)."
+          exit 1
+        fi
+        # shellcheck disable=SC2016
+        printf '\nPushed arm64: `%s` (`%s`)\n' "$IMAGE" "$published" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Cleanup
+      if: always()
+      run: rm -rf "$RUNNER_TEMP/docker-config"
+
   publish:
+    needs: build-arm64
+    # arm64 を作らないとき（build-arm64 が skipped）も動く。
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -72,18 +205,11 @@ jobs:
       HARBOR_PROJECT: sandbox
       IMAGE_NAME: ${{ inputs.image_name }}
       ARM64: ${{ contains(inputs.platforms, 'linux/arm64') }}
+      ARM64_DIGEST: ${{ needs.build-arm64.outputs.digest }}
       # OIDC の信頼条件に合わせ、既定ブランチへの push のみ公開する。
       PUBLISH: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
 
     steps:
-    # amd64 と arm64 の 2 つのイメージを load するので、大きなイメージ（RSSHub など）では runner のディスク（空き約 14GB）が足りない。
-    # 使わない同梱の SDK を消して空ける（rebuild-drill.sh の preflight と同じ）。
-    - name: Free disk space for two images
-      if: env.ARM64 == 'true'
-      run: |
-        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
-        df -h /
-
     - name: Checkout code
       uses: actions/checkout@v6
 
@@ -111,24 +237,6 @@ jobs:
         load: true
         cache-from: type=gha,scope=${{ inputs.image_name }}
         cache-to: type=gha,scope=${{ inputs.image_name }},mode=max
-
-    # arm64 は QEMU で build する。Dockerfile で `--platform=$BUILDPLATFORM` の段を使えば、その段は amd64 のまま速く動く。
-    - name: Set up QEMU
-      if: env.ARM64 == 'true'
-      uses: docker/setup-qemu-action@v4
-
-    - name: Build arm64 image
-      if: env.ARM64 == 'true'
-      uses: docker/build-push-action@v7
-      with:
-        context: ${{ inputs.context }}
-        file: ${{ inputs.dockerfile }}
-        build-args: ${{ inputs.build_args }}
-        platforms: linux/arm64
-        tags: ${{ inputs.image_name }}:ci-arm64
-        load: true
-        cache-from: type=gha,scope=${{ inputs.image_name }}-arm64
-        cache-to: type=gha,scope=${{ inputs.image_name }}-arm64,mode=max
 
     - name: Smoke test image
       if: inputs.smoke_command != ''
@@ -226,9 +334,13 @@ jobs:
           fi
         }
         if [[ "$ARM64" == true ]]; then
-          # アーキテクチャごとに push して確かめてから、1 つの manifest list にまとめる。
+          # amd64 を push して確かめ、build-arm64 が push して確かめた arm64 と 1 つの manifest list にまとめる。
           push_verified "$IMAGE_NAME:ci" "$IMAGE-amd64"
-          push_verified "$IMAGE_NAME:ci-arm64" "$IMAGE-arm64"
+          arm64_published=$(docker buildx imagetools inspect "$IMAGE-arm64" --format '{{json .Manifest}}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])')
+          if [[ -z "$ARM64_DIGEST" || "$arm64_published" != "$ARM64_DIGEST" ]]; then
+            echo "::error::arm64 image does not match the build-arm64 job (expected=$ARM64_DIGEST published=$arm64_published)."
+            exit 1
+          fi
           docker buildx imagetools create -t "$IMAGE" "$IMAGE-amd64" "$IMAGE-arm64"
           platforms=$(docker buildx imagetools inspect "$IMAGE" --raw | python3 -c 'import json, sys; print(" ".join(sorted(m["platform"]["architecture"] for m in json.load(sys.stdin)["manifests"])))')
           if [[ "$platforms" != "amd64 arm64" ]]; then

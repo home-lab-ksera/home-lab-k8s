@@ -21,6 +21,7 @@
 | `observability` | 制限なし | Loki への受信、Alertmanager の外向き（`hooks.slack.com`、`hc-ping.com`） |
 | `cert-manager` | controller の外向き（Let's Encrypt、`api.cloudflare.com`、DoH の `1.1.1.1`） | 同じ |
 | `external-dns` | 無い | 外向き（`api.cloudflare.com`） |
+| `arc-runners`、`buildkit` | 無い | 受信・送信とも default-deny（下の「OCI の CI」） |
 | `argocd` | upstream が同梱するポリシー | 無い |
 | それ以外（`external-secrets-system`、`nginx-gateway`、`tailscale` など） | 制限なし | 制限なし |
 | ノード | ホストの ufw（[ホストとノード](nodes.md)） | host firewall（下の「OCI のノード」） |
@@ -41,6 +42,7 @@
 | [oci/core/sandbox-networkpolicies.yaml](../manifests/oci/core/sandbox-networkpolicies.yaml) | OCI の sandbox の default-deny と許可（Application `oci-core`） |
 | [oci/core/infrastructure-egress.yaml](../manifests/oci/core/infrastructure-egress.yaml) | OCI の external-dns・cert-manager・Alertmanager の外向き |
 | [oci/core/host-firewall.yaml](../manifests/oci/core/host-firewall.yaml) | OCI のノードへの受信（host firewall） |
+| [oci/platform/buildkit/networkpolicies.yaml](../manifests/oci/platform/buildkit/networkpolicies.yaml) | OCI の runner と buildkitd |
 
 ## 自宅の sandbox で許可している通信
 
@@ -81,6 +83,16 @@
 | VictoriaMetrics | hitomi-outbox:9090（metrics） |
 
 proxy の IP は、作り直すと変わることがあります（[OCI のクラスタ](oci.md#作り直すと変わる値)）。
+
+## OCI の CI（`arc-runners`、`buildkit`）
+
+| 送信元 | 宛先 |
+|---|---|
+| runner（`oci-arm64`）、buildkitd | CoreDNS（53） |
+| runner | buildkitd:1234、外部の 443（GitHub）、Harbor（`192.168.122.100:443`、公開の確認） |
+| buildkitd | 外部の 80 / 443（ベースイメージと依存）、Harbor（`192.168.122.100:443`、push） |
+
+buildkitd への受信は runner からだけです。runner への受信はありません。
 
 ## OCI のノード（host firewall）
 

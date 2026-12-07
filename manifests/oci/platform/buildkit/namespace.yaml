@@ -1,0 +1,11 @@
+# rootless の buildkitd は user namespace を作るため、seccomp と AppArmor を Unconfined にする（特権コンテナではない）。
+# baseline はそれを許さないので、この namespace だけ privileged にし、置くものは buildkitd だけにする。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: buildkit
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: baseline
+    pod-security.kubernetes.io/warn-version: latest

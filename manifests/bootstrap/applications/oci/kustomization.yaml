@@ -19,3 +19,6 @@ resources:
   - kured.yaml
   - core.yaml
   - cooklog-backup.yaml
+  - arc-controller.yaml
+  - arc-runners.yaml
+  - buildkit.yaml

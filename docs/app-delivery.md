@@ -30,6 +30,7 @@ push からの所要時間は、CI の時間に加えて、Image Updater の確�
       # dockerfile: apps/x/Dockerfile   context: .   test_target: test   build_args: KEY=VALUE
       # smoke_command: bash scripts/smoke.sh my-app:ci
       # platforms: linux/amd64,linux/arm64   # OCI の A1（arm64）でも動かすときだけ
+      # arm64_on_oci: true                    # private で、QEMU では遅すぎるときだけ（下の「arm64 のビルド」）
 ```
 
 [publish-harbor.yml](../.github/workflows/publish-harbor.yml) がすること:
@@ -40,10 +41,27 @@ push からの所要時間は、CI の時間に加えて、Image Updater の確�
 4. `build-<run-id>-<attempt>-<sha>` タグで push し、その commit が既定ブランチの先頭と一致するときだけ `latest` を付け替える。
 5. push したイメージの digest が、build したものと一致することを確かめる。
 
-`platforms` に `linux/arm64` を含めると、arm64 も QEMU で build し、アーキテクチャごとに push して digest を確かめてから、
-1 つの manifest list（`<タグ>`、中身は `<タグ>-amd64` と `<タグ>-arm64`）にまとめます。smoke と Trivy は amd64 だけです。
-QEMU の build は遅いので、Dockerfile の build 段は `FROM --platform=$BUILDPLATFORM` で amd64 のまま動かし、
-Rust は `TARGETARCH` に合わせてクロスコンパイルします。
+`platforms` に `linux/arm64` を含めると、別の job（`build-arm64`）が arm64 を build して `<タグ>-arm64` に push し、digest を確かめます。
+publish の job は amd64 を `<タグ>-amd64` に push して確かめてから、2 つを 1 つの manifest list（`<タグ>`）にまとめます。smoke と Trivy は amd64 だけです。
+
+### arm64 のビルド
+
+| リポジトリ | runner | 備考 |
+|---|---|---|
+| public | GitHub の `ubuntu-24.04-arm`（無料） | ネイティブ |
+| private | `ubuntu-latest` + QEMU | 既定。Dockerfile の build 段を `FROM --platform=$BUILDPLATFORM` にして、Rust は `TARGETARCH` に合わせてクロスコンパイルすれば速い |
+| private で `arm64_on_oci: true` | OCI の self-hosted runner `oci-arm64` | ネイティブ。QEMU では遅すぎる Dockerfile（RSSHub-private など、build 段も arm64 で動かすもの）向け |
+
+`oci-arm64` は OCI の k3s の actions-runner-controller（Application `oci-arc-controller`・`oci-arc-runners`）が、job が来たときだけ作る runner です。
+
+- **同時に動くのは 1 つだけです（`maxRunners: 1`）。** ほかの job は GitHub 側で待ち行列になり、前の job が終わると順に動きます。
+  待ちの時間は job の `timeout-minutes`（120 分）に含まれません。GitHub は 24 時間待っても runner が付かない job を取り消します。
+- runner に docker daemon はありません。build は同じクラスタの rootless の buildkitd（Application `oci-buildkit`、namespace `buildkit`）に
+  `docker buildx` の remote driver で頼み、buildkitd が Harbor に直接 push します（ノードの tailnet から届くので、Tailscale の一時端末は作りません）。
+  キャッシュは buildkitd の PVC に残り、15GB を超えると古いものから消えます。
+- ノードは 1 OCPU なので、buildkitd の CPU は 0.75 コアまで、メモリは 3.5GiB までです。ほかのアプリと同じノードで動くので、重い build の間は少し遅くなります。
+- runner の登録は GitHub App（Organization の Self-hosted runners の読み書きだけ）で行います。App ID（6096850）と installation ID（190004002）は [arc-github-app.yaml](../manifests/platform/secrets/external-secrets/oci/arc-github-app.yaml) に書き、秘密鍵だけを ESC の `arc.github_app_private_key` に置きます。
+- Organization の Default の runner group は public のリポジトリに使わせない設定（既定）のままにします。self-hosted runner は fork からの PR でコードを実行されうるためです。
 
 Rust のリポジトリは [rust-verify.yml](../.github/workflows/rust-verify.yml) も呼びます。fmt、clippy、cargo-audit のどれかに指摘があると失敗し、
 publish はその成功を待ちます。ビルドに含まれない crate への指摘は、理由を添えて各リポジトリの `.cargo/audit.toml` で除外します。

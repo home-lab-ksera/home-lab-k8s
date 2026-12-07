@@ -1,0 +1,8 @@
+# arm64 のイメージを作る buildkitd と、runner（arc-runners）の通信の制限。Application oci-buildkit（docs/app-delivery.md の「arm64 のビルド」）。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - buildkitd.yaml
+  - networkpolicies.yaml
