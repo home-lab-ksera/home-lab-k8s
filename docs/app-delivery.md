@@ -60,7 +60,7 @@ publish の job は amd64 を `<タグ>-amd64` に push して確かめてから
   `docker buildx` の remote driver で頼み、buildkitd が Harbor に直接 push します（ノードの tailnet から届くので、Tailscale の一時端末は作りません）。
   キャッシュは buildkitd の PVC に残り、15GB を超えると古いものから消えます。
 - ノードは 1 OCPU なので、buildkitd の CPU は 0.75 コアまで、メモリは 3.5GiB までです。ほかのアプリと同じノードで動くので、重い build の間は少し遅くなります。
-- runner の登録は GitHub App（Organization の Self-hosted runners の読み書きだけ）で行います。値は ESC の `arc.github_app_id`・`arc.github_app_installation_id`・`arc.github_app_private_key` です。
+- runner の登録は GitHub App（Organization の Self-hosted runners の読み書きだけ）で行います。App ID（6096850）と installation ID（190004002）は [arc-github-app.yaml](../manifests/platform/secrets/external-secrets/oci/arc-github-app.yaml) に書き、秘密鍵だけを ESC の `arc.github_app_private_key` に置きます。
 - Organization の Default の runner group は public のリポジトリに使わせない設定（既定）のままにします。self-hosted runner は fork からの PR でコードを実行されうるためです。
 
 Rust のリポジトリは [rust-verify.yml](../.github/workflows/rust-verify.yml) も呼びます。fmt、clippy、cargo-audit のどれかに指摘があると失敗し、
