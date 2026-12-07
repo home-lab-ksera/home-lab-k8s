@@ -120,9 +120,26 @@ workflow は `policy_file` スコープだけの OAuth クライアントを使�
 OCI の k3s の Gateway `public`（[oci/access/public](../manifests/oci/access/public/gateway.yaml)）が、`blog.qroksera.com` だけを受けます。
 
 - Cloudflare のプロキシを通します。Cloudflare のレコードは external-dns（Application `oci-external-dns`）が HTTPRoute から作ります（upsert-only なので、ほかのレコードは消しません）
-- data plane の Service は `externalIPs` に oci-k8s-1 の private IP を付け、Cilium がノードの 80 / 443 で受けます。宛先は oci-k8s-1 の公開 IP です
-- OCI の security list（`always-free-public-security`）は、80 / 443 を Cloudflare の IP の範囲からだけ受けます。SSH の 22 は開けていません（tailnet から入る）。security list は Git の外です
-- 証明書は OCI の cert-manager の `blog-public`（Let's Encrypt）。Cloudflare の SSL の設定が Flexible でも Full でも動くよう、80 でもリダイレクトせずに返します
+- data plane の Service は `externalIPs` に oci-k8s-1 の private IP を付け、Cilium がノードの 443 で受けます。宛先は oci-k8s-1 の公開 IP です
+- OCI の security list（`always-free-public-security`）と host firewall は、443 を Cloudflare の IP の範囲からだけ受けます。80 と SSH の 22 は開けていません（SSH は tailnet から入る）。security list は Git の外です
+- 証明書は OCI の cert-manager の `blog-public`（Let's Encrypt）。Cloudflare の SSL の設定は **Full (strict)** で、Cloudflare から origin までも検証付きの TLS です
+
+### Cloudflare 以外からの接続を断る（Authenticated Origin Pulls）
+
+Cloudflare は origin に接続するとき、ホスト名ごとに登録したクライアント証明書を出します（Authenticated Origin Pulls の per-hostname）。
+Gateway `public` は `tls.frontend` でその証明書を必須にし（`AllowValidOnly`）、持たない接続を TLS の段階で断ります。
+IP の範囲だけで絞る場合と違い、ほかの Cloudflare の利用者が自分のゾーンからこの origin に向けても通りません。
+
+| もの | 場所 |
+|---|---|
+| CA の証明書（自作、2036-12 まで。秘密鍵は残していない） | ConfigMap `nginx-gateway/cloudflare-origin-pull-ca`（[gateway.yaml](../manifests/oci/access/public/gateway.yaml)） |
+| クライアント証明書と秘密鍵 | Cloudflare だけ（`blog.qroksera.com` などのホスト名に関連付け） |
+| Cloudflare の設定 | SSL/TLS が Full (strict)。Authenticated Origin Pulls の per-hostname が有効 |
+
+公開する名前を足したら、Cloudflare の per-hostname の設定にもその名前を足します（同じ証明書を使える）。足さないと、その名前は origin で断られます。
+証明書を替えるときは、新しい CA とクライアント証明書を作り、Cloudflare に新しい証明書を登録して名前に関連付けたあと、ConfigMap を新しい CA に替えます
+（入れ替えの間は、ConfigMap に新旧の CA を並べておけば切れません）。手順の API は Cloudflare の
+[Per-hostname authenticated origin pull](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/set-up/per-hostname/) です。
 
 ## URL を足す
 

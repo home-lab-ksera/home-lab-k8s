@@ -51,7 +51,7 @@ spec:
           port: 80
           weight: 1
 ---
-# インターネット向け（OCI の Gateway public、docs/oci.md）。80 と 443 の両方で返す。
+# インターネット向け（OCI の Gateway public、docs/oci.md）。443 だけ（Cloudflare の SSL は Full (strict)）。
 # external-dns が Cloudflare に blog.qroksera.com（プロキシあり）を作る。宛先は oci-k8s-1 の公開 IP。
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

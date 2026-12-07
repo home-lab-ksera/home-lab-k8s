@@ -89,7 +89,7 @@ Cilium の host firewall（`hostFirewall.enabled: true`、OCI だけ）で、ノ
 - クラスタの中（Pod、`fromEntities: cluster`）
 - 同じサブネット（`10.20.1.0/24`。ノード同士の API・kubelet・VXLAN・health）と tailnet（`100.64.0.0/10`）
 - tailscaled の UDP 41641
-- Cloudflare の IPv4 の範囲からの 80 / 443（公開の Gateway。security list と同じ範囲）
+- Cloudflare の IPv4 の範囲からの 443（公開の Gateway。security list と同じ範囲）
 
 Cloudflare の範囲は、host firewall と OCI の security list に直接書いています。Cloudflare が範囲を変えたら（<https://www.cloudflare.com/ips-v4>）、両方を直します。
 

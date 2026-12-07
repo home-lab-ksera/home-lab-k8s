@@ -1,7 +1,8 @@
-# インターネット向けの Gateway（docs/oci.md）。今は blog.qroksera.com だけ。
-# Cloudflare のプロキシを通し、OCI の security list で 80 / 443 を Cloudflare の IP の範囲からだけ受ける。
-# data plane の Service は externalIPs に A1 の 1 台目（oci-k8s-1、公開 IP 161.33.205.47）の private IP を付け、Cilium がノードの 80 / 443 で受ける。
-# Cloudflare の SSL の設定（Flexible なら 80、Full なら 443 で origin に来る）に関わらず動くよう、80 でもリダイレクトせずに返す。
+# インターネット向けの Gateway（docs/oci.md）。blog.qroksera.com を受ける。
+# Cloudflare のプロキシを通し、OCI の security list と host firewall で 443 を Cloudflare の IP の範囲からだけ受ける。
+# Cloudflare の SSL は Full (strict)、origin への接続には Authenticated Origin Pulls（ホスト名ごと）のクライアント証明書が付く。
+# Gateway はその証明書（下の CA が発行）を持たない接続を TLS の段階で拒否する（tls.frontend）。80 は受けない。
+# data plane の Service は externalIPs に A1 の 1 台目（oci-k8s-1、公開 IP 161.33.205.47）の private IP を付け、Cilium がノードの 443 で受ける。
 apiVersion: gateway.nginx.org/v1alpha2
 kind: NginxProxy
 metadata:
@@ -29,22 +30,21 @@ metadata:
     external-dns.kubernetes.io/target: 161.33.205.47
 spec:
   gatewayClassName: nginx
+  tls:
+    frontend:
+      default:
+        validation:
+          mode: AllowValidOnly
+          caCertificateRefs:
+            - kind: ConfigMap
+              group: ""
+              name: cloudflare-origin-pull-ca
   infrastructure:
     parametersRef:
       group: gateway.nginx.org
       kind: NginxProxy
       name: public
   listeners:
-    - name: http
-      port: 80
-      protocol: HTTP
-      hostname: blog.qroksera.com
-      allowedRoutes:
-        namespaces:
-          from: Selector
-          selector:
-            matchLabels:
-              kubernetes.io/metadata.name: sandbox
     - name: https
       port: 443
       protocol: HTTPS
@@ -62,3 +62,24 @@ spec:
           selector:
             matchLabels:
               kubernetes.io/metadata.name: sandbox
+---
+# Cloudflare の Authenticated Origin Pulls のクライアント証明書を発行した CA（自作、2036-12 まで）。
+# CA の秘密鍵は残していない。替えるときは CA とクライアント証明書を作り直し、クライアント証明書を Cloudflare に登録し直す（docs/access.md）。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudflare-origin-pull-ca
+  namespace: nginx-gateway
+data:
+  ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    MIIBqTCCAU+gAwIBAgIUSvSW71YpmyxiOHUbyDhVl7F/JNMwCgYIKoZIzj0EAwIw
+    IjEgMB4GA1UEAwwXaG9tZS1sYWIgb3JpZ2luLXB1bGwgQ0EwHhcNMjYxMjA3MDA0
+    ODM1WhcNMzYxMjA0MDA0ODM1WjAiMSAwHgYDVQQDDBdob21lLWxhYiBvcmlnaW4t
+    cHVsbCBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABLKXNaGEaNCV7aLG8UNk
+    9qTL9BaeqCCAFpazUaOhCUW7FPEHJ12hBA6VpSoGbH8U10pIawNEfjulBUrwiIhB
+    vGWjYzBhMB0GA1UdDgQWBBQ9y/D+9pXMBHVZSWMbutU3vwipjjAfBgNVHSMEGDAW
+    gBQ9y/D+9pXMBHVZSWMbutU3vwipjjAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB
+    /wQEAwIBBjAKBggqhkjOPQQDAgNIADBFAiEAiSk+JgPRvc0kb+Nq5wEqKhQsiTkm
+    O1HUTFZKGH3lG80CIHOBhM/uRtpudqaZEnx8jpod8Mv7fdiE04jzJrfuxw7m
+    -----END CERTIFICATE-----
