@@ -83,6 +83,49 @@ data:
           - target_label: site
             replacement: oci
 
+      # 外からの外形監視（blackbox-exporter.yaml）。via は経路（tailnet: 自宅の Gateway、internet: Cloudflare → 公開の Gateway）。
+      # target は URL のホスト名の先頭（名前を付けたものはそのまま）。
+      - job_name: outside-probe
+        scrape_interval: 60s
+        scrape_timeout: 15s
+        metrics_path: /probe
+        static_configs:
+          - targets:
+              - https://argocd.internal.qroksera.com/healthz
+              - https://harbor.internal.qroksera.com/api/v2.0/ping
+              - https://dashboard.internal.qroksera.com/health
+              - https://api-hub.internal.qroksera.com/health
+            labels:
+              via: tailnet
+              __param_module: http_2xx
+          - targets:
+              - 192.168.122.101
+            labels:
+              via: tailnet
+              target: split-dns
+              __param_module: dns_split
+          - targets:
+              - https://blog.qroksera.com/
+            labels:
+              via: internet
+              target: blog-public
+              __param_module: http_2xx
+        relabel_configs:
+          - source_labels: [__address__]
+            target_label: __param_target
+          - source_labels: [target, __address__]
+            regex: ';https://([^.]+)\..*'
+            target_label: target
+            replacement: $1
+          - target_label: __address__
+            replacement: blackbox-exporter.observability.svc.cluster.local:9115
+          - target_label: site
+            replacement: oci
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            action: keep
+            regex: probe_success|probe_duration_seconds|probe_http_status_code
+
       - job_name: kubernetes-pods-annotated
         kubernetes_sd_configs:
           - role: pod

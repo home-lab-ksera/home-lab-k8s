@@ -11,6 +11,7 @@ resources:
   - grafana.yaml
   - loki.yaml
   - loki-networkpolicy.yaml
+  - blackbox-exporter.yaml
 
 patches:
   # 自宅の vmagent・Alloy・Gateway から届くよう、tailnet に出す（proxy は tag:oci-svc）。
