@@ -26,6 +26,9 @@
 | Tailscale の OAuth クライアント | Operator と subnet router。tailnet 側で Split DNS を `192.168.122.101` に向ける |
 | GitHub の OAuth App | ArgoCD のログイン。callback は `https://argocd.internal.qroksera.com/api/dex/callback` |
 | GitHub の Deploy Key（書き込み可） | Image Updater がこのリポジトリへ digest を書き戻す |
+| GitHub の webhook（このリポジトリ、`push`） | ArgoCD をすぐ同期させる。secret は `argocd-secret` の `webhook.github.secret`（[GitOps](gitops.md#webhook)） |
+| GitHub App（Org、Self-hosted runners の読み書き） | OCI の arm64 の runner の登録。秘密鍵は ESC（[アプリ配布](app-delivery.md#arm64-のビルド)） |
+| Cloudflare の Authenticated Origin Pulls のクライアント証明書 | 公開の入口の mTLS（[アクセス経路](access.md#cloudflare-以外からの接続を断るauthenticated-origin-pulls)） |
 | NFS の共有 | ホストの `/mnt/k8s-storage/nfs-share`。標準のフェーズは作らない（[setup-storage.sh](../automation/host-setup/setup-storage.sh) はディスクを操作するため、対象を確認して手で実行する） |
 
 ESC に入れるキーは [Secret 管理](secrets.md#一覧) を参照してください。
