@@ -1,4 +1,4 @@
-# インターネット向けの Gateway（docs/oci.md）。blog.qroksera.com を受ける。
+# インターネット向けの Gateway（docs/oci.md）。blog.qroksera.com と argocd-webhook.qroksera.com（GitHub の webhook）を受ける。
 # Cloudflare のプロキシを通し、OCI の security list と host firewall で 443 を Cloudflare の IP の範囲からだけ受ける。
 # Cloudflare の SSL は Full (strict)、origin への接続には Authenticated Origin Pulls（ホスト名ごと）のクライアント証明書が付く。
 # Gateway はその証明書（下の CA が発行）を持たない接続を TLS の段階で拒否する（tls.frontend）。80 は受けない。
@@ -62,6 +62,21 @@ spec:
           selector:
             matchLabels:
               kubernetes.io/metadata.name: sandbox
+    # GitHub の webhook の受け口（argocd-webhook.yaml）。経路はこの namespace の HTTPRoute だけ。
+    - name: https-argocd-webhook
+      port: 443
+      protocol: HTTPS
+      hostname: argocd-webhook.qroksera.com
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            group: ""
+            name: argocd-webhook-public-tls
+            namespace: nginx-gateway
+      allowedRoutes:
+        namespaces:
+          from: Same
 ---
 # Cloudflare の Authenticated Origin Pulls のクライアント証明書を発行した CA（自作、2036-12 まで）。
 # CA の秘密鍵は残していない。替えるときは CA とクライアント証明書を作り直し、クライアント証明書を Cloudflare に登録し直す（docs/access.md）。

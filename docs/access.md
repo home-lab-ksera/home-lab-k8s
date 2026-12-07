@@ -1,7 +1,7 @@
 # アクセス経路
 
 自宅のクラスタには、Internet に公開している経路はありません。入口は共有 Gateway（`192.168.122.100`）の 1 つで、LAN か Tailscale から届きます。
-Internet に出しているのは、OCI の k3s の `blog.qroksera.com` だけです（下の「Internet への公開」）。
+Internet に出しているのは、OCI の k3s の `blog.qroksera.com` と ArgoCD の webhook の受け口だけです（下の「Internet への公開」）。
 
 ```mermaid
 flowchart LR
@@ -117,7 +117,7 @@ workflow は `policy_file` スコープだけの OAuth クライアントを使�
 
 ## Internet への公開
 
-OCI の k3s の Gateway `public`（[oci/access/public](../manifests/oci/access/public/gateway.yaml)）が、`blog.qroksera.com` だけを受けます。
+OCI の k3s の Gateway `public`（[oci/access/public](../manifests/oci/access/public/gateway.yaml)）が、`blog.qroksera.com` と、GitHub の webhook の `argocd-webhook.qroksera.com`（`POST /api/webhook` だけ。[GitOps](gitops.md#webhook)）を受けます。
 
 - Cloudflare のプロキシを通します。Cloudflare のレコードは external-dns（Application `oci-external-dns`）が HTTPRoute から作ります（upsert-only なので、ほかのレコードは消しません）
 - data plane の Service は `externalIPs` に oci-k8s-1 の private IP を付け、Cilium がノードの 443 で受けます。宛先は oci-k8s-1 の公開 IP です

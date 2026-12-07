@@ -33,7 +33,7 @@
 ## 変更の流れ
 
 1. マニフェストを編集し、[検証](validation.md) を通す。
-2. PR をマージする。ArgoCD は 5 分ごとに Git を確認して同期します（webhook はありません）。
+2. PR をマージする。GitHub の webhook で ArgoCD がすぐ同期します（下の「webhook」。届かないときは 5 分ごとの確認で同期）。
 3. Application の状態と、実際の動作を確認する。
 
 ```bash
@@ -174,3 +174,28 @@ Harbor が止まっていても、ノードにイメージが残っていれば�
 ```bash
 kubectl -n argocd logs deployment/argocd-notifications-controller --since=10m
 ```
+
+## webhook
+
+`home-lab-k8s` への push（PR のマージ、Image Updater の書き戻し）は、GitHub の webhook で ArgoCD に届き、すぐ同期が始まります。
+
+```text
+GitHub → Cloudflare（argocd-webhook.qroksera.com）→ OCI の Gateway public（POST /api/webhook だけ）→ tailnet → 自宅の argocd-server:8080
+```
+
+| もの | 場所 |
+|---|---|
+| OCI の経路（listener、HTTPRoute、自宅の proxy の IP を指す EndpointSlice） | [oci/access/public](../manifests/oci/access/public/argocd-webhook.yaml) |
+| 自宅の受け口（argocd-server の 8080 を tailnet の `home-argocd-webhook` に出す） | [argocd-config/webhook-tailnet.yaml](../manifests/platform/argocd-config/webhook-tailnet.yaml) |
+| 署名の鍵（`argocd-secret` の `webhook.github.secret`。ESO が 1 度だけ生成） | [argocd-webhook-secret.yaml](../manifests/platform/secrets/external-secrets/argocd/argocd-webhook-secret.yaml) |
+| GitHub の webhook（`push` だけ、JSON、同じ鍵） | `home-lab-k8s` の Settings → Webhooks（Git の外） |
+
+- ArgoCD は署名を確かめ、合わない要求を捨てます。Internet に出ているのは `POST /api/webhook` だけで、Cloudflare のクライアント証明書（[アクセス経路](access.md#cloudflare-以外からの接続を断るauthenticated-origin-pulls)）を持たない接続は Gateway が断ります。
+- webhook が届かなくても、5 分ごとの確認（`timeout.reconciliation`）で同期します。GitHub の webhook の画面の Recent Deliveries で失敗が見えます。
+- 自宅の ArgoCD を作り直して鍵が変わったら、GitHub の webhook の secret も合わせます。
+
+```bash
+kubectl -n argocd get secret argocd-secret -o jsonpath='{.data.webhook\.github\.secret}' | base64 -d \
+  | gh api -X PATCH repos/home-lab-ksera/home-lab-k8s/hooks/<id>/config -F secret=@-
+```
+

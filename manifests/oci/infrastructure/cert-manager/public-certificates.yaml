@@ -11,3 +11,17 @@ spec:
     kind: ClusterIssuer
   dnsNames:
     - blog.qroksera.com
+---
+# GitHub の webhook の受け口（ArgoCD）。docs/gitops.md の「webhook」。
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: argocd-webhook-public
+  namespace: nginx-gateway
+spec:
+  secretName: argocd-webhook-public-tls
+  issuerRef:
+    name: letsencrypt-cloudflare
+    kind: ClusterIssuer
+  dnsNames:
+    - argocd-webhook.qroksera.com
