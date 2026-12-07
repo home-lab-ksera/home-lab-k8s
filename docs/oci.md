@@ -19,6 +19,9 @@ OCI（ap-tokyo-1）の Always Free の A1 2 台に、k3s のクラスタを置�
 - 自作のイメージは arm64 も公開しています（[アプリ配布](app-delivery.md) の `platforms`）
 - ノードは tailnet の `oci-k8s-1` / `oci-k8s-2`（`tag:oci-k8s`）。SSH と kubectl は tailnet から入ります（公開 IP の 22 は閉じています）
 - ArgoCD ではクラスタ名 `oci`、Project `oci`。Application は `oci-` で始まる名前と、destination が `oci` のアプリです（[GitOps](gitops.md#application-一覧)）
+- ノード同士でイメージを融通します（k3s の embedded registry。中身は Spegel）。対象は Harbor・docker.io・quay.io・ghcr.io・registry.k8s.io で、
+  片方のノードにあるイメージは、自宅（Harbor）や元のレジストリに届かなくてももう一方が pull できます。
+  ノードの `/etc/rancher/k3s/registries.yaml` と server の `embedded-registry: true` は `k3s-bootstrap.sh` が書きます。ノード同士は同じサブネットの 5001 と 6443 で話します
 - k3s は system-upgrade-controller が上げます。OS の再起動は kured が日曜の朝に 1 台ずつ行います（[更新](updates.md)）。server（a1-1）の再起動中の数分は、API・監視・blog が止まります
 
 ## つなぎ方
