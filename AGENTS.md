@@ -24,6 +24,7 @@
 - ExternalSecret 定義は `manifests/platform/secrets/external-secrets/` に集約する。
 - `.sh` からの `kubectl apply` はブートストラップ最小限のみ。最終状態は ArgoCD 管理に戻す。
 - `app-of-apps.yaml` や sync wave を変えたら `docs/gitops.md` の Application 一覧も更新する。
+- クラスタ間のつながり・入口・置き場所など構成を変えたら、構成図 `cluster-diagram.html`（図と下の説明カード、日付）も直す。
 
 ## 実行コマンド
 - 初期設定: `cp automation/settings.toml.example automation/settings.toml`
