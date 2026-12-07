@@ -183,6 +183,26 @@ groups:
           severity: warning
         annotations:
           summary: "外形監視の結果が届いていません。Alloy と remote write を確認してください"
+      # OCI の blackbox exporter による外からの外形監視（oci/observability/blackbox-exporter.yaml）。
+      # tailnet 経由は、自宅のメトリクスも途絶えている間（停電・回線・Wi-Fi）は HomeSiteMetricsMissing に任せて出さない。
+      # 届いているのに外から開けないなら、subnet router・Split DNS・MetalLB の広告・Tailscale の許可のどれか。
+      - alert: OutsideProbeFailed
+        expr: >-
+          (probe_success{job="outside-probe",via="tailnet"} == 0
+          unless on() absent_over_time(up{site="home",job="kube-state-metrics"}[3m]))
+          or probe_success{job="outside-probe",via="internet"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.target }} に外（OCI）から {{ $labels.via }} 経由で5分間届きません（中からの確認は EndpointProbeFailed）"
+      - alert: OutsideProbeMissing
+        expr: absent(probe_success{job="outside-probe"})
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "外からの外形監視の結果がありません。OCI の blackbox-exporter と VictoriaMetrics の scrape を確認してください"
       # cert-manager は期限の30日前に更新する。14日を切るのは更新失敗。
       - alert: EndpointCertificateExpiring
         expr: probe_ssl_earliest_cert_expiry{job="endpoint-probe",target!="kube-apiserver"} - time() < 14 * 86400

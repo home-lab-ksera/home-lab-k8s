@@ -1,0 +1,55 @@
+rule_files:
+  - ../../../manifests/platform/observability/config/alert-rules.yaml
+evaluation_interval: 1m
+tests:
+  # 自宅のメトリクスが届いていて、外から自宅の Gateway に届かない（経路の故障）。
+  - interval: 1m
+    input_series:
+      - series: 'up{site="home",job="kube-state-metrics"}'
+        values: '1x20'
+      - series: 'probe_success{job="outside-probe",via="tailnet",target="argocd"}'
+        values: '0x20'
+      - series: 'probe_success{job="outside-probe",via="internet",target="blog-public"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OutsideProbeFailed
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: outside-probe
+              via: tailnet
+              target: argocd
+            exp_annotations:
+              summary: "argocd に外（OCI）から tailnet 経由で5分間届きません（中からの確認は EndpointProbeFailed）"
+  # 自宅ごと途絶えた（Wi-Fi など）ときは HomeSiteMetricsMissing だけにする。公開の入口は自宅に関係なく見る。
+  - interval: 1m
+    input_series:
+      - series: 'up{site="home",job="kube-state-metrics"}'
+        values: '1 _x20'
+      - series: 'probe_success{job="outside-probe",via="tailnet",target="argocd"}'
+        values: '1 0x20'
+      - series: 'probe_success{job="outside-probe",via="internet",target="blog-public"}'
+        values: '1 0x20'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: OutsideProbeFailed
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: outside-probe
+              via: internet
+              target: blog-public
+            exp_annotations:
+              summary: "blog-public に外（OCI）から internet 経由で5分間届きません（中からの確認は EndpointProbeFailed）"
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: OutsideProbeMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: outside-probe
+            exp_annotations:
+              summary: "外からの外形監視の結果がありません。OCI の blackbox-exporter と VictoriaMetrics の scrape を確認してください"

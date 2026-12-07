@@ -6,7 +6,7 @@ OCI（ap-tokyo-1）の Always Free の A1 2 台に、k3s のクラスタを置�
 
 | OCI に置いているもの | 文書 |
 |---|---|
-| 監視の本体（VictoriaMetrics、vmalert、Alertmanager、Loki、Grafana） | [監視](observability.md) |
+| 監視の本体（VictoriaMetrics、vmalert、Alertmanager、Loki、Grafana）と外からの外形監視（blackbox exporter） | [監視](observability.md) |
 | rsshub、market-collector、hitomi、blog | [アプリ一覧](apps.md) |
 | Internet 向けの入口（`blog.qroksera.com`） | [アクセス経路](access.md#internet-への公開) |
 | レシピ（cooklog の DB）の月 1 回のバックアップ | [PostgreSQL](postgresql.md#レシピの-oci-へのバックアップ) |

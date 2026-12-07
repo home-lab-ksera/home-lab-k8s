@@ -13,6 +13,7 @@
 | OCI | Alertmanager | 通知の集約と送信 | なし（silence は Pod の再作成で消える） |
 | OCI | Grafana | ダッシュボード、探索 | local-path（内部 DB、SQLite） |
 | OCI | Loki | `sandbox` の Pod ログ | local-path、7 日 |
+| OCI | blackbox exporter | 外からの外形監視（下記） | なし |
 | 両方 | kube-state-metrics | Kubernetes、ArgoCD、ESO、Gateway、Certificate の状態 | なし |
 | 自宅 | vmagent | 自宅の収集（[scrape-config.yaml](../manifests/platform/observability/scrape-config.yaml)）。`site="home"` を付けて OCI に送る | 送れない間は emptyDir に 1Gi まで |
 | 自宅 | Alloy | ログの収集と転送、外形監視（`site="home"`） | local-path（送信待ち） |
@@ -36,7 +37,7 @@ OCI 側は VictoriaMetrics・Loki・Grafana を tailnet に出しています（
 | 03 ストレージ | PVC の容量、ノードのディスク |
 | 04 PostgreSQL / SQL | registry DB の統計と SQL の実行 |
 | 05 株価 / 銘柄 | market DB。指数と銘柄を選び、終値（移動平均）・出来高・直近 15 営業日・MVP 指標・組み入れ履歴を表示。下の表で指数全体の MVP 指標を一覧 |
-| 06 振り返り（7 日） | 7 日に発火したアラート（warning を含む）、再起動の上位、memory limit の使用率、ディスクの空きと満杯までの日数、ホストのメモリ・swap・PSI、Node の requests |
+| 06 振り返り（7 日） | 7 日に発火したアラート（warning を含む）、再起動の上位、memory limit の使用率、ディスクの空きと満杯までの日数、ホストのメモリ・swap・PSI、Node の requests、自宅に外から届かなかった時間と応答時間 |
 
 ダッシュボードとデータソースは [config/](../manifests/platform/observability/config/) の JSON / YAML が正本です。UI で変えても、Pod の再作成で Git の内容に戻ります。
 
@@ -94,7 +95,21 @@ Alloy が 1 分ごとに、クラスタ内から次を確認します（[config.
 - Split DNS（`192.168.122.101`）の名前解決
 - API サーバーの `/livez`（証明書の期限の取得を兼ねる）
 
-クラスタの中からの確認なので、LAN や tailnet の端末から届くか（MetalLB の広告、subnet router）は分かりません。
+クラスタの中からの確認なので、LAN や tailnet の端末から届くか（MetalLB の広告、subnet router）は分かりません。それは次の「外から」で見ます。
+
+### 外から
+
+OCI の blackbox exporter（[blackbox-exporter.yaml](../manifests/oci/observability/blackbox-exporter.yaml)）が 1 分ごとに、利用者と同じ経路で確かめます。
+対象は OCI の VictoriaMetrics の scrape 設定（job `outside-probe`）です。
+
+| `via` | 対象（`target`） | 通る経路 |
+|---|---|---|
+| `tailnet` | `argocd`、`harbor`、`dashboard`、`api-hub` の HTTPS、`split-dns`（`192.168.122.101` が Gateway の VIP を答えるか） | OCI の DNS → 自宅の Split DNS → ノードの tailnet → subnet router → MetalLB → 自宅の Gateway |
+| `internet` | `blog-public`（`https://blog.qroksera.com/`） | Cloudflare → OCI の security list・host firewall → 公開の Gateway |
+
+- 中からの確認（`EndpointProbeFailed`）が通り、外からだけ失敗するなら、経路（subnet router、Split DNS、MetalLB の広告、Tailscale の許可）の故障です。
+- `tailnet` の結果は、自宅の回線（Wi-Fi）が切れていた時間の記録を兼ねます。「06 振り返り」で 7 日の合計と応答時間を見ます。
+- 自宅のメトリクスも途絶えている間（停電・回線・Wi-Fi）は、`OutsideProbeFailed` を出さずに `HomeSiteMetricsMissing` に任せます。
 
 ## アラート
 
@@ -114,6 +129,7 @@ Alloy が 1 分ごとに、クラスタ内から次を確認します（[config.
 | | `NetworkPolicyDrops` | NetworkPolicy で拒否された通信が 15 分続く（許可の不足か想定外の通信。相手は Hubble で見る） |
 | 証明書 | `EndpointCertificateExpiring`（14 日未満）、`ControlPlaneCertificateExpiring`（45 日未満）、`KubeletServingCSRPending` | [対処](nodes.md#kubelet-の-serving-証明書) |
 | 外形 | `EndpointProbeFailed`、`EndpointProbeMissing` | 応答や名前解決の失敗が 5 分、結果の欠損が 15 分 |
+| | `OutsideProbeFailed`、`OutsideProbeMissing` | 外から（OCI）の失敗が 5 分、結果の欠損が 15 分 |
 | ホスト | `HostMetricsUnavailable`、`HostMemoryLow`、`HostSwapThrashing`、`HostCPUPressure`、`HostDiskSpaceLow` | [容量の考え方](nodes.md#容量の考え方) |
 | | `HostStorageUnavailable`、`HostStorageReadOnly`（critical）、`HostStorageSpaceLow` | NFS の実体の HDD。[HDD](nodes.md#hdd)、[戻し方](troubleshooting.md#hdd-が外れた) |
 | | `HostRebootRequired`、`HostSecurityUpdatesPending` | 7 日続く（再起動は[自動](operations.md#ホストの自動再起動)なので、見送りが続いたときだけ鳴る） |
@@ -123,7 +139,7 @@ Alloy が 1 分ごとに、クラスタ内から次を確認します（[config.
 | 資源 | `ContainerMemoryNearLimit`、`ContainerOOMKilled`、`NodeRequestsHigh` | limit の 90% を 30 分、OOMKilled、requests が allocatable の 85% を 1 時間。[リソースを見直す](operations.md#リソースを見直す) |
 | アプリ | `ApplicationQueue*`、`Camera*` | 下記 |
 
-監視していないもの: RAID の中の 2 台それぞれの状態、LAN / tailnet からの到達、HTTPRoute ごとの状態、バックアップが実際に復元できるか。
+監視していないもの: RAID の中の 2 台それぞれの状態、LAN からの到達（tailnet からは OCI が見る）、HTTPRoute ごとの状態、バックアップが実際に復元できるか。
 
 ## 通知
 
