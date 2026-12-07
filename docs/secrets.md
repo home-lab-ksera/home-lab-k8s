@@ -22,6 +22,7 @@ flowchart LR
 |---|---|---|
 | `argocd/` | `argocd-secret` に追記（argocd） | `argocd` の `client-secret`（GitHub OAuth） |
 | | `argocd-notifications-secret` に追記（argocd） | `alertmanager-slack-webhook-url` |
+| | `argocd-secret` の `webhook.github.secret`（argocd。GitHub の webhook の署名） | なし（ESO の Password generator が 1 度だけ生成） |
 | | `image-updater-git`、`image-updater-harbor`（argocd） | `image_updater.git_ssh_private_key`、`harbor.image_updater_username` / `_password` |
 | `harbor/` | `harbor-admin-secret`（harbor） | `harbor.admin_password` |
 | | `harbor-internal-secret`（harbor） | `harbor.core_secret` ほか（下記） |
@@ -36,6 +37,7 @@ flowchart LR
 | | OCI の k3s の `alertmanager-slack`、`alertmanager-heartbeat`（observability） | `alertmanager-slack-webhook-url`、`alertmanager-heartbeat-url` |
 | | OCI の k3s の `cloudflare-api-token`（cert-manager） | `dns-01`（自宅と同じ） |
 | | OCI の k3s の `application-postgresql`（sandbox）、`grafana-postgresql`（observability） | `postgresql.password` |
+| | OCI の k3s の `arc-github-app`（arc-runners。runner を登録する GitHub App。App ID と installation ID はマニフェストに書く） | `arc-github-app-private-key` |
 | `postgresql/` | `postgresql-input`（database） | `postgresql.admin_password` / `postgresql.password` |
 | | `application-postgresql`（sandbox）、`harbor-database-secret`（harbor） | `postgresql.password` |
 
