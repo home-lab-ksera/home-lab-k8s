@@ -63,7 +63,7 @@
 <body>
 <main>
   <h1>ホームラボの構成（自宅と OCI）</h1>
-  <p class="lead">自宅と OCI の 2 つのクラスタを、自宅の ArgoCD が 1 つのリポジトリから管理し、Tailscale（tailnet）でつないでいます。2026-12-06 時点。</p>
+  <p class="lead">自宅と OCI の 2 つのクラスタを、自宅の ArgoCD が 1 つのリポジトリから管理し、Tailscale（tailnet）でつないでいます。2026-12-07 時点。</p>
 
   <div class="figure">
   <svg viewBox="0 0 1400 830" role="img" aria-label="自宅と OCI の 2 つのクラスタ、利用者、外部サービス、その間のつながりの図">
@@ -80,7 +80,7 @@
 
     <rect x="350" y="16" width="300" height="74" rx="12" class="ext-box"/>
     <text x="370" y="44" class="ext-title">GitHub</text>
-    <text x="370" y="72" font-size="14.5">マニフェストの正本・CI・Renovate</text>
+    <text x="370" y="72" font-size="14.5">マニフェストの正本・CI・webhook</text>
 
     <rect x="670" y="16" width="380" height="74" rx="12" class="ext-box"/>
     <text x="690" y="44" class="ext-title">外部サービス</text>
@@ -88,7 +88,7 @@
 
     <rect x="1070" y="16" width="300" height="74" rx="12" class="ext-box"/>
     <text x="1090" y="44" class="ext-title">Internet</text>
-    <text x="1090" y="72" font-size="14.5">Cloudflare 経由で blog だけ公開</text>
+    <text x="1090" y="72" font-size="14.5">Cloudflare 経由で blog と webhook だけ</text>
 
     <!-- 上からの矢印 -->
     <path d="M180 90 V128" class="arrow" marker-end="url(#m-muted)"/>
@@ -96,7 +96,7 @@
     <path d="M500 90 V128" class="arrow" marker-end="url(#m-muted)"/>
     <text x="510" y="116" font-size="13" class="muted">Git を同期</text>
     <path d="M1220 90 V128" class="arrow-pub" marker-end="url(#m-pub)"/>
-    <text x="1230" y="116" font-size="13" class="muted">80 / 443</text>
+    <text x="1230" y="116" font-size="13" class="muted">443（mTLS）</text>
 
     <!-- 自宅 -->
     <rect x="30" y="130" width="600" height="640" rx="16" class="home-box"/>
@@ -159,13 +159,13 @@
     <text x="808" y="228" class="g-oci">入口</text>
     <text x="808" y="256" font-size="14.5">Gateway（tailnet 向け）</text>
     <text x="808" y="280" font-size="14.5">Gateway（Internet 向け）</text>
-    <text x="808" y="304" font-size="13" class="muted">Cloudflare の範囲からだけ</text>
+    <text x="808" y="304" font-size="13" class="muted">Cloudflare の証明書がある接続だけ</text>
 
     <rect x="1075" y="200" width="275" height="118" rx="10" class="grp"/>
     <text x="1093" y="228" class="g-oci">基盤</text>
     <text x="1093" y="256" font-size="14.5">cert-manager・external-dns</text>
     <text x="1093" y="280" font-size="14.5">ESO・Tailscale operator</text>
-    <text x="1093" y="304" font-size="14.5">k3s の更新・kured</text>
+    <text x="1093" y="304" font-size="14.5">arm64 の CI runner・buildkit</text>
 
     <rect x="790" y="340" width="560" height="150" rx="10" class="grp"/>
     <text x="808" y="368" class="g-oci">アプリ</text>
@@ -185,7 +185,7 @@
     <text x="808" y="566" font-size="14.5">VictoriaMetrics・vmalert</text>
     <text x="808" y="590" font-size="14.5">Alertmanager → Slack</text>
     <text x="808" y="614" font-size="14.5">Loki・Grafana</text>
-    <text x="808" y="638" font-size="13" class="muted">両クラスタの分を集める</text>
+    <text x="808" y="638" font-size="13" class="muted">両クラスタの分と、外からの確認</text>
 
     <rect x="1075" y="512" width="275" height="140" rx="10" class="grp"/>
     <text x="1093" y="540" class="g-oci">OCI のサービス</text>
@@ -226,6 +226,11 @@
     <circle cx="668" cy="582" r="10" class="badge"/><text x="668" y="587" text-anchor="middle" class="badge-text">4</text>
     <text x="684" y="587" class="lbl">監視</text>
 
+    <path d="M790 500 H632" class="arrow-net" marker-end="url(#m-net)"/>
+    <rect x="652" y="478" width="96" height="44" rx="10" class="pill"/>
+    <circle cx="668" cy="500" r="10" class="badge"/><text x="668" y="505" text-anchor="middle" class="badge-text">6</text>
+    <text x="684" y="505" class="lbl">webhook</text>
+
     <path d="M790 711 H612" class="arrow-net" marker-end="url(#m-net)"/>
     <rect x="652" y="689" width="96" height="44" rx="10" class="pill"/>
     <circle cx="668" cy="711" r="10" class="badge"/><text x="668" y="716" text-anchor="middle" class="badge-text">5</text>
@@ -234,7 +239,7 @@
     <!-- 凡例 -->
     <g font-size="14">
       <line x1="30" y1="805" x2="66" y2="805" class="arrow-net"/><text x="76" y="810">tailnet の通信（番号は下の表）</text>
-      <line x1="330" y1="805" x2="366" y2="805" class="arrow-pub"/><text x="376" y="810">Internet からの公開（blog だけ）</text>
+      <line x1="330" y1="805" x2="366" y2="805" class="arrow-pub"/><text x="376" y="810">Internet からの公開（blog と webhook）</text>
       <line x1="640" y1="805" x2="676" y2="805" class="arrow"/><text x="686" y="810">LAN・tailnet・GitHub から</text>
     </g>
   </svg>
@@ -248,7 +253,8 @@
         <li><span class="num">2</span>OCI のアプリ → 自宅の PostgreSQL・api-hub</li>
         <li><span class="num">3</span>自宅の共有 Gateway → OCI の rsshub・blog（自宅の URL からも届く）</li>
         <li><span class="num">4</span>自宅の vmagent・Alloy → OCI の VictoriaMetrics・Loki</li>
-        <li><span class="num">5</span>OCI のノード → 自宅の Harbor</li>
+        <li><span class="num">5</span>OCI のノード → 自宅の Harbor（取ったイメージはノード同士で融通: Spegel）</li>
+        <li><span class="num">6</span>OCI の公開の Gateway → 自宅の ArgoCD（GitHub の webhook。push ですぐ同期）</li>
       </ol>
     </section>
     <section class="card">
@@ -256,7 +262,8 @@
       <ul>
         <li>アプリの namespace は両方とも default-deny（相手ごとに許可）</li>
         <li>外向きは、宛先が決まっているものをドメインで絞る</li>
-        <li>OCI のノードは security list と host firewall で受信を絞る</li>
+        <li>OCI のノードは security list と host firewall で受信を絞る（Internet からは Cloudflare の 443 だけ）</li>
+        <li>公開の入口は Cloudflare のクライアント証明書（mTLS）がない接続を断る</li>
         <li>Pod Security は baseline。自宅は admission で外への公開と <code>:latest</code> を拒否</li>
         <li>ArgoCD は GitHub ログインだけ。Secret は Pulumi ESC から配る</li>
       </ul>
@@ -267,7 +274,7 @@
         <li>依存・chart・Kubernetes・k3s は Renovate。major 以外は自動マージ</li>
         <li>自宅: Kubernetes は日曜の昼に適用、ホストの再起動は日曜 13:30</li>
         <li>OCI: k3s は system-upgrade-controller、OS は kured（日曜 04:00〜06:00）</li>
-        <li>自作アプリは Actions が build し、Image Updater が配る</li>
+        <li>自作アプリは Actions が build し、Image Updater が配る。private の arm64 は OCI の runner（同時に 1 つ）で組む</li>
       </ul>
     </section>
     <section class="card">
@@ -275,7 +282,7 @@
       <ul>
         <li><strong>自宅</strong>: LAN の機器と大きなデータに縛られるもの</li>
         <li><strong>OCI</strong>: 監視・通知と、外向きのもの（RSS・株価・公開の blog）</li>
-        <li>冗長化はしない。止まったらデッドマンスイッチが外から知らせる</li>
+        <li>冗長化はしない。止まったらデッドマンスイッチが外から知らせる。自宅の URL は OCI からも外形監視する</li>
         <li>OCI は Always Free の枠の中だけで使う</li>
       </ul>
     </section>
