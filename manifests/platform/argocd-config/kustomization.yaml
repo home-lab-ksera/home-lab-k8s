@@ -6,6 +6,7 @@ namespace: argocd
 resources:
   - upstream
   - oci-cluster-egress.yaml
+  - webhook-tailnet.yaml
 
 patches:
   - path: argocd-config.yaml

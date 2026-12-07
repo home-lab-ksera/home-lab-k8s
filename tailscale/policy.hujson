@@ -74,10 +74,11 @@
 			"ip":  ["tcp:80", "tcp:443", "udp:53", "tcp:53"],
 		},
 		// OCI の k3s のアプリ（ノードの tailnet から出る）は、自宅の PostgreSQL と api-hub に届く。
+		// 8080 は ArgoCD の webhook の受け口（OCI の公開の Gateway が /api/webhook だけを中継する）。
 		{
 			"src": ["tag:oci-k8s"],
 			"dst": ["tag:home-svc"],
-			"ip":  ["tcp:5432", "tcp:3000"],
+			"ip":  ["tcp:5432", "tcp:3000", "tcp:8080"],
 		},
 		// 管理者は OCI のノードに SSH と kubectl で入る（公開 IP の SSH は閉じる）。
 		{
