@@ -1,0 +1,19 @@
+# GitHub の webhook の受け口（docs/gitops.md の「webhook」）。GitHub → Cloudflare → OCI の公開の Gateway → tailnet → ここ。
+# argocd-server の HTTP（8080）を tailnet に出し（home-argocd-webhook、tag:home-svc）、OCI の Gateway が /api/webhook だけを中継する。
+# Tailscale の許可は tag:oci-k8s → tag:home-svc の 8080 だけ（tailscale/policy.hujson）。
+apiVersion: v1
+kind: Service
+metadata:
+  name: argocd-server-webhook
+  namespace: argocd
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: home-argocd-webhook
+    tailscale.com/tags: tag:home-svc
+spec:
+  selector:
+    app.kubernetes.io/name: argocd-server
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
