@@ -200,6 +200,8 @@ spec:
     - oci://ghcr.io/nginx/charts/nginx-gateway-fabric
     - https://kubernetes-sigs.github.io/external-dns/
     - https://kubereboot.github.io/charts
+    - oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller
+    - oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set
   destinations:
     - name: oci
       namespace: "*"

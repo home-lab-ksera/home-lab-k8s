@@ -122,6 +122,9 @@ API には egress の Service `argocd/oci-k8s-api`（Tailscale）を通って届
 | 3 | oci-system-upgrade | oci | `oci/platform/system-upgrade`（system-upgrade-controller と k3s の Plan） | system-upgrade |
 | 5 | oci-kured | oci | Helm `kured`（ノードの OS の再起動。日曜 04:00〜06:00 JST に 1 台ずつ drain して再起動） | kube-system |
 | 3 | oci-cooklog-backup | oci | `oci/platform/cooklog-backup`（レシピの DB を月 1 回 Object Storage へ） | sandbox |
+| 4 | oci-arc-controller | oci | Helm `gha-runner-scale-set-controller`（GitHub Actions の runner の controller。release 名 `arc`） | arc-systems |
+| 5 | oci-arc-runners | oci | Helm `gha-runner-scale-set`（Org の runner `oci-arm64`。同時に 1 つ） | arc-runners |
+| 4 | oci-buildkit | oci | `oci/platform/buildkit`（rootless の buildkitd と、runner・buildkitd の通信の制限） | buildkit |
 | 4 | oci-home-services | oci | `oci/platform/home-services`（自宅の PostgreSQL・api-hub を同じ名前で使う Service と、DB の接続情報） | sandbox |
 
 Source の列は `manifests/` からの相対パスです。定義は [bootstrap/applications/](../manifests/bootstrap/applications/) にあり、Helm chart の版もそこに書いてあります。

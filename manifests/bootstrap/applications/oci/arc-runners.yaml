@@ -1,0 +1,72 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: oci-arc-runners
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: oci
+  # Org の self-hosted runner `oci-arm64`（docs/app-delivery.md の「arm64 のビルド」）。private のアプリの arm64 のイメージを作る。
+  # 同時に動く runner は 1 つだけ（maxRunners: 1）。ほかの job は GitHub 側で待ち行列になる。
+  # runner に docker daemon は無く、ビルドは同じクラスタの buildkitd（oci-buildkit）に頼む（publish-harbor.yml の build-arm64）。
+  # runner は使うときだけ作られ（minRunners: 0）、job が終わると消える。
+  source:
+    repoURL: oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set
+    targetRevision: 0.15.1
+    chart: gha-runner-scale-set
+    helm:
+      releaseName: oci-arm64
+      values: |
+        githubConfigUrl: https://github.com/home-lab-ksera
+        # GitHub App（Self-hosted runners の読み書き）。oci-secrets の arc-github-app（ESC の arc.*）。
+        githubConfigSecret: arc-github-app
+        runnerScaleSetName: oci-arm64
+        minRunners: 0
+        maxRunners: 1
+        controllerServiceAccount:
+          namespace: arc-systems
+          name: arc-gha-rs-controller
+        template:
+          metadata:
+            labels:
+              app.kubernetes.io/name: oci-arm64-runner
+          spec:
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 1001
+              runAsGroup: 1001
+              seccompProfile:
+                type: RuntimeDefault
+            containers:
+              - name: runner
+                image: ghcr.io/actions/actions-runner:2.338.2
+                command: ["/home/runner/run.sh"]
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  capabilities:
+                    drop: [ALL]
+                resources:
+                  requests:
+                    cpu: 50m
+                    memory: 128Mi
+                  limits:
+                    memory: 768Mi
+  destination:
+    name: oci
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    # controller の CRD（oci-arc-controller）と Secret（oci-secrets）が入るまで再試行する。
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

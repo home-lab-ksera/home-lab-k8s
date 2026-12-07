@@ -1,0 +1,38 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: oci-arc-controller
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  project: oci
+  # GitHub Actions の self-hosted runner（arm64）の controller（docs/app-delivery.md の「arm64 のビルド」）。
+  # runner の scale set は oci-arc-runners。release 名 arc で ServiceAccount は arc-gha-rs-controller になる。
+  source:
+    repoURL: oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller
+    targetRevision: 0.15.1
+    chart: gha-runner-scale-set-controller
+    helm:
+      releaseName: arc
+      values: |
+        flags:
+          logLevel: info
+        resources:
+          requests:
+            cpu: 10m
+            memory: 48Mi
+          limits:
+            memory: 192Mi
+  destination:
+    name: oci
+    namespace: arc-systems
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
