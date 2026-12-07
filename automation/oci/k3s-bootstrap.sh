@@ -61,10 +61,23 @@ private_ip() {
   ssh_node "$1" "ip -4 -o addr show scope global | awk '\$2 !~ /tailscale|cilium/ { sub(\"/.*\", \"\", \$4); print \$4; exit }'"
 }
 
+# ノード同士でイメージを融通する（k3s の embedded registry、Spegel）。片方のノードにあるイメージは、もう一方が
+# 元のレジストリ（自宅の Harbor など）に届かなくても pull できる。項目を書いたレジストリだけが対象（空の項目は「元の場所 + ノード同士」）。
+REGISTRIES=$(cat <<'YAML'
+mirrors:
+  harbor.internal.qroksera.com:
+  docker.io:
+  quay.io:
+  ghcr.io:
+  registry.k8s.io:
+YAML
+)
+
 install_k3s() {
   local host=$1 role=$2 config=$3 service=k3s
   [[ $role == agent ]] && service=k3s-agent
   ssh_node "$host" "sudo install -d -m 0755 /etc/rancher/k3s && sudo tee /etc/rancher/k3s/config.yaml >/dev/null" <<<"$config"
+  ssh_node "$host" "sudo tee /etc/rancher/k3s/registries.yaml >/dev/null" <<<"$REGISTRIES"
   ssh_node "$host" "test \"\$(k3s --version 2>/dev/null | awk 'NR==1 { print \$3 }')\" = '$K3S_VERSION' && sudo systemctl is-active --quiet $service" \
     && { echo "$host: k3s $K3S_VERSION は入っている（設定だけ反映して再起動）"; ssh_node "$host" "sudo systemctl restart $service"; return; }
   ssh_node "$host" "curl -sfL https://get.k3s.io | sudo INSTALL_K3S_VERSION='$K3S_VERSION' INSTALL_K3S_EXEC='$role' sh -"
@@ -94,6 +107,7 @@ disable:
   - traefik
   - servicelb
 secrets-encryption: true
+embedded-registry: true
 CONFIG
 )"
 token="$(ssh_node "$SERVER" 'sudo cat /var/lib/rancher/k3s/server/node-token')"
