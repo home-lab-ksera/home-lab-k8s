@@ -237,6 +237,9 @@ spec:
         - name: database-ca
           mountPath: /etc/postgresql
           readOnly: true
+        # アップロードされた PDF を api-hub へ送る前に書く（MAX_UPLOAD_BYTES の既定 512MiB を 2 件分）。
+        - name: tmp
+          mountPath: /tmp
         ports:
         - containerPort: 3000
         readinessProbe:
@@ -256,6 +259,9 @@ spec:
           items:
             - key: ca.crt
               path: ca.crt
+      - name: tmp
+        emptyDir:
+          sizeLimit: 1Gi
 ---
 apiVersion: apps/v1
 kind: Deployment
