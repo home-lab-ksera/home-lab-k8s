@@ -57,10 +57,14 @@ groups:
           severity: warning
         annotations:
           summary: "Node {{ $labels.node }} のルートディスク容量を収集できません"
+      # 減り方の予測は、空きが 4 割を切ってからだけ見る。上限のあるキャッシュ（buildkit など）が
+      # 埋まっていく途中は減り方が急でも、上限で止まるので鳴らさない。
       - alert: KubernetesNodeDiskFillingUp
         expr: >-
           predict_linear((max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"})
           - max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"}))[3d:30m], 14 * 86400) < 0
+          and on(node) (max by(node) (container_fs_usage_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"})
+          / (max by(node) (container_fs_limit_bytes{job="kubelet-node-filesystem",id="/",device=~"/dev/(vda1|sda1)"}) > 0) > 0.6)
         for: 6h
         labels:
           severity: warning
@@ -160,6 +164,8 @@ groups:
       - alert: HostDiskFillingUp
         expr: >-
           predict_linear(node_filesystem_avail_bytes{job="host-node",mountpoint=~"/|/mnt/k8s-storage"}[3d], 14 * 86400) < 0
+          and node_filesystem_avail_bytes{job="host-node",mountpoint=~"/|/mnt/k8s-storage"}
+          / node_filesystem_size_bytes{job="host-node",mountpoint=~"/|/mnt/k8s-storage"} < 0.4
         for: 6h
         labels:
           severity: warning

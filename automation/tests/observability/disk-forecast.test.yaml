@@ -25,11 +25,13 @@ tests:
       # 空き 100GiB から 1 日 10GiB ずつ減る。
       - series: node_filesystem_avail_bytes{job="host-node",instance="ksera-T100",mountpoint="/mnt/k8s-storage"}
         values: 107374182400-223696213x200
-      # 空き 40GiB から 1 日 4GiB ずつ使う。
+      - series: node_filesystem_size_bytes{job="host-node",instance="ksera-T100",mountpoint="/mnt/k8s-storage"}
+        values: 214748364800+0x200
+      # 60GiB のうち 24GiB から 1 日 4GiB ずつ使う。
       - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
         values: 64424509440+0x200
       - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
-        values: 21474836480+89478485x200
+        values: 25769803776+89478485x200
     alert_rule_test:
       - eval_time: 4d
         alertname: HostDiskFillingUp
@@ -49,3 +51,23 @@ tests:
               node: worker-1
             exp_annotations:
               summary: "Node worker-1 のルートディスクが今の減り方だと 2 週間以内に埋まります。イメージや emptyDir の増え方を確認してください"
+  - name: 減り方が急でも空きが 4 割以上あれば鳴らない
+    interval: 30m
+    input_series:
+      # 200GiB のうち空き 150GiB から 1 日 10GiB ずつ減る（4 日目で空き 55%）。
+      - series: node_filesystem_avail_bytes{job="host-node",instance="ksera-T100",mountpoint="/mnt/k8s-storage"}
+        values: 161061273600-223696213x200
+      - series: node_filesystem_size_bytes{job="host-node",instance="ksera-T100",mountpoint="/mnt/k8s-storage"}
+        values: 214748364800+0x200
+      # 48GiB のうち 17GiB から 1 日 2.5GiB ずつ使う（buildkit のキャッシュが上限まで育つ途中。4 日目で 56%）。
+      - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/sda1"}
+        values: 51539607552+0x200
+      - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/sda1"}
+        values: 18253611008+55924053x200
+    alert_rule_test:
+      - eval_time: 4d
+        alertname: HostDiskFillingUp
+        exp_alerts: []
+      - eval_time: 4d
+        alertname: KubernetesNodeDiskFillingUp
+        exp_alerts: []

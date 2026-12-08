@@ -58,7 +58,7 @@ publish の job は amd64 を `<タグ>-amd64` に push して確かめてから
   待ちの時間は job の `timeout-minutes`（120 分）に含まれません。GitHub は 24 時間待っても runner が付かない job を取り消します。
 - runner に docker daemon はありません。build は同じクラスタの rootless の buildkitd（Application `oci-buildkit`、namespace `buildkit`）に
   `docker buildx` の remote driver で頼み、buildkitd が Harbor に直接 push します（ノードの tailnet から届くので、Tailscale の一時端末は作りません）。
-  キャッシュは buildkitd の PVC に残り、15GB を超えると古いものから消えます。
+  キャッシュは buildkitd の PVC に残り、10GB を超えると古いものから消えます。
 - ノードは 1 OCPU なので、buildkitd の CPU は 0.75 コアまで、メモリは 3.5GiB までです。ほかのアプリと同じノードで動くので、重い build の間は少し遅くなります。
 - runner の登録は GitHub App（Organization の Self-hosted runners の読み書きだけ）で行います。App ID（6096850）と installation ID（190004002）は [arc-github-app.yaml](../manifests/platform/secrets/external-secrets/oci/arc-github-app.yaml) に書き、秘密鍵だけを ESC の `arc-github-app-private-key` に置きます。
 - Organization の Default の runner group は public のリポジトリに使わせない設定（既定）のままにします。self-hosted runner は fork からの PR でコードを実行されうるためです。
