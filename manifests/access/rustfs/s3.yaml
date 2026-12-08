@@ -47,6 +47,10 @@ spec:
           path:
             type: PathPrefix
             value: /pdfs-saved/videos/
+        - method: GET
+          path:
+            type: PathPrefix
+            value: /pdfs-saved/uploads/
         - method: HEAD
           path:
             type: PathPrefix
@@ -55,6 +59,10 @@ spec:
           path:
             type: PathPrefix
             value: /pdfs-saved/videos/
+        - method: HEAD
+          path:
+            type: PathPrefix
+            value: /pdfs-saved/uploads/
         - method: OPTIONS
           path:
             type: PathPrefix
@@ -63,6 +71,10 @@ spec:
           path:
             type: PathPrefix
             value: /pdfs-saved/videos/
+        - method: OPTIONS
+          path:
+            type: PathPrefix
+            value: /pdfs-saved/uploads/
         - method: GET
           path:
             type: PathPrefix
