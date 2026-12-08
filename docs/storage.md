@@ -66,7 +66,7 @@ ssh ksera@192.168.10.11 'df -h /mnt/k8s-storage; du -sh /mnt/k8s-storage/nfs-sha
 |---|---|
 | S3 | クラスタ内 `rustfs-svc.rustfs.svc:9000`。外からは `s3.internal.qroksera.com` の読み取りだけ |
 | コンソール | `https://rustfs.internal.qroksera.com` |
-| bucket | `pdfs`（PDF、プレビュー、動画）、`pdfs-saved`（dashboard で「保存」したもの）、`home-camera-recordings`（録画） |
+| bucket | `pdfs`（PDF、プレビュー、動画）、`pdfs-saved`（dashboard で「保存」したもの、dashboard からアップロードした PDF（`uploads/`））、`home-camera-recordings`（録画） |
 | 認証 | Secret `rustfs-auth`（rustfs と sandbox に同じもの） |
 | 接続元 | S3 に直接つなぐのは api-hub と lifecycle Job だけ。ほかのアプリは api-hub 経由 |
 
