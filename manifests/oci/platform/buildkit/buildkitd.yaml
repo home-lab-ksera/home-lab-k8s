@@ -1,6 +1,7 @@
 # rootless の buildkitd。runner（arc-runners の oci-arm64）が docker buildx の remote driver で使い、Harbor に直接 push する
 # （Harbor にはノードの tailnet から届く。認証は runner の docker の設定が build のたびに渡す）。
-# 同時に動く runner は 1 つなので、ビルドも 1 つずつ。キャッシュは PVC に残し、15GB を超えたら古いものから消す。
+# 同時に動く runner は 1 つなので、ビルドも 1 つずつ。キャッシュは PVC に残し、10GB を超えたら古いものから消す
+# （ノードのルートディスク 48GB を、イメージ・Loki と分け合う）。
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -10,7 +11,7 @@ data:
   buildkitd.toml: |
     [worker.oci]
       gc = true
-      maxUsedSpace = "15GB"
+      maxUsedSpace = "10GB"
       minFreeSpace = "8GB"
 ---
 apiVersion: v1

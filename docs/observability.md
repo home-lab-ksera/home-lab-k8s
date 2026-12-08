@@ -122,7 +122,7 @@ OCI の blackbox exporter（[blackbox-exporter.yaml](../manifests/oci/observabil
 | | `KubernetesCronJobFailed` | 直近 6 時間に始まった Job が失敗 |
 | | `KubernetesPVCNotBound`、`KubernetesVolumeSpaceLow` / `Critical` | PVC が Pending、空き 20% / 10% 未満 |
 | | `KubernetesNodeDiskSpaceLow` / `Critical`、`KubernetesNodeDiskMetricsUnavailable` | ノードのルートディスクの空き、計測の欠損 |
-| | `KubernetesNodeDiskFillingUp`、`HostDiskFillingUp` | 3 日の減り方のままだと 14 日以内に埋まる（6 時間続く） |
+| | `KubernetesNodeDiskFillingUp`、`HostDiskFillingUp` | 空きが 4 割を切っていて、3 日の減り方のままだと 14 日以内に埋まる（6 時間続く） |
 | GitOps・基盤 | `ArgoCDApplicationOutOfSync`、`ArgoCDApplicationUnhealthy` | 15 分 / 10 分続く |
 | | `ExternalSecretNotReady`、`GatewayNotProgrammed`、`CertificateNotReady` | Ready でない |
 | | `CiliumAgentUnavailable`、`CiliumOperatorUnavailable` | Cilium の agent・operator の停止 |
