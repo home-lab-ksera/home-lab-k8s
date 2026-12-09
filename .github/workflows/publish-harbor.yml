@@ -123,10 +123,6 @@ jobs:
       if: env.EMULATE == 'true'
       uses: docker/setup-qemu-action@v4
 
-    - name: Set up Docker Buildx
-      if: env.SELF_HOSTED != 'true'
-      uses: docker/setup-buildx-action@v4
-
     - name: Connect to Tailscale with GitHub OIDC
       if: env.PUBLISH == 'true' && env.SELF_HOSTED != 'true'
       uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
@@ -153,6 +149,14 @@ jobs:
         done
         echo "::error::Cannot reach Harbor over Tailscale. Check subnet route approval and grants."
         exit 1
+
+    # arm64 は buildkit のコンテナから Harbor に push する。host の network で、上で /etc/hosts に足した Harbor の名前を
+    # 作成時に写し取らせるので、Tailscale と /etc/hosts の後に作る。
+    - name: Set up Docker Buildx
+      if: env.SELF_HOSTED != 'true'
+      uses: docker/setup-buildx-action@v4
+      with:
+        driver-opts: network=host
 
     # 公開しないとき（PR など）は build だけ確かめる。provenance を付けると manifest list になり、publish job で 1 つにまとめられない。
     - name: Build arm64 image
