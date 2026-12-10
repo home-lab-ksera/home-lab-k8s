@@ -10,7 +10,7 @@ runs:
         sudo apt-get install -y libpq-dev postgresql python3-venv jq
     - uses: jdx/mise-action@v4
       with:
-        version: 2026.12.4
+        version: 2026.12.5
     - name: Install Python dependencies
       shell: bash
       run: |
