@@ -73,7 +73,7 @@ spec:
                     operator: DoesNotExist
       containers:
         - name: buildkitd
-          image: moby/buildkit:v0.35.1-rootless
+          image: moby/buildkit:v0.35.2-rootless
           imagePullPolicy: IfNotPresent
           args:
             - --addr
