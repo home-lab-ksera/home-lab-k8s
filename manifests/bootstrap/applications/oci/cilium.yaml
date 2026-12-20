@@ -12,7 +12,7 @@ spec:
     # 初回構築の automation/oci/k3s-bootstrap.sh もこの版を読む。
     - repoURL: https://helm.cilium.io
       chart: cilium
-      targetRevision: 1.20.5
+      targetRevision: 1.20.6
       helm:
         releaseName: cilium
         valueFiles:
