@@ -786,6 +786,61 @@
           "sort": "desc"
         }
       }
+    },
+    {
+      "id": 13,
+      "title": "CPU throttling（7 日の最大）",
+      "description": "CPU limit で実行を止められた時間の割合（CFS periods のうち throttled の割合）の 7 日間の最大。5 分間隔の観測なので短い山は見えない。",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sort_desc(max by(namespace, container) (max_over_time((rate(container_cpu_cfs_throttled_periods_total{job=\"kubelet-cadvisor-throttling\",container!=\"\"}[5m]) / (rate(container_cpu_cfs_periods_total{job=\"kubelet-cadvisor-throttling\",container!=\"\"}[5m]) > 0))[7d:5m]))",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "最大 throttling 率"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "noValue": "なし"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": []
+      }
     }
   ]
 }

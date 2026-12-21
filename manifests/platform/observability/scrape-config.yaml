@@ -85,6 +85,29 @@ data:
             action: keep
             regex: 'container_fs_(limit|usage)_bytes;/;/dev/vda1'
 
+      # CPU limit による throttling。kubelet-resources の /metrics/resource には含まれないので cadvisor から集める。
+      - job_name: kubelet-cadvisor-throttling
+        scrape_interval: 60s
+        scheme: https
+        metrics_path: /metrics/cadvisor
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_node_address_InternalIP]
+            target_label: __address__
+            replacement: $1:10250
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: instance
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            action: keep
+            regex: container_cpu_cfs_(throttled_periods|periods)_total
+
       # VM を載せるホスト（ksera-T100）の node_exporter。VM サブネット側の 9100 のみ ufw で許可している。
       # メモリ・swap・PSI・CPU・ルートディスクと HDD（/mnt/k8s-storage）・再起動待ち・保留中の更新数だけを保存する。
       - job_name: host-node

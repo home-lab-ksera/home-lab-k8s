@@ -99,14 +99,27 @@ data:
             httproute: [metadata, name]
           metrics:
             - name: parent_status_condition
-              help: HTTPRoute parent status condition.
+              help: HTTPRoute parent status condition (Accepted).
               each:
                 type: Gauge
                 gauge:
                   path: [status, parents]
                   labelsFromPath:
                     controller: [controllerName]
+                    type: [conditions, "0", type]
+                    reason: [conditions, "0", reason]
                   valueFrom: [conditions, "0", status]
+            - name: parent_resolved_refs_condition
+              help: HTTPRoute parent ResolvedRefs condition.
+              each:
+                type: Gauge
+                gauge:
+                  path: [status, parents]
+                  labelsFromPath:
+                    controller: [controllerName]
+                    type: [conditions, "1", type]
+                    reason: [conditions, "1", reason]
+                  valueFrom: [conditions, "1", status]
         - groupVersionKind:
             group: cert-manager.io
             version: v1

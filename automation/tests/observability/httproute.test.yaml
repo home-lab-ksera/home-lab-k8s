@@ -1,0 +1,36 @@
+rule_files:
+  - ../../../manifests/platform/observability/config/alert-rules.yaml
+evaluation_interval: 1m
+tests:
+  - name: HTTPRoute が正常
+    interval: 1m
+    input_series:
+      - series: kube_httproute_parent_status_condition{namespace="sandbox",httproute="api-hub-internal",controller="gateway.nginx.org/nginx-gateway-controller",type="Accepted",reason="Accepted"}
+        values: 1+0x30
+      - series: kube_httproute_parent_resolved_refs_condition{namespace="sandbox",httproute="api-hub-internal",controller="gateway.nginx.org/nginx-gateway-controller",type="ResolvedRefs",reason="ResolvedRefs"}
+        values: 1+0x30
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HTTPRouteNotReady
+        exp_alerts: []
+  - name: HTTPRoute が受け入れられない
+    interval: 1m
+    input_series:
+      - series: kube_httproute_parent_status_condition{namespace="sandbox",httproute="api-hub-internal",controller="gateway.nginx.org/nginx-gateway-controller",type="Accepted",reason="Invalid"}
+        values: 0+0x30
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HTTPRouteNotReady
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: HTTPRouteNotReady
+        exp_alerts:
+          - exp_labels:
+              namespace: sandbox
+              httproute: api-hub-internal
+              controller: gateway.nginx.org/nginx-gateway-controller
+              type: Accepted
+              reason: Invalid
+              severity: warning
+            exp_annotations:
+              summary: "HTTPRoute sandbox/api-hub-internal の Accepted が True ではありません（Invalid）"
