@@ -40,7 +40,11 @@ class RecoverAfterRebootTests(unittest.TestCase):
         self.stub('virsh', f'''
 case "$1" in
   list) [[ "$*" == *--name* ]] && echo k8s-control-plane-x || echo "1 k8s-control-plane-x running";;
-  domstate) if [[ -f "$STATE_DIR/started" ]]; then echo "{state_after_start}"; else echo "shut off"; fi;;
+  domstate)
+    # systemd から動くと LANG=ja_JP.UTF-8 になる。C 以外のロケールでは日本語で返す。
+    state="shut off"
+    [[ -f "$STATE_DIR/started" ]] && state="{state_after_start}"
+    if [[ "${{LC_ALL:-}}" == C ]]; then echo "$state"; else [[ "$state" == running ]] && echo "実行中" || echo "停止"; fi;;
   start) touch "$STATE_DIR/started"; {'exit 0' if start_succeeds else 'echo "error: ドメインはすでに起動中です" >&2; exit 1'};;
 esac''')
 
