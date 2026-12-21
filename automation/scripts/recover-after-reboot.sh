@@ -21,7 +21,8 @@ require_command() {
 
 start_k8s_vms() {
   local vm_names
-  vm_names="$(virsh list --all --name | awk -v prefix="${VM_PREFIX}-" 'index($0, prefix) == 1 { print }')"
+  # systemd から動くときは LANG=ja_JP.UTF-8 なので、domstate が「実行中」などと返る。C に固定する。
+  vm_names="$(LC_ALL=C virsh list --all --name | awk -v prefix="${VM_PREFIX}-" 'index($0, prefix) == 1 { print }')"
 
   if [[ -z "$vm_names" ]]; then
     log_error "${VM_PREFIX}- で始まる VM が見つかりません"
@@ -32,7 +33,7 @@ start_k8s_vms() {
   while IFS= read -r vm_name; do
     [[ -z "$vm_name" ]] && continue
     local state
-    state="$(virsh domstate "$vm_name" | tr -d '[:space:]')"
+    state="$(LC_ALL=C virsh domstate "$vm_name" | tr -d '[:space:]')"
     if [[ "$state" == "running" ]]; then
       log_status "すでに起動済み: ${vm_name}"
       continue
@@ -40,7 +41,7 @@ start_k8s_vms() {
     # libvirt の autostart が同時に起動することがある（再起動の直後は libvirtd の起動と重なる）。
     # start が失敗しても、その時点で running なら起動済みとして扱う。
     if ! virsh start "$vm_name" >/dev/null; then
-      state="$(virsh domstate "$vm_name" | tr -d '[:space:]')"
+      state="$(LC_ALL=C virsh domstate "$vm_name" | tr -d '[:space:]')"
       if [[ "$state" != "running" ]]; then
         log_error "起動できません: ${vm_name}（状態: ${state}）"
         exit 1
@@ -94,7 +95,7 @@ wait_for_nodes_ready() {
 
 print_post_status() {
   log_status "VM 状態"
-  virsh list --all
+  LC_ALL=C virsh list --all
 
   log_status "ノード状態"
   cp_kubectl get nodes -o wide
