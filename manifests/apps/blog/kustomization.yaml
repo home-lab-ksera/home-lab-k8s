@@ -9,4 +9,4 @@ images:
   - name: harbor.internal.qroksera.com/sandbox/blog
     newTag: latest
     newName: harbor.internal.qroksera.com/sandbox/blog
-    digest: sha256:33b6c3504b7ab5f4dbe81001646dae58d77d6638a5a3fd9f74832206559e3695
+    digest: sha256:a7051442219c7a1f5134053202971beef11c31365a9f94d3431328c3c6085f64
