@@ -42,6 +42,18 @@ spec:
         - method: GET
           path:
             type: PathPrefix
+            value: /pdfs/uploads/
+        - method: HEAD
+          path:
+            type: PathPrefix
+            value: /pdfs/uploads/
+        - method: OPTIONS
+          path:
+            type: PathPrefix
+            value: /pdfs/uploads/
+        - method: GET
+          path:
+            type: PathPrefix
             value: /pdfs-saved/hitomi/
         - method: GET
           path:
