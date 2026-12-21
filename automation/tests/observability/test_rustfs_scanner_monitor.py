@@ -15,23 +15,29 @@ class ScannerMonitorTests(unittest.TestCase):
     def test_healthy_status(self):
         status = {'enabled': True, 'freshness': {'last_cycle_end_unix_secs': 1700000000},
                   'cycle_recovery': {'state': 'healthy'}}
-        body = m.metrics(status, {'lifecycle_expiry': {'delete_failed': 0}}, 1700000100.9)
+        usage = {'buckets_usage': {'pdfs': {'size': 10, 'objects_count': 2},
+                                   'pdfs-saved': {'size': 20, 'objects_count': 1}}}
+        body = m.metrics(status, {'lifecycle_expiry': {'delete_failed': 0}}, usage, 1700000100.9)
         self.assertEqual(body.splitlines(), [
             'rustfs_scanner_enabled 1',
             'rustfs_scanner_last_cycle_end_timestamp_seconds 1700000000',
             'rustfs_scanner_recovery_healthy{state="healthy"} 1',
             'rustfs_lifecycle_delete_failed 0',
-            'rustfs_scanner_monitor_last_run_timestamp_seconds 1700000100'])
+            'rustfs_scanner_monitor_last_run_timestamp_seconds 1700000100',
+            'rustfs_bucket_used_bytes{bucket="pdfs"} 10',
+            'rustfs_bucket_objects{bucket="pdfs"} 2',
+            'rustfs_bucket_used_bytes{bucket="pdfs-saved"} 20',
+            'rustfs_bucket_objects{bucket="pdfs-saved"} 1'])
 
     def test_usage_floor_failure_and_missing_fields(self):
         # 2026-11-10 に観測した停止状態。完了した走査がなく recovery が paused。
         status = {'enabled': True, 'freshness': {'last_cycle_end_unix_secs': 0},
                   'cycle_recovery': {'state': 'paused', 'classification': 'usage_floor_load_failed'}}
-        lines = m.metrics(status, {}, 1).splitlines()
+        lines = m.metrics(status, {}, {}, 1).splitlines()
         self.assertIn('rustfs_scanner_last_cycle_end_timestamp_seconds 0', lines)
         self.assertIn('rustfs_scanner_recovery_healthy{state="paused"} 0', lines)
         self.assertIn('rustfs_lifecycle_delete_failed 0', lines)
-        self.assertIn('rustfs_scanner_recovery_healthy{state="unknown"} 0', m.metrics({}, {}, 1).splitlines())
+        self.assertIn('rustfs_scanner_recovery_healthy{state="unknown"} 0', m.metrics({}, {}, {}, 1).splitlines())
 
     def test_request_is_signed_with_sigv4(self):
         captured = {}

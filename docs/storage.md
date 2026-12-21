@@ -86,10 +86,13 @@ kubectl -n rustfs logs job/rustfs-lifecycle
 ### scanner
 
 実際に消すのは RustFS の scanner です。lifecycle の設定が入っていても、scanner が止まっていると何も消えません。
-CronJob [rustfs-scanner-monitor](../manifests/platform/rustfs/scanner-monitor.yaml) が 15 分ごとに scanner の状態を読み、VictoriaMetrics に送ります。
+CronJob [rustfs-scanner-monitor](../manifests/platform/rustfs/scanner-monitor.yaml) が 15 分ごとに scanner の状態とバケットごとの使用量を読み、VictoriaMetrics に送ります。
+使用量は `rustfs_bucket_used_bytes{bucket}` と `rustfs_bucket_objects{bucket}` で、Grafana の「03 ストレージ」の「RustFS のバケット使用量」で見ます。
 
 - `RustFSScannerStalled`: 走査が 6 時間完了していない（通常は 10 分ほどで 1 周します）。
 - `RustFSScannerMonitorMissing`: 監視の CronJob 自体が値を送れていない。
+- `RustFSSavedMediaLarge`: 保存済みメディア（`pdfs-saved`）が 100GiB を超えた（warning）。保存を解除するまで減らないので、
+  dashboard の「保存済み」で不要なものを解除するか、[alert-rules.yaml](../manifests/platform/observability/config/alert-rules.yaml) の上限を見直します。
 
 `RustFSScannerStalled` が出たら状態を見ます。
 
