@@ -65,6 +65,31 @@ data:
             action: keep
             regex: 'container_fs_(limit|usage)_bytes;/;/dev/sda1'
 
+      # CPU limit による throttling。kubelet-resources の /metrics/resource には含まれないので cadvisor から集める。
+      - job_name: kubelet-cadvisor-throttling
+        scrape_interval: 60s
+        scheme: https
+        metrics_path: /metrics/cadvisor
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_node_address_InternalIP]
+            target_label: __address__
+            replacement: $1:10250
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: instance
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+          - target_label: site
+            replacement: oci
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            action: keep
+            regex: container_cpu_cfs_(throttled_periods|periods)_total
+
       # Cilium の Hubble のメトリクス（拒否・ポリシーの判定・DNS）。agent は hostNetwork なので Pod の IP はノードの IP。
       - job_name: hubble
         kubernetes_sd_configs:

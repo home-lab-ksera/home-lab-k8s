@@ -449,6 +449,17 @@ groups:
           severity: critical
         annotations:
           summary: "Gateway {{ $labels.namespace }}/{{ $labels.gateway }} が Programmed ではありません"
+      # Gateway API の条件は順序が保証されないので、type ラベルで Accepted と ResolvedRefs を見る。
+      # ResolvedRefs は parent の conditions[1] から取る（docs/observability.md）。
+      - alert: HTTPRouteNotReady
+        expr: >-
+          (kube_httproute_parent_status_condition{type="Accepted"} == 0)
+          or (kube_httproute_parent_resolved_refs_condition{type="ResolvedRefs"} == 0)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HTTPRoute {{ $labels.namespace }}/{{ $labels.httproute }} の {{ $labels.type }} が True ではありません（{{ $labels.reason }}）"
       - alert: CertificateNotReady
         expr: >-
           kube_certificate_status_condition{type="Ready"} == 0

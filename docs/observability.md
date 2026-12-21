@@ -37,7 +37,7 @@ OCI 側は VictoriaMetrics・Loki・Grafana を tailnet に出しています（
 | 03 ストレージ | PVC の容量、ノードのディスク |
 | 04 PostgreSQL / SQL | registry DB の統計と SQL の実行 |
 | 05 株価 / 銘柄 | market DB。指数と銘柄を選び、終値（移動平均）・出来高・直近 15 営業日・MVP 指標・組み入れ履歴を表示。下の表で指数全体の MVP 指標を一覧 |
-| 06 振り返り（7 日） | 7 日に発火したアラート（warning を含む）、再起動の上位、memory limit の使用率、ディスクの空きと満杯までの日数、ホストのメモリ・swap・PSI、Node の requests、自宅に外から届かなかった時間と応答時間 |
+| 06 振り返り（7 日） | 7 日に発火したアラート（warning を含む）、再起動の上位、memory limit の使用率、CPU throttling の最大、ディスクの空きと満杯までの日数、ホストのメモリ・swap・PSI、Node の requests、自宅に外から届かなかった時間と応答時間 |
 
 ダッシュボードとデータソースは [config/](../manifests/platform/observability/config/) の JSON / YAML が正本です。UI で変えても、Pod の再作成で Git の内容に戻ります。
 
@@ -64,6 +64,7 @@ kubectl -n observability port-forward svc/vmalert 8880:8880          # http://lo
 | `kube-state-metrics` | Kubernetes のオブジェクトの状態 |
 | `kubelet-volume-stats`、`kubelet-resources` | 各ノードの kubelet（10250）。PVC の容量、Pod の CPU とメモリ |
 | `kubelet-node-filesystem` | 各ノードのルートディスクの容量と使用量だけ（60 秒間隔） |
+| `kubelet-cadvisor-throttling` | 各ノードの CPU limit による throttling（CFS の periods と throttled periods、60 秒間隔） |
 | `host-node` | ホストの node_exporter（`192.168.122.1:9100`） |
 | `kubernetes-pods-annotated` | `prometheus.io/scrape` の annotation を付けた Pod |
 | `hubble` | 各ノードの Cilium の Hubble（拒否・ポリシーの判定・DNS の問い合わせ。`source` / `destination` は namespace/ワークロード名） |
@@ -71,7 +72,7 @@ kubectl -n observability port-forward svc/vmalert 8880:8880          # http://lo
 - kubelet には ServiceAccount の token で接続し、クラスタ CA で証明書を検証します（[serving 証明書](nodes.md#kubelet-の-serving-証明書) が前提）。
   権限は `nodes/metrics` の `get` だけで、`nodes/proxy` は与えていません。
 - アプリの metrics を集めるには、Pod に annotation を付け、VictoriaMetrics からの受信を [NetworkPolicy](network-policy.md#許可を足す) で許可します。
-- CPU の throttling は収集していません。
+- CPU throttling は CPU limit があるコンテナでだけ出ます。アラートは鳴らさず、「06 振り返り（7 日）」で見ます。
 
 ## ログ
 
@@ -124,7 +125,7 @@ OCI の blackbox exporter（[blackbox-exporter.yaml](../manifests/oci/observabil
 | | `KubernetesNodeDiskSpaceLow` / `Critical`、`KubernetesNodeDiskMetricsUnavailable` | ノードのルートディスクの空き、計測の欠損 |
 | | `KubernetesNodeDiskFillingUp`、`HostDiskFillingUp` | 空きが 4 割を切っていて、3 日の減り方のままだと 14 日以内に埋まる（6 時間続く） |
 | GitOps・基盤 | `ArgoCDApplicationOutOfSync`、`ArgoCDApplicationUnhealthy` | 15 分 / 10 分続く |
-| | `ExternalSecretNotReady`、`GatewayNotProgrammed`、`CertificateNotReady` | Ready でない |
+| | `ExternalSecretNotReady`、`GatewayNotProgrammed`、`HTTPRouteNotReady`、`CertificateNotReady` | Ready・Programmed・Accepted・ResolvedRefs でない |
 | | `CiliumAgentUnavailable`、`CiliumOperatorUnavailable` | Cilium の agent・operator の停止 |
 | | `NetworkPolicyDrops` | NetworkPolicy で拒否された通信が 15 分続く（許可の不足か想定外の通信。相手は Hubble で見る） |
 | 証明書 | `EndpointCertificateExpiring`（14 日未満）、`ControlPlaneCertificateExpiring`（45 日未満）、`KubeletServingCSRPending` | [対処](nodes.md#kubelet-の-serving-証明書) |
@@ -139,7 +140,10 @@ OCI の blackbox exporter（[blackbox-exporter.yaml](../manifests/oci/observabil
 | 資源 | `ContainerMemoryNearLimit`、`ContainerOOMKilled`、`NodeRequestsHigh` | limit の 90% を 30 分、OOMKilled、requests が allocatable の 85% を 1 時間。[リソースを見直す](operations.md#リソースを見直す) |
 | アプリ | `ApplicationQueue*`、`Camera*` | 下記 |
 
-監視していないもの: RAID の中の 2 台それぞれの状態、LAN からの到達（tailnet からは OCI が見る）、HTTPRoute ごとの状態、バックアップが実際に復元できるか。
+監視していないもの: RAID の中の 2 台それぞれの状態、LAN からの到達（tailnet からは OCI が見る）。
+
+HTTPRoute の状態は kube-state-metrics のカスタムリソースのメトリクスで見ます。kube-state-metrics は配列の入れ子を回せないので、
+`Accepted` は `status.parents[].conditions[0]`、`ResolvedRefs` は `conditions[1]` から取ります（NGF はこの順に並べます）。
 
 ## 通知
 
