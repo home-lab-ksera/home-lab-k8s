@@ -21,17 +21,28 @@ docker run --rm -v "$CONFIG_DIR:/config:ro" "$(workload_image loki)" \
   -config.file=/config/loki.yaml -verify-config=true
 docker run --rm -v "$CONFIG_DIR:/config:ro" "$(workload_image alloy)" \
   validate /config/config.alloy
+docker run --rm -v "$CONFIG_DIR:/config:ro" "$(workload_image alloy)" \
+  validate /config/node-logs.alloy
 # validate は部品を組み立てないため、stability.level の不足などは起動して初めて分かる。
 # マニフェストと同じ stability.level で 10 秒起動し、組み立てのエラーで落とす。
 # Kubernetes の discovery はクラスタの外では作れないので除く。
 stability="$(sed -n 's/^ *- --stability\.level=\([a-z-]*\)$/\1/p' "$ROOT_DIR/manifests/platform/observability/alloy.yaml")"
 alloy_container="$(docker run --detach -v "$CONFIG_DIR:/config:ro" "$(workload_image alloy)" \
   run /config/config.alloy --storage.path=/tmp/alloy ${stability:+"--stability.level=$stability"})"
+node_stability="$(sed -n 's/^ *- --stability\.level=\([a-z-]*\)$/\1/p' "$ROOT_DIR/manifests/platform/observability/node-logs.yaml")"
+node_container="$(docker run --detach -e NODE_NAME=test-node -e CLUSTER_NAME=home-lab -e LOKI_URL=http://localhost:3100 \
+  -v "$CONFIG_DIR:/config:ro" "$(workload_image alloy)" \
+  run /config/node-logs.alloy --storage.path=/tmp/alloy ${node_stability:+"--stability.level=$node_stability"})"
 sleep 10
 alloy_log="$(docker logs "$alloy_container" 2>&1)"
-docker rm --force "$alloy_container" >/dev/null
+node_log="$(docker logs "$node_container" 2>&1)"
+docker rm --force "$alloy_container" "$node_container" >/dev/null
 if grep 'failed to evaluate config' <<<"$alloy_log" | grep -v 'in-cluster configuration'; then
   echo 'Alloy の設定の組み立てに失敗しました' >&2
+  exit 1
+fi
+if grep 'failed to evaluate config' <<<"$node_log"; then
+  echo 'Alloy（ノードのログ）の設定の組み立てに失敗しました' >&2
   exit 1
 fi
 alertmanager=(docker run --rm --entrypoint amtool -v "$CONFIG_DIR:/config:ro" "$(workload_image alertmanager)")

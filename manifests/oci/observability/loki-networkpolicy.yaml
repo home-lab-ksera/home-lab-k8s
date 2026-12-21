@@ -15,6 +15,9 @@ spec:
     - podSelector:
         matchLabels:
           app.kubernetes.io/name: grafana
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: alloy-node
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: tailscale

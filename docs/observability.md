@@ -82,8 +82,19 @@ Alloy が Kubernetes の API 経由で **`sandbox` の Pod のログだけ** を
 {namespace="sandbox", container="api-hub"}
 ```
 
+ノードの journald と API サーバーの監査ログは、DaemonSet の `alloy-node`（[node-logs.alloy](../manifests/platform/observability/config/node-logs.alloy)）が各ノードのファイルから直接集めます。
+自宅と OCI のノードで動き、`cluster` は自宅が `home-lab`、OCI が `oci-k3s` です。
+
+```logql
+{job="journal", cluster="home-lab", node="k8s-control-plane"}
+{job="journal", cluster="home-lab", node="k8s-control-plane", unit="kubelet.service"}
+{job="apiserver-audit", cluster="home-lab"}
+```
+
+- journald は `node`・`unit`・`priority` のラベルが付きます。起動時に読むのは直近 1 時間で、それより前は Loki の保持で消えます。
+- 監査ログは自宅の control-plane の `/var/log/kubernetes/audit/*.log` だけです（[Secret の暗号化と監査ログ](nodes.md#secret-の暗号化と監査ログ)）。
+  2 日以上更新のない回転済みのファイルは読みません。OCI の k3s は監査ログをファイルに出していないので、journald だけです。
 - 基盤の Pod（ArgoCD、Harbor、監視、kube-system など）のログは `kubectl logs` で見ます。
-- ノードの journald、API サーバーの監査ログは集めていません。
 - 「02 アプリ・ログ」は、[workload-rules.yaml](../manifests/platform/observability/config/workload-rules.yaml) が記録する
   「Pod がどのアプリに属するか」を使ってログをまとめます。CronJob は CronJob 名、ほかは Pod の `app.kubernetes.io/name` → `app` → 所有者名の順です。
   消えた Pod のログも、保持期間内なら選べます。
