@@ -1,0 +1,31 @@
+rule_files:
+  - ../../../manifests/platform/observability/config/alert-rules.yaml
+evaluation_interval: 1m
+tests:
+  - name: 保存済みメディアが上限以下
+    interval: 1m
+    input_series:
+      - series: 'rustfs_bucket_used_bytes{bucket="pdfs-saved"}'
+        values: '107374182400+0x120'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: RustFSSavedMediaLarge
+        exp_alerts: []
+  - name: 保存済みメディアが 100GiB を超える
+    interval: 1m
+    input_series:
+      - series: 'rustfs_bucket_used_bytes{bucket="pdfs-saved"}'
+        values: '107374182401+0x120'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: RustFSSavedMediaLarge
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: RustFSSavedMediaLarge
+        exp_alerts:
+          - exp_labels:
+              bucket: pdfs-saved
+              namespace: rustfs
+              severity: warning
+            exp_annotations:
+              summary: "保存済みメディア（pdfs-saved）が 100GiB を超えました。dashboard の「保存済み」で不要なものを解除するか、上限を見直してください"

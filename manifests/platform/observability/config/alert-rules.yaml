@@ -541,6 +541,15 @@ groups:
           namespace: rustfs
         annotations:
           summary: "RustFS scannerの監視Jobが1時間以上メトリクスを送信していません。rustfs-scanner-monitor CronJobを確認してください"
+      # pdfs-saved は保存を解除するまで減らない。容量の見通しを立てるため、100GiB を超えたら知らせる。
+      - alert: RustFSSavedMediaLarge
+        expr: rustfs_bucket_used_bytes{bucket="pdfs-saved"} > 100 * 1024^3
+        for: 1h
+        labels:
+          severity: warning
+          namespace: rustfs
+        annotations:
+          summary: "保存済みメディア（pdfs-saved）が 100GiB を超えました。dashboard の「保存済み」で不要なものを解除するか、上限を見直してください"
   # 資源の見直しが要るもの。すべて warning で、毎朝 09:00 にまとめて Slack へ届く（alertmanager.yaml）。
   - name: home-lab-resources
     interval: 1m

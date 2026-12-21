@@ -40,7 +40,7 @@ def signed_get(path, access_key, secret_key, now=None):
         return json.loads(res.read())
 
 
-def metrics(status, expiry, now):
+def metrics(status, expiry, usage, now):
     recovery = (status.get('cycle_recovery') or {}).get('state') or 'unknown'
     last_end = (status.get('freshness') or {}).get('last_cycle_end_unix_secs') or 0
     life = expiry.get('lifecycle_expiry') or {}
@@ -51,6 +51,9 @@ def metrics(status, expiry, now):
         f'rustfs_lifecycle_delete_failed {int(life.get("delete_failed") or 0)}',
         f'rustfs_scanner_monitor_last_run_timestamp_seconds {int(now)}',
     ]
+    for bucket, row in sorted((usage.get('buckets_usage') or {}).items()):
+        lines.append(f'rustfs_bucket_used_bytes{{bucket="{bucket}"}} {int(row.get("size") or 0)}')
+        lines.append(f'rustfs_bucket_objects{{bucket="{bucket}"}} {int(row.get("objects_count") or 0)}')
     return '\n'.join(lines) + '\n'
 
 
@@ -58,7 +61,8 @@ def main():
     access_key, secret_key = os.environ['RUSTFS_ACCESS_KEY'], os.environ['RUSTFS_SECRET_KEY']
     status = signed_get('/rustfs/admin/v3/scanner/status', access_key, secret_key)
     expiry = signed_get('/rustfs/admin/v3/ilm/expiry/status', access_key, secret_key)
-    body = metrics(status, expiry, time.time())
+    usage = signed_get('/rustfs/admin/v3/datausageinfo', access_key, secret_key)
+    body = metrics(status, expiry, usage, time.time())
     print(body, end='', flush=True)
     req = urllib.request.Request(METRICS_URL, method='POST', data=body.encode(), headers={'Content-Type': 'text/plain'})
     urllib.request.urlopen(req, timeout=30).close()
