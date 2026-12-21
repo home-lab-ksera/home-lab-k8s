@@ -3,7 +3,7 @@
   "title": "02 アプリ・ログ",
   "description": "アプリ名・CronJob 名を選ぶと、配下の全 Pod のメトリクスとログをまとめて表示します。ログ保持7日。",
   "schemaVersion": 39,
-  "version": 4,
+  "version": 5,
   "refresh": "30s",
   "timezone": "browser",
   "time": {
@@ -141,6 +141,24 @@
         "regex": "/namespace_pod=\"([^\"]+)\"/",
         "hide": 2,
         "skipUrlSync": true
+      },
+      {
+        "name": "keyword",
+        "label": "キーワード（ログ）",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "",
+            "value": ""
+          }
+        ],
+        "hide": 0
       }
     ]
   },
@@ -706,7 +724,7 @@
     {
       "id": 12,
       "title": "アプリ / CronJob の統合ログ",
-      "description": "選択したアプリ・CronJob 配下の全 Pod・全コンテナのログを時刻順に表示します。保持7日。詳細から Pod / コンテナを確認できます。",
+      "description": "選択したアプリ・CronJob 配下の全 Pod・全コンテナのログを時刻順に表示します。上の「キーワード（ログ）」で含む文字列（大文字・小文字を区別しない）で絞り込めます。空欄なら全件。保持7日。詳細から Pod / コンテナを確認できます。",
       "type": "logs",
       "datasource": {
         "type": "loki",
@@ -721,7 +739,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{namespace=~\"$namespace\",pod=~\"$selected_pods\"} | label_format namespace_pod=\"{{.namespace}}/{{.pod}}\" | namespace_pod=~\"$log_pod\" | drop namespace_pod",
+          "expr": "{namespace=~\"$namespace\",pod=~\"$selected_pods\"} | label_format namespace_pod=\"{{.namespace}}/{{.pod}}\" | namespace_pod=~\"$log_pod\" | drop namespace_pod |~ \"(?i)${keyword:regex}\"",
           "maxLines": 300
         }
       ],
