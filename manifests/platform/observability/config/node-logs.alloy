@@ -1,0 +1,60 @@
+logging {
+  level = "info"
+  format = "logfmt"
+}
+
+// ノードの journald。ノードごとに DaemonSet で 1 つ動く。
+// 実行ユーザーは root（journal と監査ログは root しか読めない）。
+loki.relabel "journal" {
+  forward_to = []
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "priority"
+  }
+}
+
+loki.source.journal "node" {
+  // 起動時に読むのは直近 1 時間。それより古い分は Loki の保持（7 日）で消える。
+  max_age       = "1h"
+  labels        = { job = "journal", cluster = sys.env("CLUSTER_NAME"), node = sys.env("NODE_NAME") }
+  relabel_rules = loki.relabel.journal.rules
+  forward_to    = [loki.process.retention.receiver]
+}
+
+// API サーバーの監査ログ。control-plane にだけファイルがある（ほかのノードでは空）。
+// 回転したファイルを途中から読まないよう、初回は先頭から読む。2 日以上更新のないファイルは無視する。
+loki.source.file "audit" {
+  targets = [{
+    "__path__" = "/var/log/kubernetes/audit/*.log",
+    "job"      = "apiserver-audit",
+    "cluster"  = sys.env("CLUSTER_NAME"),
+    "node"     = sys.env("NODE_NAME"),
+  }]
+  file_match {
+    enabled           = true
+    ignore_older_than = "48h"
+  }
+  forward_to = [loki.process.retention.receiver]
+}
+
+// Loki の 168 時間制限に対し、転送遅延分の余裕を確保する。
+loki.process "retention" {
+  forward_to = [loki.write.local.receiver]
+  stage.drop {
+    older_than          = "167h"
+    drop_counter_reason = "older_than_retention"
+  }
+}
+
+loki.write "local" {
+  endpoint {
+    url = sys.env("LOKI_URL")
+  }
+  wal {
+    enabled = true
+  }
+}

@@ -38,3 +38,7 @@ configMapGenerator:
     namespace: observability
     files:
       - loki.yaml
+  - name: node-logs-config
+    namespace: observability
+    files:
+      - node-logs.alloy

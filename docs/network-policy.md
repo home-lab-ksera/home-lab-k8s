@@ -35,7 +35,7 @@
 | [core/networkpolicies.yaml](../manifests/core/networkpolicies.yaml) | RustFS への受信（Gateway、api-hub） |
 | [shared-postgresql/postgresql.yaml](../manifests/platform/shared-postgresql/postgresql.yaml)、[application-networkpolicy.yaml](../manifests/platform/shared-postgresql/application-networkpolicy.yaml) | PostgreSQL への受信と、sandbox からの送信 |
 | [rustfs/lifecycle-networkpolicy.yaml](../manifests/platform/rustfs/lifecycle-networkpolicy.yaml) | lifecycle Job → RustFS |
-| [oci/observability/loki-networkpolicy.yaml](../manifests/oci/observability/loki-networkpolicy.yaml) | OCI の Grafana と Tailscale の proxy（自宅の Alloy から）→ Loki |
+| [oci/observability/loki-networkpolicy.yaml](../manifests/oci/observability/loki-networkpolicy.yaml) | OCI の Grafana・`alloy-node` と Tailscale の proxy（自宅の Alloy から）→ Loki |
 | [apps/nature-remo/access.yaml](../manifests/apps/nature-remo/access.yaml) | nature-remo の受信と、Remo 本体への送信 |
 | [core/fqdn-egress.yaml](../manifests/core/fqdn-egress.yaml) | 自宅の sandbox のドメインで絞る外向き（api-hub） |
 | [security/cert-manager/egress.yaml](../manifests/infrastructure/security/cert-manager/egress.yaml) | 自宅の cert-manager の外向き |

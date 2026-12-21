@@ -11,6 +11,7 @@ resources:
   - grafana.yaml
   - loki.yaml
   - loki-networkpolicy.yaml
+  - node-logs.yaml
   - blackbox-exporter.yaml
 
 patches:
