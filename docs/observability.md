@@ -175,8 +175,7 @@ Pod が Ready でも、仕事が進んでいるとは限りません。アプリ
 | queue ラベル | 出どころ | 内容 |
 |---|---|---|
 | `notifications` | api-hub:3000 | Slack への配送 |
-| `hitomi_outbox` | hitomi-outbox:9090 | api-hub への受け渡し |
-| `hitomi_items` | hitomi-outbox:9090 | 収集した項目の処理 |
+| `hitomi_items` | hitomi-metrics（CronJob、VictoriaMetrics へ push） | 収集した項目の処理 |
 | `media` | media-api:3000 | メディアの取得 |
 
 主な metrics:
@@ -193,7 +192,7 @@ sum by (queue, state) (max by (queue, state) (application_queue_jobs{namespace="
 | アラート | 条件 | 最初に見るところ |
 |---|---|---|
 | `ApplicationQueueFailed` | 通知に failed / uncertain がある | Slack に届いているか確認してから手で再試行する。一括で再送しない |
-| `ApplicationQueueBacklog` | 通知と outbox は 15 分、media と収集は 2 時間たっても未完了 | worker のログ、DB、S3、取得元。減っているのか止まっているのかを見る |
+| `ApplicationQueueBacklog` | 通知は 15 分、media と収集は 2 時間たっても未完了 | worker のログ、DB、S3、取得元。減っているのか止まっているのかを見る |
 | `ApplicationQueueMetricsUnavailable` | metrics を取れない | Pod、NetworkPolicy、DB 接続。DB 障害のときに worker を再起動し続けない |
 | `CameraRecordingStalled`、`CameraNotRecording` | 録画する時間帯なのにファイルが確定しない | recorder のログ、カメラへの接続 |
 | `CameraSpoolBlocked`、`CameraUploadBacklog` | spool が上限、未送信が溜まっている | uploader のログ、api-hub、S3 |

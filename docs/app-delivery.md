@@ -95,7 +95,7 @@ CI の一時端末が届くのは Harbor（共有 Gateway の 443）だけです
 
 | 種類 | 入れ替わり |
 |---|---|
-| Deployment | すぐ。Recreate のもの（api-hub、media-worker、hitomi-outbox など）は短く止まる |
+| Deployment | すぐ。Recreate のもの（api-hub、media-worker など）は短く止まる |
 | StatefulSet（home-camera） | 古い Pod が止まってから新しい Pod。録画中なら書きかけのファイルが残ることがある |
 | CronJob | 次に作られる Job から。実行中の Job は古いイメージのまま |
 

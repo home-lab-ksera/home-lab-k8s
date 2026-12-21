@@ -75,12 +75,12 @@
 | Tailscale の proxy（自宅の Gateway からの中継） | rsshub:1200、blog:80 |
 | rsshub | rsshub-redis:6379 |
 | `database.k8s-myhome.local/shared-postgresql: "true"` のラベルを持つ Pod | 自宅の PostgreSQL の proxy（`100.101.144.118/32`）:5432 |
-| hitomi-monitor、hitomi-outbox、market-collector | 自宅の api-hub の proxy（`100.80.107.77/32`）:3000 |
+| hitomi-monitor、market-collector | 自宅の api-hub の proxy（`100.80.107.77/32`）:3000 |
 | hitomi-monitor | OCI の Gateway:443（内部の RSSHub の URL） |
 | rsshub、hitomi-monitor | 外部の 80 / 443 |
 | market-collector | `en.wikipedia.org`、`indexes.nikkei.co.jp`、`query1.finance.yahoo.com` の 443 |
 | cooklog-backup | メタデータ（`169.254.169.254:80`）、`auth`・`objectstorage.ap-tokyo-1.oraclecloud.com` の 443 |
-| VictoriaMetrics | hitomi-outbox:9090（metrics） |
+| hitomi-metrics | VictoriaMetrics:8428（metrics の push） |
 
 proxy の IP は、作り直すと変わることがあります（[OCI のクラスタ](oci.md#作り直すと変わる値)）。
 

@@ -47,6 +47,7 @@ Kubernetes の PR を手でマージしても、適用は次の日曜のこの�
 | database / `postgresql-restore-drill` | 日曜 04:30 | 最新の dump の復元訓練 |
 | rustfs / `rustfs-scanner-monitor` | 15 分ごと | scanner の状態とバケット使用量を metrics に |
 | sandbox / `hitomi-monitor` | 02:55 から 4 時間ごと | 収集 |
+| sandbox / `hitomi-metrics` | 5 分ごと | 収集の業務状態を metrics に |
 | sandbox / `hitomi-pdf-monitor` | 00:50、07:50 | メディアの取得計画 |
 | sandbox / `media-reconcile` | 毎時 20 分 | 期限の整理 |
 | sandbox / `media-verify-objects` | 毎日 04:40 | S3 の実在確認 |

@@ -184,86 +184,81 @@ spec:
           - name: harbor-registry
   timeZone: Asia/Tokyo
 ---
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: batch/v1
+kind: CronJob
 metadata:
-  name: hitomi-outbox
+  name: hitomi-metrics
   namespace: sandbox
-  annotations:
-    reloader.stakater.com/auto: 'true'
 spec:
-  revisionHistoryLimit: 3
-  replicas: 1
-  selector:
-    matchLabels:
-      app: hitomi-outbox
-  template:
-    metadata:
-      annotations:
-        prometheus.io/scrape: 'true'
-        prometheus.io/port: '9090'
-        prometheus.io/path: /metrics
-      labels:
-        app: hitomi-outbox
-        database.k8s-myhome.local/shared-postgresql: 'true'
+  schedule: "*/5 * * * *"
+  timeZone: Asia/Tokyo
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
     spec:
-      automountServiceAccountToken: false
-      imagePullSecrets:
-      - name: harbor-registry
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 1000
-        runAsGroup: 1000
-        fsGroup: 1000
-        seccompProfile:
-          type: RuntimeDefault
-      containers:
-      - name: outbox
-        ports:
-        - name: metrics
-          containerPort: 9090
-        image: harbor.internal.qroksera.com/sandbox/hitomi:latest
-        imagePullPolicy: IfNotPresent
-        command:
-        - /app/hitomi
-        args:
-        - --dispatch
-        env:
-        - name: API_HUB_URL
-          value: http://api-hub.sandbox.svc:3000
-        - name: PGDATABASE
-          value: hitomi
-        - name: PGPOOL_MAX
-          value: '2'
-        # 7日間の実測: メモリ最大 9Mi、CPU p99 1m 未満。
-        resources:
-          requests:
-            cpu: 10m
-            memory: 32Mi
-          limits:
-            cpu: 300m
-            memory: 512Mi
-        securityContext:
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities:
-            drop:
-            - ALL
-        envFrom:
-        - configMapRef:
-            name: application-postgresql
-        - secretRef:
-            name: application-postgresql
-        volumeMounts:
-        - name: database-ca
-          mountPath: /etc/postgresql
-          readOnly: true
-      volumes:
-      - name: database-ca
-        secret:
-          secretName: postgresql-ca
-          items:
-            - key: ca.crt
-              path: ca.crt
-  strategy:
-    type: Recreate
+      activeDeadlineSeconds: 60
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app: hitomi-metrics
+            database.k8s-myhome.local/shared-postgresql: 'true'
+        spec:
+          automountServiceAccountToken: false
+          imagePullSecrets:
+          - name: harbor-registry
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          restartPolicy: Never
+          containers:
+          - name: metrics
+            image: harbor.internal.qroksera.com/sandbox/hitomi:latest
+            imagePullPolicy: IfNotPresent
+            command:
+            - /app/hitomi
+            args:
+            - --metrics
+            env:
+            - name: METRICS_URL
+              value: http://victoria-metrics.observability.svc:8428/api/v1/import/prometheus?extra_label=site=oci
+            - name: PGDATABASE
+              value: hitomi
+            - name: PGPOOL_MAX
+              value: '1'
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 300m
+                memory: 512Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                - ALL
+            envFrom:
+            - configMapRef:
+                name: application-postgresql
+            - secretRef:
+                name: application-postgresql
+            volumeMounts:
+            - name: database-ca
+              mountPath: /etc/postgresql
+              readOnly: true
+          volumes:
+          - name: database-ca
+            secret:
+              secretName: postgresql-ca
+              items:
+                - key: ca.crt
+                  path: ca.crt

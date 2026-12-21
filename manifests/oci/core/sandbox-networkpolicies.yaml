@@ -156,7 +156,7 @@ spec:
     matchExpressions:
       - key: app
         operator: In
-        values: [hitomi-monitor, hitomi-outbox, market-collector]
+        values: [hitomi-monitor, market-collector]
   policyTypes: [Egress]
   egress:
     - to:
@@ -229,19 +229,19 @@ spec:
         - ports:
             - {port: "443", protocol: TCP}
 ---
-# OCI の VictoriaMetrics → hitomi-outbox の metrics。
+# hitomi-metrics の CronJob → OCI の VictoriaMetrics（/api/v1/import/prometheus）。
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-hitomi-outbox-metrics
+  name: allow-hitomi-metrics-victoriametrics
   namespace: sandbox
 spec:
   podSelector:
     matchLabels:
-      app: hitomi-outbox
-  policyTypes: [Ingress]
-  ingress:
-    - from:
+      app: hitomi-metrics
+  policyTypes: [Egress]
+  egress:
+    - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: observability
@@ -249,7 +249,7 @@ spec:
             matchLabels:
               app.kubernetes.io/name: victoria-metrics
       ports:
-        - {protocol: TCP, port: 9090}
+        - {protocol: TCP, port: 8428}
 ---
 # DNS は DNS のルール付きで許可し、Cilium の DNS proxy を通す（問い合わせた名前が Hubble と toFQDNs に使われる）。
 apiVersion: cilium.io/v2
