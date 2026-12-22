@@ -23,7 +23,7 @@ OCI のアプリは、自宅の PostgreSQL と api-hub を自宅と同じ名前�
 flowchart LR
   CAM[カメラ RTSP] --> REC[home-camera: recorder] --> SPOOL[(spool PVC)] --> UP[uploader]
   UP --> API[api-hub]
-  HIT[hitomi-monitor] --> OUT[hitomi-outbox] --> API
+  HIT[hitomi-monitor] --> API
   RSS[rsshub] --> HIT
   RSS --> PLAN[hitomi-pdf-monitor]
   PLAN --> MDB[(media DB)] --> MW[media-worker] --> API
@@ -54,14 +54,15 @@ OCI の k3s で動きます。hitomi-monitor のブラウザーは arm64 にも�
 
 | workload | 内容 |
 |---|---|
-| CronJob `hitomi-monitor` | JST 02:55 から 4 時間ごと。収集して新着を DB に記録 |
-| Deployment `hitomi-outbox` | `--dispatch`。新着を api-hub の通知に渡す |
+| CronJob `hitomi-monitor` | JST 02:55 から 4 時間ごと。収集して新着を DB に記録し、api-hub に通知を送る |
+| CronJob `hitomi-metrics` | 5 分ごと。DB の業務状態を集計し、OCI の VictoriaMetrics に送る |
 
 - 収集には Selenium が要ります。CronJob の native sidecar（`restartPolicy: Always` の init container）として、収集のときだけ起動します。
   Grid の準備ができるまで本体は始まらず、本体が終わると sidecar も止まります。本体は `127.0.0.1:4444` に接続します。
 - Job は同時実行なし、再試行なし、上限 2 時間です。失敗した項目は DB の履歴をもとに次回以降に再試行されます。
 - 新着の判定は DB の履歴で行います。RSS の取得に失敗しても、すでに記録済みの未処理分は処理します。
-- outbox の役目は api-hub が受け付けるまでです。Slack に届いたかは api-hub 側で見ます。
+- 通知は収集の処理の中で api-hub に直接送ります（outbox はありません）。api-hub が受け付けなかったときは記録して次の収集で送り直します。
+  Slack に届いたかは api-hub 側で見ます。
 
 ## hitomi-pdf（media）
 

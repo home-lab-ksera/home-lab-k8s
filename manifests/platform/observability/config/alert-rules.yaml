@@ -244,7 +244,7 @@ groups:
           summary: "{{ $labels.queue }} に失敗または配送結果不明の処理があります"
       - alert: ApplicationQueueBacklog
         expr: >-
-          (max by(queue) (application_queue_oldest_pending_age_seconds{namespace="sandbox",queue=~"notifications|hitomi_outbox"}) > 900)
+          (max by(queue) (application_queue_oldest_pending_age_seconds{namespace="sandbox",queue="notifications"}) > 900)
           or ((max by(queue) (application_queue_oldest_pending_age_seconds{namespace="sandbox",queue=~"media|hitomi_items"})
           unless on(queue) application_queue_oldest_unreviewed_pending_age_seconds{namespace="sandbox"}) > 7200)
           or (max by(queue) (application_queue_oldest_unreviewed_pending_age_seconds{namespace="sandbox",queue=~"media|hitomi_items"}) > 7200)
@@ -256,7 +256,6 @@ groups:
       - alert: ApplicationQueueMetricsUnavailable
         expr: >-
           absent(application_queue_jobs{namespace="sandbox",queue="notifications"})
-          or absent(application_queue_jobs{namespace="sandbox",queue="hitomi_outbox"})
           or absent(application_queue_jobs{namespace="sandbox",queue="media"})
         for: 5m
         labels:

@@ -44,8 +44,6 @@ tests:
   input_series:
   - series: application_queue_oldest_pending_age_seconds{namespace="sandbox",queue="notifications"}
     values: 901+0x10 0+0x5
-  - series: application_queue_oldest_pending_age_seconds{namespace="sandbox",queue="hitomi_outbox"}
-    values: 900+0x16
   - series: application_queue_oldest_pending_age_seconds{namespace="sandbox",queue="media"}
     values: 7201+0x10 0+0x5
   alert_rule_test:
@@ -73,13 +71,9 @@ tests:
   input_series:
   - series: application_queue_jobs{namespace="sandbox",queue="notifications",state="pending"}
     values: 0+0x20
-  - series: application_queue_jobs{namespace="sandbox",queue="hitomi_outbox",state="pending"}
-    values: 0+0x20
   - series: application_queue_jobs{namespace="sandbox",queue="media",state="pending"}
     values: 0+0x20
   - series: application_queue_oldest_pending_age_seconds{namespace="sandbox",queue="notifications"}
-    values: 0+0x20
-  - series: application_queue_oldest_pending_age_seconds{namespace="sandbox",queue="hitomi_outbox"}
     values: 0+0x20
   - series: application_queue_oldest_pending_age_seconds{namespace="sandbox",queue="media"}
     values: 0+0x20
@@ -99,8 +93,6 @@ tests:
   interval: 1m
   input_series:
   - series: application_queue_jobs{namespace="sandbox",queue="notifications",state="pending"}
-    values: 0+0x20
-  - series: application_queue_jobs{namespace="sandbox",queue="hitomi_outbox",state="pending"}
     values: 0+0x20
   alert_rule_test:
   - eval_time: 4m
@@ -165,7 +157,7 @@ tests:
   - eval_time: 5m
     alertname: CameraRecordingStalled
     exp_alerts: []
-- name: 収集項目の失敗と滞留をoutboxとは別に検知する
+- name: 収集項目の失敗と滞留を検知する
   interval: 1m
   input_series:
   - series: application_queue_jobs{namespace="sandbox",queue="hitomi_items",state="failed"}

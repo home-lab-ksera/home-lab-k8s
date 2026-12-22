@@ -31,7 +31,7 @@ class OciNetworkPolicyTests(unittest.TestCase):
         self.assertTrue(allowed('sandbox', {'app': 'rsshub'}, 'Ingress', 'nginx-gateway', GATEWAY, '10.42.0.6', 1200))
 
     def test_home_services_only_for_their_clients(self):
-        db_client = {'app': 'hitomi-outbox', 'database.k8s-myhome.local/shared-postgresql': 'true'}
+        db_client = {'app': 'hitomi-metrics', 'database.k8s-myhome.local/shared-postgresql': 'true'}
         self.assertTrue(allowed('sandbox', db_client, 'Egress', '', {}, HOME_POSTGRESQL, 5432))
         self.assertFalse(allowed('sandbox', {'app': 'rsshub'}, 'Egress', '', {}, HOME_POSTGRESQL, 5432))
         self.assertTrue(allowed('sandbox', {'app': 'market-collector'}, 'Egress', '', {}, HOME_API_HUB, 3000))
@@ -46,8 +46,10 @@ class OciNetworkPolicyTests(unittest.TestCase):
     def test_cache_and_metrics(self):
         self.assertTrue(allowed('sandbox', {'app': 'rsshub-redis'}, 'Ingress', 'sandbox', {'app': 'rsshub'}, '10.42.0.7', 6379))
         self.assertFalse(allowed('sandbox', {'app': 'rsshub-redis'}, 'Ingress', 'sandbox', {'app': 'blog'}, '10.42.0.7', 6379))
-        self.assertTrue(allowed('sandbox', {'app': 'hitomi-outbox'}, 'Ingress', 'observability',
-                                {'app.kubernetes.io/name': 'victoria-metrics'}, '10.42.0.8', 9090))
+        self.assertTrue(allowed('sandbox', {'app': 'hitomi-metrics'}, 'Egress', 'observability',
+                                {'app.kubernetes.io/name': 'victoria-metrics'}, '10.42.0.8', 8428))
+        self.assertFalse(allowed('sandbox', {'app': 'hitomi-monitor'}, 'Egress', 'observability',
+                                 {'app.kubernetes.io/name': 'victoria-metrics'}, '10.42.0.8', 8428))
 
 
 if __name__ == '__main__':
