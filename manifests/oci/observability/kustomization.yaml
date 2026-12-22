@@ -12,7 +12,14 @@ resources:
   - loki.yaml
   - loki-networkpolicy.yaml
   - node-logs.yaml
+  - alloy.yaml
   - blackbox-exporter.yaml
+
+configMapGenerator:
+  - name: alloy-config
+    namespace: observability
+    files:
+      - config.alloy=alloy-config.alloy
 
 patches:
   # 自宅の vmagent・Alloy・Gateway から届くよう、tailnet に出す（proxy は tag:oci-svc）。

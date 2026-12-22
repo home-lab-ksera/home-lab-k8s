@@ -1,0 +1,57 @@
+logging {
+  level = "info"
+  format = "logfmt"
+}
+
+// OCI のクラスタの全 namespace の Pod ログを集める。自宅の Alloy と同じ Loki に送る。
+discovery.kubernetes "pods" {
+  role = "pod"
+}
+
+discovery.relabel "pod_logs" {
+  targets = discovery.kubernetes.pods.targets
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label = "namespace"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label = "pod"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_name"]
+    target_label = "container"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_node_name"]
+    target_label = "node"
+  }
+  rule {
+    target_label = "cluster"
+    replacement = "oci-k3s"
+  }
+}
+
+loki.source.kubernetes "pods" {
+  targets = discovery.relabel.pod_logs.output
+  forward_to = [loki.process.retention.receiver]
+}
+
+// Loki の168時間制限に対し、転送遅延分の余裕を確保する。
+loki.process "retention" {
+  forward_to = [loki.write.local.receiver]
+  stage.drop {
+    older_than = "167h"
+    drop_counter_reason = "older_than_retention"
+  }
+}
+
+// 同じクラスタの Loki に送る。届かない間は WAL に貯める。
+loki.write "local" {
+  endpoint {
+    url = "http://loki.observability.svc:3100/loki/api/v1/push"
+  }
+  wal {
+    enabled = true
+  }
+}

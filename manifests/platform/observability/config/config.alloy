@@ -3,12 +3,25 @@ logging {
   format = "logfmt"
 }
 
-// ログを集めるのは自作アプリが動く sandbox だけ。基盤 Pod のログは kubectl logs で見る。
-// 全 Pod のログを API サーバー経由で取得する負荷を避けるため（2026-11-16）。
+// 自宅のクラスタの全 namespace の Pod ログを集める（sandbox のアプリと基盤の Pod）。
+// 全 Pod を API サーバー経由で取得する負荷は、対象をこの一覧の namespace に限って抑える。
 discovery.kubernetes "pods" {
   role = "pod"
   namespaces {
-    names = ["sandbox"]
+    names = [
+      "sandbox",
+      "argocd",
+      "cert-manager",
+      "external-secrets-system",
+      "harbor",
+      "observability",
+      "database",
+      "rustfs",
+      "nginx-gateway",
+      "metallb-system",
+      "tailscale",
+      "kube-system",
+    ]
   }
 }
 

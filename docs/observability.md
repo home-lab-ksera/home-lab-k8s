@@ -12,11 +12,12 @@
 | OCI | vmalert | 30 秒ごとにルールを評価 | 状態は VictoriaMetrics に保存 |
 | OCI | Alertmanager | 通知の集約と送信 | local-path（silence を保存） |
 | OCI | Grafana | ダッシュボード、探索 | local-path（内部 DB、SQLite） |
-| OCI | Loki | `sandbox` の Pod ログ | local-path、7 日 |
+| OCI | Loki | 自宅・OCI の全 namespace の Pod ログと、ノードの journald・監査ログ | local-path、7 日 |
+| OCI | Alloy | OCI のクラスタの Pod ログの収集 | local-path（送信待ち） |
 | OCI | blackbox exporter | 外からの外形監視（下記） | なし |
 | 両方 | kube-state-metrics | Kubernetes、ArgoCD、ESO、Gateway、Certificate の状態 | なし |
 | 自宅 | vmagent | 自宅の収集（[scrape-config.yaml](../manifests/platform/observability/scrape-config.yaml)）。`site="home"` を付けて OCI に送る | 送れない間は emptyDir に 1Gi まで |
-| 自宅 | Alloy | ログの収集と転送、外形監視（`site="home"`） | local-path（送信待ち） |
+| 自宅 | Alloy | 自宅のクラスタの Pod ログの収集と転送、外形監視（`site="home"`） | local-path（送信待ち） |
 | 自宅 | metrics-server | `kubectl top` | なし |
 
 自宅から OCI へは Tailscale の egress（[oci-egress.yaml](../manifests/platform/observability/oci-egress.yaml)、`tag:k8s-egress`）で送り、
@@ -76,10 +77,14 @@ kubectl -n observability port-forward svc/vmalert 8880:8880          # http://lo
 
 ## ログ
 
-Alloy が Kubernetes の API 経由で **`sandbox` の Pod のログだけ** を集め、Loki に送ります。保持は 7 日です。
+自宅と OCI の Alloy（Deployment）が、それぞれのクラスタの全 namespace の Pod のログを Kubernetes の API 経由で集め、
+Loki に送ります（自宅は [config.alloy](../manifests/platform/observability/config/config.alloy)、OCI は [alloy-config.alloy](../manifests/oci/observability/alloy-config.alloy)）。
+`cluster` は自宅が `home-lab`、OCI が `oci-k3s` です。保持は 7 日です。
 
 ```logql
-{namespace="sandbox", container="api-hub"}
+{cluster="home-lab", namespace="sandbox", container="api-hub"}
+{cluster="home-lab", namespace="argocd"}
+{cluster="oci-k3s", namespace="sandbox"}
 ```
 
 ノードの journald と API サーバーの監査ログは、DaemonSet の `alloy-node`（[node-logs.alloy](../manifests/platform/observability/config/node-logs.alloy)）が各ノードのファイルから直接集めます。
@@ -94,7 +99,8 @@ Alloy が Kubernetes の API 経由で **`sandbox` の Pod のログだけ** を
 - journald は `node`・`unit`・`priority` のラベルが付きます。起動時に読むのは直近 1 時間で、それより前は Loki の保持で消えます。
 - 監査ログは自宅の control-plane の `/var/log/kubernetes/audit/*.log` だけです（[Secret の暗号化と監査ログ](nodes.md#secret-の暗号化と監査ログ)）。
   2 日以上更新のない回転済みのファイルは読みません。OCI の k3s は監査ログをファイルに出していないので、journald だけです。
-- 基盤の Pod（ArgoCD、Harbor、監視、kube-system など）のログは `kubectl logs` で見ます。
+- 自宅の Alloy が集めるのは、`sandbox` と基盤の namespace（`argocd`、`harbor`、`database`、`observability`、`kube-system` など）です。
+  一覧は `config.alloy` の `discovery.kubernetes` が正本です。
 - 「02 アプリ・ログ」は、[workload-rules.yaml](../manifests/platform/observability/config/workload-rules.yaml) が記録する
   「Pod がどのアプリに属するか」を使ってログをまとめます。CronJob は CronJob 名、ほかは Pod の `app.kubernetes.io/name` → `app` → 所有者名の順です。
   消えた Pod のログも、保持期間内なら選べます。
