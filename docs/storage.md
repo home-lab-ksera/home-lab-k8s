@@ -15,8 +15,7 @@ PVC の要求サイズは上限ではありません。local-path も NFS も、
 
 | Namespace / PVC | StorageClass | サイズ | 中身 |
 |---|---|---|---|
-| database / `data-postgresql-0` | local-path | 10Gi | PostgreSQL のデータ |
-| database / `postgresql-backup` | nfs-postgresql | 5Gi | 日次の dump（7 日分） |
+| database / `postgresql-cnpg-1`、`postgresql-cnpg-2` | local-path | 各 10Gi | PostgreSQL のデータ（CNPG の 2 インスタンス。worker2 と control-plane） |
 | observability / `loki-data` | local-path | 20Gi | ログ（7 日） |
 | observability / `grafana-data` | local-path | 2Gi | Grafana の内部 DB |
 | observability / `alloy-data` | local-path | 1Gi | 送信待ちのログ |
@@ -34,7 +33,7 @@ PVC の要求サイズは上限ではありません。local-path も NFS も、
 
 | データ | 保護 | 失ったとき |
 |---|---|---|
-| PostgreSQL | 日次の dump を NFS（HDD RAID1）へ | 最大 1 日分を失う（[復元](postgresql.md#復元)） |
+| PostgreSQL | 日次のベースバックアップと WAL を RustFS（同じ HDD）へ（14 日保持、PITR） | HDD ごと失うと戻せない。通常は WAL の遅れ（数分）分だけ失う（[復元](postgresql.md#復元)） |
 | RustFS のオブジェクト | HDD RAID1 のみ | PDF と動画は取得し直せる。録画は戻らない（30 日で消えるデータ） |
 | コンテナイメージ | HDD RAID1 のみ | 各アプリの CI を再実行する |
 | メトリクス、ログ、Grafana の内部 DB | なし | 過去分を失う。ダッシュボードとデータソースは Git にある |
@@ -66,7 +65,7 @@ ssh ksera@192.168.10.11 'df -h /mnt/k8s-storage; du -sh /mnt/k8s-storage/nfs-sha
 |---|---|
 | S3 | クラスタ内 `rustfs-svc.rustfs.svc:9000`。外からは `s3.internal.qroksera.com` の読み取りだけ |
 | コンソール | `https://rustfs.internal.qroksera.com` |
-| bucket | `pdfs`（PDF、プレビュー、動画）、`pdfs-saved`（dashboard で「保存」したもの、dashboard からアップロードした PDF・動画（`uploads/`））、`home-camera-recordings`（録画） |
+| bucket | `pdfs`（PDF、プレビュー、動画）、`pdfs-saved`（dashboard で「保存」したもの、dashboard からアップロードした PDF・動画（`uploads/`））、`home-camera-recordings`（録画）、`postgresql-backups`（PostgreSQL のバックアップ。CNPG の Barman Cloud Plugin が読み書きし、保持は barman が管理する） |
 | 認証 | Secret `rustfs-auth`（rustfs と sandbox に同じもの） |
 | 接続元 | S3 に直接つなぐのは api-hub と lifecycle Job だけ。ほかのアプリは api-hub 経由 |
 

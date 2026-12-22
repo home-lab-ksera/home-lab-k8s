@@ -39,7 +39,8 @@ flowchart LR
 | | OCI の k3s の `application-postgresql`（sandbox、sandbox-browser）、`grafana-postgresql`（observability） | `postgresql.password` |
 | | OCI の k3s の `harbor-registry`、`slack`（sandbox、sandbox-browser） | `harbor.admin_password`、`slack` |
 | | OCI の k3s の `arc-github-app`（arc-runners。runner を登録する GitHub App。App ID と installation ID はマニフェストに書く） | `arc-github-app-private-key` |
-| `postgresql/` | `postgresql-input`（database） | `postgresql.admin_password` / `postgresql.password` |
+| `postgresql/` | `postgresql-cnpg-superuser`、`postgresql-cnpg-app`（database） | `postgresql.admin_password` / `postgresql.password` |
+| | `postgresql-cnpg-rustfs`（database。CNPG のバックアップが RustFS に接続する） | `rustfs.access_key` / `secret_key` |
 | | `application-postgresql`（sandbox）、`harbor-database-secret`（harbor） | `postgresql.password` |
 
 `argocd-secret` と `argocd-notifications-secret` は `creationPolicy: Merge` です。ArgoCD 本体が作った Secret に値を足すため、
@@ -66,7 +67,7 @@ kubectl -n <namespace> describe externalsecret <name>
 
 値を変えるだけでは済まないもの:
 
-- **PostgreSQL のパスワード**: Secret を変えても DB の中のパスワードは変わりません。[手順](postgresql.md#パスワードを変える) に従います。
+- **PostgreSQL のパスワード**: CNPG が Secret の値を DB に反映します。反映の順番は [手順](postgresql.md#パスワードを変える) に従います。
   `app` のパスワードは全アプリ・Harbor・Grafana が共用しています。
 - **Harbor の内部認証**（下記）: 鍵と証明書、password と htpasswd の組を揃えて変えます。`encryption_key` を変えると、Harbor の DB に保存済みの値を復号できなくなります。
 - **Grafana の管理者**: `grafana-admin` は初回の DB 初期化にだけ使われます。UI で変えたパスワードとは連動しません。Secret を消してもリセットにはなりません。
@@ -81,7 +82,6 @@ kubectl -n <namespace> describe externalsecret <name>
 | api-hub、cooklog、media-api、media-worker、home-camera | 参照しているすべての Secret / ConfigMap（`reloader.stakater.com/auto`） |
 | Alertmanager | `alertmanager-slack`、`alertmanager-heartbeat` |
 | Grafana | `grafana-postgresql` |
-| PostgreSQL | `postgresql-server-tls`（サーバー証明書の更新、年 1 回） |
 
 `harbor` は Reloader の対象外です。Harbor のマニフェストにも annotation はありますが、効きません。
 Harbor の Secret を変えたら、手で再起動します。
@@ -90,7 +90,7 @@ Harbor の Secret を変えたら、手で再起動します。
 kubectl -n harbor rollout restart deployment harbor-core harbor-jobservice
 ```
 
-PostgreSQL が再起動するのは、サーバー証明書が更新されたときだけです。パスワード（`postgresql-input`）の変更では再起動しません（[パスワードを変える](postgresql.md#パスワードを変える)）。
+PostgreSQL のサーバー証明書の更新は Reloader ではなく CloudNativePG が読み込みます（再起動しません。[証明書](postgresql.md#証明書)）。
 
 対象を増やすときは、workload の annotation、Reloader の `--namespaces`、その namespace の Role / RoleBinding を揃えます。
 Reloader が Pod template に書く annotation を ArgoCD が差分と見なさないよう、Application の `ignoreDifferences` も足します

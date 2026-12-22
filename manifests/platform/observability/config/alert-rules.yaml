@@ -493,17 +493,17 @@ groups:
           severity: warning
         annotations:
           summary: "kubelet の容量メトリクスを収集できません"
-      # pg_dumpall の日次バックアップ（18:00 UTC）。成功が26時間ない場合に通知する。DBの重要度が低いため warning とする。
+      # CNPG の日次ベースバックアップ（03:00 JST）。成功が26時間ない場合に通知する。DBの重要度が低いため warning とする。
       - alert: PostgreSQLBackupStale
         expr: >-
-          time() - kube_cronjob_status_last_successful_time{namespace="database",cronjob="postgresql-backup"} > 26 * 3600
-          or absent(kube_cronjob_status_last_successful_time{namespace="database",cronjob="postgresql-backup"})
+          time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="database",pod=~"postgresql-cnpg-[12]"}) > 26 * 3600
+          or absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="database",pod=~"postgresql-cnpg-[12]"})
         for: 30m
         labels:
           severity: warning
           namespace: database
         annotations:
-          summary: "共通PostgreSQLの日次バックアップが26時間以上成功していません。kubectl -n database get jobs とJobのログを確認してください"
+          summary: "共通PostgreSQLの日次バックアップが26時間以上成功していません。kubectl -n database get backups と plugin-barman-cloud のログを確認してください"
       # レシピの OCI の Object Storage へのバックアップ（OCI の k3s、毎月 1 日 04:10 JST）。作ったばかりで成功の記録が無い間は作成時刻から数える。
       - alert: CooklogBackupStale
         expr: >-
@@ -534,14 +534,14 @@ groups:
       # ここでは「訓練が動いていない」状態（成功が8日ない、CronJob が無い）を拾う。
       - alert: PostgreSQLRestoreDrillStale
         expr: >-
-          time() - kube_cronjob_status_last_successful_time{namespace="database",cronjob="postgresql-restore-drill"} > 8 * 86400
-          or absent(kube_cronjob_status_last_successful_time{namespace="database",cronjob="postgresql-restore-drill"})
+          time() - kube_cronjob_status_last_successful_time{namespace="database",cronjob="postgresql-cnpg-restore-drill"} > 8 * 86400
+          or absent(kube_cronjob_status_last_successful_time{namespace="database",cronjob="postgresql-cnpg-restore-drill"})
         for: 30m
         labels:
           severity: warning
           namespace: database
         annotations:
-          summary: "共通PostgreSQLの復元訓練が8日以上成功していません。kubectl -n database get jobs と postgresql-restore-drill の Job ログを確認してください"
+          summary: "共通PostgreSQLの復元訓練が8日以上成功していません。kubectl -n database get jobs と postgresql-cnpg-restore-drill の Job ログを確認してください"
       # RustFS scanner は lifecycle（30日保持）も実行する。停止すると期限切れ削除が止まり容量が増え続ける。
       # 通常は約10分ごとに1周を完了する（2026-11-10 実測）。
       - alert: RustFSScannerStalled

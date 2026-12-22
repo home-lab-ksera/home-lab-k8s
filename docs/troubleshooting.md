@@ -122,13 +122,16 @@ ssh k8suser@192.168.122.12 'grep harbor /etc/hosts; sudo crictl pull harbor.inte
 ## PostgreSQL
 
 ```bash
-kubectl -n database get statefulset,pods,pvc,jobs
-kubectl -n database logs postgresql-0 --tail=100
-kubectl -n database exec postgresql-0 -- psql -U postgres -c 'select usename, count(*) from pg_stat_activity group by 1'
+kubectl -n database get cluster,pods,pvc,jobs
+kubectl -n cnpg-system get pods
+kubectl -n database logs postgresql-cnpg-1 -c postgres --tail=100
+kubectl -n database exec postgresql-cnpg-1 -c postgres -- psql -U postgres -c 'select usename, count(*) from pg_stat_activity group by 1'
 ```
 
 - `too many connections` は [接続数](postgresql.md#接続数) の割り当てを見ます。
-- 証明書のエラー（`certificate has expired`）は、サーバー証明書の更新後に PostgreSQL が再起動されていない可能性があります（[証明書](postgresql.md#証明書)）。
+- インスタンスが Ready にならないときは、operator のログ（`kubectl -n cnpg-system logs deploy/cloudnative-pg`）と Pod のイベントを見ます。
+  operator から instance manager の 8000 に届かない場合は NetworkPolicy を確かめます。
+- 証明書のエラー（`certificate has expired`）は、サーバー証明書の更新を CNPG が読み込めていない可能性があります（[証明書](postgresql.md#証明書)）。
 - データが壊れた、消えた場合は [復元](postgresql.md#復元) です。
 
 ## Secret

@@ -3,7 +3,7 @@
 | 対象 | 方法 |
 |---|---|
 | 公開イメージ、外部の Helm chart（Harbor、RustFS を含む）、ArgoCD、GitHub Actions | Renovate の PR。minor・patch は自動マージ、major は手でマージ（下記） |
-| PostgreSQL | minor は Renovate の自動マージ、major は手作業（dump / restore） |
+| PostgreSQL | minor は Renovate の自動マージ、major は手作業（バックアップと pg_upgrade） |
 | Gateway API の CRD | 手作業 |
 | 自作アプリのイメージ | 自動（[アプリ配布](app-delivery.md)） |
 | アプリのリポジトリの依存 | 各リポジトリの Renovate の PR。major 以外は CI が通れば自動マージ（下記） |
@@ -25,6 +25,7 @@ PR は普通の PR として CI（`validate`、`platform-configs`、`setup-behav
 - 公開から 3 日待ちます。同時に開く PR は 3 件までです。
 - major の更新は、Dependency Dashboard（issue）でチェックを入れてから PR が作られます。
 - Loki と Alloy、VictoriaMetrics と vmalert、PostgreSQL は、それぞれ 1 つの PR にまとまります。
+  CloudNativePG の operator と Barman Cloud Plugin の chart は、それぞれ別の PR になります。
 - [kubernetes-version.txt](../kubernetes-version.txt)（Kubernetes の版）も対象です。minor は 1 つずつ PR になり、公開から 7 日待ちます。
 - `targetRevision: HEAD`、自作イメージの `latest`、Gateway API の CRD、共通 workflow（`@main`）、`automation/` は対象外です。
 
@@ -55,21 +56,21 @@ minor・patch の PR は、Renovate が GitHub の auto-merge を有効にして
 
 ## PostgreSQL
 
-同じタグ（`postgres:<major>.<minor>`）を、StatefulSet、バックアップの CronJob、Harbor の待機用 init container（2 か所）で使います。
-
-**minor**: Renovate が 4 か所をまとめた PR（`PostgreSQL`）を作ります。マージすると再起動し、数十秒つながらなくなります。
+**minor**: Renovate が `postgresql-cnpg` の `imageName` のタグを上げる PR を作ります。マージすると CNPG がレプリカ、primary の順に切り替え（`switchover`）、数十秒つながらなくなります。
 
 ```bash
-kubectl -n database rollout status statefulset/postgresql
-kubectl -n database exec postgresql-0 -- psql -U postgres -Atc 'show server_version'
+kubectl -n database get cluster postgresql-cnpg
+kubectl -n database exec postgresql-cnpg-1 -c postgres -- psql -U postgres -Atc 'show server_version'
 ```
 
-**major**: データディレクトリに互換性がないため、Renovate では止めています。
+**major**: データディレクトリに互換性がないため、Renovate の PR は承認制にしています。CNPG は `imageName` の major を上げると全インスタンスを止めて `pg_upgrade` でインプレース更新します。
 
 1. [手動バックアップ](postgresql.md#バックアップ) を取り、成功を確かめる。
-2. DB に書き込むものを止め、もう一度 dump を取る。
-3. 4 か所のタグを上げ、StatefulSet と PVC `data-postgresql-0` を消して、空の DB で起動させる。
-4. [復元](postgresql.md#復元) し、行数を確かめて、止めたものを戻す。
+2. DB に書き込むものを止める（[復元](postgresql.md#復元) の 1 と同じ）。
+3. `imageName` の major を上げて反映し、`kubectl -n database get cluster postgresql-cnpg` が Ready に戻るのを待つ。
+4. 表と行数、アプリの動作を確かめて、止めたものを戻す。
+
+Harbor の待機用 init container は引き続き公式の `postgres:<major>.<minor>` イメージを使います（Renovate の `PostgreSQL` の PR で上がります）。
 
 ## Harbor、RustFS の chart
 

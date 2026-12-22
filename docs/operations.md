@@ -43,8 +43,8 @@ Kubernetes の PR を手でマージしても、適用は次の日曜のこの�
 
 | CronJob | 時刻（JST） | 内容 |
 |---|---|---|
-| database / `postgresql-backup` | 毎日 03:00 | DB の dump |
-| database / `postgresql-restore-drill` | 日曜 04:30 | 最新の dump の復元訓練 |
+| database / `postgresql-cnpg-daily`（ScheduledBackup） | 毎日 03:00 | CNPG のベースバックアップ |
+| database / `postgresql-cnpg-restore-drill` | 日曜 04:30 | 最新のバックアップの復元訓練 |
 | rustfs / `rustfs-scanner-monitor` | 15 分ごと | scanner の状態とバケット使用量を metrics に |
 | sandbox / `hitomi-monitor` | 02:55 から 4 時間ごと | 収集 |
 | sandbox / `hitomi-metrics` | 5 分ごと | 収集の業務状態を metrics に |
@@ -162,7 +162,7 @@ kubectl drain <node> --ignore-daemonsets --delete-emptydir-data
 kubectl uncordon <node>
 ```
 
-- `k8s-worker2` を drain すると、PostgreSQL、Loki、Grafana は他のノードへ移れず、戻すまで止まります（local-path の PV がこのノードにあるため）。
+- `k8s-worker2` を drain すると、PostgreSQL は `k8s-control-plane` のインスタンスへ切り替わります（drain を戻すと worker2 のインスタンスを再同期します）。Loki、Grafana は他のノードへ移れず、戻すまで止まります（local-path の PV がこのノードにあるため）。
 - `--delete-emptydir-data` で、media worker の取得中のファイルなど emptyDir の中身は消えます。取得は再試行されます。
 - drain が進まないときは理由を見ます。`--force` を機械的に足しません。
 

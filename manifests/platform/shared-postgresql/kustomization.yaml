@@ -6,20 +6,9 @@ resources:
   - postgresql-cnpg-backup.yaml
   - postgresql-cnpg.yaml
   - postgresql-cnpg-databases.yaml
-  - backup.yaml
-  - restore-drill.yaml
   - restore-drill-cnpg.yaml
   - application-networkpolicy.yaml
 configMapGenerator:
-  - name: postgresql-init
-    namespace: database
-    files:
-      - 10-roles.sh=scripts/init-roles.sh
-      - 20-bootstrap.sql=scripts/bootstrap.sql
-  - name: postgresql-restore-drill
-    namespace: database
-    files:
-      - restore-drill.sh=scripts/restore-drill.sh
   - name: postgresql-cnpg-restore-drill
     namespace: database
     files:
