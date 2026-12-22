@@ -46,6 +46,10 @@ spec:
   issuerRef:
     name: postgresql-ca
     kind: ClusterIssuer
+  # CloudNativePG が証明書の更新を読み込むためのラベル。
+  secretTemplate:
+    labels:
+      cnpg.io/reload: ""
   dnsNames:
     - postgresql.database.svc
     - postgresql.database.svc.cluster.local
@@ -55,7 +59,7 @@ spec:
     - key encipherment
     - server auth
 ---
-# 以下3つは ca.crt を各 namespace に置くためだけの証明書。秘密鍵は使わない。
+# 以下は ca.crt を各 namespace に置くためだけの証明書。秘密鍵は使わない（database は CNPG の serverCASecret 用）。
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -93,6 +97,23 @@ kind: Certificate
 metadata:
   name: postgresql-ca
   namespace: sandbox
+spec:
+  secretName: postgresql-ca
+  commonName: postgresql-trust
+  duration: 8760h
+  renewBefore: 720h
+  issuerRef:
+    name: postgresql-ca
+    kind: ClusterIssuer
+  usages:
+    - client auth
+
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgresql-ca
+  namespace: database
 spec:
   secretName: postgresql-ca
   commonName: postgresql-trust

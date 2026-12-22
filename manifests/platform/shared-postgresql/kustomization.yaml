@@ -3,8 +3,12 @@ kind: Kustomization
 resources:
   - application-config.yaml
   - postgresql.yaml
+  - postgresql-cnpg-backup.yaml
+  - postgresql-cnpg.yaml
+  - postgresql-cnpg-databases.yaml
   - backup.yaml
   - restore-drill.yaml
+  - restore-drill-cnpg.yaml
   - application-networkpolicy.yaml
 configMapGenerator:
   - name: postgresql-init
@@ -16,3 +20,7 @@ configMapGenerator:
     namespace: database
     files:
       - restore-drill.sh=scripts/restore-drill.sh
+  - name: postgresql-cnpg-restore-drill
+    namespace: database
+    files:
+      - restore-drill-cnpg.sh=scripts/restore-drill-cnpg.sh

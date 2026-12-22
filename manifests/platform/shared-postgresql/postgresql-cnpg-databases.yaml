@@ -1,0 +1,81 @@
+# 共用の app ロールと 6 つの DB。CNPG の宣言的管理に任せる（パスワードは ESC の postgresql.password）。
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: postgresql-cnpg-app
+  namespace: database
+spec:
+  cluster:
+    name: postgresql-cnpg
+  name: app
+  login: true
+  connectionLimit: 80
+  password:
+    mode: secret
+    secret: postgresql-cnpg-app
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: postgresql-cnpg-registry
+  namespace: database
+spec:
+  name: registry
+  owner: app
+  cluster:
+    name: postgresql-cnpg
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: postgresql-cnpg-api-hub
+  namespace: database
+spec:
+  name: api_hub
+  owner: app
+  cluster:
+    name: postgresql-cnpg
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: postgresql-cnpg-hitomi
+  namespace: database
+spec:
+  name: hitomi
+  owner: app
+  cluster:
+    name: postgresql-cnpg
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: postgresql-cnpg-media
+  namespace: database
+spec:
+  name: media
+  owner: app
+  cluster:
+    name: postgresql-cnpg
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: postgresql-cnpg-market
+  namespace: database
+spec:
+  name: market
+  owner: app
+  cluster:
+    name: postgresql-cnpg
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: postgresql-cnpg-cooklog
+  namespace: database
+spec:
+  name: cooklog
+  owner: app
+  cluster:
+    name: postgresql-cnpg

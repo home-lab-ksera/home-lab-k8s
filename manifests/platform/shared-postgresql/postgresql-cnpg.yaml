@@ -1,0 +1,47 @@
+# 共通 PostgreSQL の CloudNativePG 版。移行が終わるまでは既存の StatefulSet（postgresql）と並べて動かす。
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgresql-cnpg
+  namespace: database
+spec:
+  instances: 2
+  # 既存と同じ PostgreSQL 18.7 を使う（CNPG 1.31 の既定は 19.0）。
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie
+  primaryUpdateStrategy: unsupervised
+  primaryUpdateMethod: switchover
+  # 既存の NetworkPolicy（app.kubernetes.io/name: postgresql）と vmagent の注釈スクレイプに合わせる。
+  inheritedMetadata:
+    labels:
+      app.kubernetes.io/name: postgresql
+    annotations:
+      prometheus.io/scrape: "true"
+      prometheus.io/port: "9187"
+  # local-path の PVC を 2 台のノードに 1 つずつ置く。
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  storage:
+    storageClass: local-path
+    size: 10Gi
+  # サーバー証明書は cert-manager の既存の CA と証明書を使う（クライアントの CA と verify-full は変えない）。
+  certificates:
+    serverTLSSecret: postgresql-server-tls
+    serverCASecret: postgresql-ca
+  enableSuperuserAccess: true
+  superuserSecret:
+    name: postgresql-cnpg-superuser
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: postgresql-cnpg-backup
+        serverName: postgresql-cnpg
