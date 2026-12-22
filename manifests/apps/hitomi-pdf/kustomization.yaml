@@ -7,4 +7,4 @@ images:
   - name: harbor.internal.qroksera.com/sandbox/hitomi-pdf-batch
     newTag: latest
     newName: harbor.internal.qroksera.com/sandbox/hitomi-pdf-batch
-    digest: sha256:bead8ca97fe2a425b8bd225e689df785716aedc6930c85858136c9be188f7b01
+    digest: sha256:ff7d89852ec4adcbc434703a921e10852a7c90b8fbf037b57f4ad31696a05c4b
