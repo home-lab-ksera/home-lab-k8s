@@ -9,8 +9,8 @@ OCI のアプリは、自宅の PostgreSQL と api-hub を自宅と同じ名前�
 
 | Application | リポジトリ | 役割 | URL |
 |---|---|---|---|
-| api-hub | api-hub | S3 と Slack への窓口。通知キューを持つ | `api-hub`（読み取りのみ） |
-| dashboard | dashboard | 個人用の Web UI（メディア・カメラ録画・失敗管理・リモコン・レシピ） | `dashboard`（`/media/` は media-api） |
+| api-hub | api-hub | S3 と Slack への窓口。通知キューを持つ。dashboard から failed / uncertain の確認と再試行ができる | `api-hub`（読み取りと通知の確認・再試行） |
+| dashboard | dashboard | 個人用の Web UI（メディア・カメラ録画・失敗管理・リモコン・レシピ・通知） | `dashboard`（`/media/` は media-api） |
 | hitomi | hitomi | 定期的に収集し、新着を通知に回す | なし |
 | hitomi-pdf | hitomi-pdf-batch | メディア（PDF・動画）の取得とカタログ | `dashboard` の `/media/` |
 | home-camera | home-camera | カメラの録画と S3 への送信、動きの解析と朝の通知 | なし |
@@ -94,7 +94,7 @@ OCI の k3s で動きます。hitomi-monitor のブラウザーは arm64 にも�
 
 - Deployment 1 つ（busybox httpd）で静的ファイルを配るだけです。API は持ちません。
 - `https://dashboard.internal.qroksera.com` の `/media/` は media-api へ、それ以外は dashboard へ振り分けます（[access.yaml](../manifests/apps/dashboard/access.yaml)）。PDF・動画のアップロードを通すため、この経路の本文の上限を 513MiB にしています（ClientSettingsPolicy）。
-- api-hub（署名付き URL の発行と S3 の一覧）は別の Origin で呼びます。api-hub と RustFS の CORS は dashboard の Origin だけを許可します。
+- api-hub（署名付き URL の発行と S3 の一覧、通知の確認・再試行）は別の Origin で呼びます。api-hub と RustFS の CORS は dashboard の Origin だけを許可します。
 - 外部の CDN に依存しません。アセットはすべてイメージに含めます。
 
 ## home-camera
