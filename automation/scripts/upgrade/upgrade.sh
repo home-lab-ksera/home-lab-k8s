@@ -57,6 +57,10 @@ install_packages "$control_plane" kubelet kubectl
 log_status "kubelet の再起動後、API サーバーの応答を待っています..."
 wait_for_api
 
+# kubeadm upgrade apply は /etc/kubernetes/tmp に etcd のバックアップを残す（1 回 0.5〜2.5GB）。
+# 古いものはディスクを埋めるので、最新の 1 つだけ残して消す。
+"${cp_ssh[@]}" "sudo bash -c 'ls -1dt /etc/kubernetes/tmp/kubeadm-backup-etcd-* 2>/dev/null | tail -n +2 | xargs -r rm -rf'"
+
 # worker は control-plane のラベルがないノード。IP はノードの InternalIP を使う。
 workers="$(cp_kubectl "get nodes -l '!node-role.kubernetes.io/control-plane' -o jsonpath='{range .items[*]}{.metadata.name} {.status.addresses[?(@.type==\"InternalIP\")].address}{\"\\n\"}{end}'")"
 # ssh が標準入力を読むので、一覧は fd 3 から読む

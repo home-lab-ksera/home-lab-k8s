@@ -182,6 +182,8 @@ make upgrade-safe
 - etcd の snapshot は etcd の Pod の中（`/var/lib/etcd/etcd-snapshot-<時刻>.db`）に作ります。control-plane の外へは退避しません。
 - 更新中、API サーバーは短く止まります。worker の更新中は、そのノードの Pod が止まります。
 - kubeadm の upgrade は control-plane の証明書も更新します。
+- `kubeadm upgrade apply` は `/etc/kubernetes/tmp/kubeadm-backup-etcd-*` に etcd のバックアップを残します（1 回 0.5〜2.5GB）。
+  古いものはディスクを埋めるので、`upgrade.sh` が最新の 1 つだけ残して消します。
 - 更新後、`kubeadm`、`kubelet`、`kubectl` は `apt-mark hold` で固定されます。
 - 途中で止まったら、原因を直してから `make upgrade-safe` をもう一度実行します（済んだ段階は同じ版への再実行になります）。
 - 終わったら [日々の確認](operations.md#日々の確認) に加えて、URL、Harbor の pull、DB を使うアプリを確かめます。
