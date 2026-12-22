@@ -1,5 +1,5 @@
 # アプリリポジトリから呼ぶ共通 publish workflow（docs/app-delivery.md）。
-# build → smoke → Trivy（報告のみ）は常に実行し、既定ブランチへの push だけ
+# build → smoke → Trivy（HIGH/CRITICAL の修正可能な脆弱性で失敗）は常に実行し、既定ブランチへの push だけ
 # Tailscale OIDC で Harbor へ接続して versioned tag と latest を公開する。
 # arm64 は別の job（build-arm64）が作る。public のリポジトリは GitHub の無料の arm64 runner、
 # private のリポジトリは ubuntu-latest の QEMU（Dockerfile のクロスコンパイルなら速い）か、arm64_on_oci のとき OCI の
@@ -248,13 +248,12 @@ jobs:
         SMOKE_COMMAND: ${{ inputs.smoke_command }}
       run: bash -euo pipefail -c "$SMOKE_COMMAND"
 
-    - name: Scan image with Trivy (report only)
-      # 報告のみ。Harbor の Trivy は無効化済み。DB 取得失敗などでも公開は止めない。
-      continue-on-error: true
+    - name: Scan image with Trivy
+      # Harbor の Trivy は無効化済み。HIGH/CRITICAL の修正可能な脆弱性があれば公開を止める。
       run: |
         docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro \
           aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
-          image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 --no-progress \
+          image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
           "$IMAGE_NAME:ci"
 
     - name: Check required secrets are available

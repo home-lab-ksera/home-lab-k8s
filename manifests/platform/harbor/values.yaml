@@ -61,7 +61,7 @@ nginx:
       cpu: 200m
       memory: 128Mi
 
-# 脆弱性スキャンは各アプリの GitHub Actions（trivy-action）で行う。
+# 脆弱性スキャンは共通の publish workflow の Trivy で行う（HIGH/CRITICAL の修正可能な脆弱性で公開を止める）。
 # 常駐 Pod と NFS 上の脆弱性 DB（約1.6GiB）を削減するため無効化（2026-11-11）。
 trivy:
   enabled: false

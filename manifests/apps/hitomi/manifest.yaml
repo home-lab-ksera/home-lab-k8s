@@ -73,7 +73,7 @@ apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: hitomi-monitor
-  namespace: sandbox
+  namespace: sandbox-browser
 spec:
   schedule: 55 2,6,10,14,18,22 * * *
   concurrencyPolicy: Forbid
