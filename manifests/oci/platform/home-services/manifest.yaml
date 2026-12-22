@@ -63,3 +63,14 @@ data:
   PGHOST: postgresql.database.svc
   PGUSER: app
   PGSSLROOTCERT: /etc/postgresql/ca.crt
+---
+# sandbox-browser の hitomi-monitor も同じ接続情報を使う。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: application-postgresql
+  namespace: sandbox-browser
+data:
+  PGHOST: postgresql.database.svc
+  PGUSER: app
+  PGSSLROOTCERT: /etc/postgresql/ca.crt

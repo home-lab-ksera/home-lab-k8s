@@ -1,0 +1,107 @@
+# OCI の sandbox-browser（Selenium の sidecar を使う hitomi-monitor）の通信の許可（docs/network-policy.md）。
+# sandbox と同じく default-deny にし、hitomi-monitor が使う宛先だけを許可する。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: sandbox-browser
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: sandbox-browser
+spec:
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+---
+# 自宅の PostgreSQL（tailnet の home-postgresql の proxy）。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-home-postgresql
+  namespace: sandbox-browser
+spec:
+  podSelector:
+    matchLabels:
+      database.k8s-myhome.local/shared-postgresql: "true"
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 100.101.144.118/32
+      ports:
+        - {protocol: TCP, port: 5432}
+---
+# 自宅の api-hub（tailnet の home-api-hub の proxy）。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-home-api-hub
+  namespace: sandbox-browser
+spec:
+  podSelector:
+    matchLabels:
+      app: hitomi-monitor
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 100.80.107.77/32
+      ports:
+        - {protocol: TCP, port: 3000}
+---
+# 内部の RSSHub の URL（rsshub.internal.qroksera.com は OCI の Gateway）。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-hitomi-rsshub-gateway
+  namespace: sandbox-browser
+spec:
+  podSelector:
+    matchLabels:
+      app: hitomi-monitor
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: nginx-gateway
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: nginx-gateway-nginx
+      ports:
+        - {protocol: TCP, port: 443}
+---
+# 収集先の外部の 80 / 443。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-public-web
+  namespace: sandbox-browser
+spec:
+  podSelector:
+    matchLabels:
+      app: hitomi-monitor
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16]
+      ports:
+        - {protocol: TCP, port: 80}
+        - {protocol: TCP, port: 443}

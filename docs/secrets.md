@@ -36,7 +36,8 @@ flowchart LR
 | `oci/` | OCI の k3s の `operator-oauth`（tailscale） | `tailscale.client_id` / `client_secret`（自宅と同じ） |
 | | OCI の k3s の `alertmanager-slack`、`alertmanager-heartbeat`（observability） | `alertmanager-slack-webhook-url`、`alertmanager-heartbeat-url` |
 | | OCI の k3s の `cloudflare-api-token`（cert-manager） | `dns-01`（自宅と同じ） |
-| | OCI の k3s の `application-postgresql`（sandbox）、`grafana-postgresql`（observability） | `postgresql.password` |
+| | OCI の k3s の `application-postgresql`（sandbox、sandbox-browser）、`grafana-postgresql`（observability） | `postgresql.password` |
+| | OCI の k3s の `harbor-registry`、`slack`（sandbox、sandbox-browser） | `harbor.admin_password`、`slack` |
 | | OCI の k3s の `arc-github-app`（arc-runners。runner を登録する GitHub App。App ID と installation ID はマニフェストに書く） | `arc-github-app-private-key` |
 | `postgresql/` | `postgresql-input`（database） | `postgresql.admin_password` / `postgresql.password` |
 | | `application-postgresql`（sandbox）、`harbor-database-secret`（harbor） | `postgresql.password` |

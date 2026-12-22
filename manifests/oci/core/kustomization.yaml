@@ -4,5 +4,6 @@ kind: Kustomization
 
 resources:
   - sandbox-networkpolicies.yaml
+  - sandbox-browser-networkpolicies.yaml
   - infrastructure-egress.yaml
   - host-firewall.yaml

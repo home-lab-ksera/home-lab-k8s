@@ -176,6 +176,9 @@ spec:
     # OCI の k3s で動かすアプリ（docs/oci.md）。
     - name: oci
       namespace: sandbox
+    # Selenium の sidecar を使う hitomi-monitor。
+    - name: oci
+      namespace: sandbox-browser
     - server: https://kubernetes.default.svc
       namespace: tools
   clusterResourceWhitelist: []

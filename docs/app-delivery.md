@@ -36,7 +36,7 @@ push からの所要時間は、CI の時間に加えて、Image Updater の確�
 [publish-harbor.yml](../.github/workflows/publish-harbor.yml) がすること:
 
 1. buildx で build する（GitHub Actions のキャッシュを使用）。
-2. smoke テストと Trivy のスキャンを実行する（Trivy は報告だけで、失敗にはしません）。
+2. smoke テストと Trivy のスキャンを実行する。HIGH/CRITICAL の修正可能な脆弱性が見つかると失敗し、公開を止めます。
 3. 既定ブランチへの push のときだけ、Tailscale に OIDC で接続して Harbor に push する。PR と手動実行は 2 まで。
 4. `build-<run-id>-<attempt>-<sha>` タグで push し、その commit が既定ブランチの先頭と一致するときだけ `latest` を付け替える。
 5. push したイメージの digest が、build したものと一致することを確かめる。

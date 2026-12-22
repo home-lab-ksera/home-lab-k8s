@@ -1,6 +1,7 @@
 # アプリ一覧
 
 アプリはすべて `sandbox` namespace にあり、1 アプリが 1 つの ArgoCD Application です。
+Selenium の sidecar を使う `hitomi-monitor` だけは、OCI の `sandbox-browser` namespace にあります。
 rsshub、market-collector、hitomi、blog は OCI の k3s で動きます（Application の destination が `oci`）。
 OCI のアプリは、自宅の PostgreSQL と api-hub を自宅と同じ名前で使います（[oci/platform/home-services](../manifests/oci/platform/home-services/)）。
 ソースは `home-lab-ksera` の各リポジトリ、マニフェストは [manifests/apps/](../manifests/apps/) にあります。
@@ -59,6 +60,8 @@ OCI の k3s で動きます。hitomi-monitor のブラウザーは arm64 にも�
 
 - 収集には Selenium が要ります。CronJob の native sidecar（`restartPolicy: Always` の init container）として、収集のときだけ起動します。
   Grid の準備ができるまで本体は始まらず、本体が終わると sidecar も止まります。本体は `127.0.0.1:4444` に接続します。
+- Selenium の sidecar は root で動くため、`hitomi-monitor` は `sandbox-browser`（enforce baseline）に置きます。
+  ほかの workload は `sandbox`（enforce restricted）にあります。`sandbox-browser` の通信許可は [NetworkPolicy](network-policy.md#oci-の-sandbox-で許可している通信) にあります。
 - Job は同時実行なし、再試行なし、上限 2 時間です。失敗した項目は DB の履歴をもとに次回以降に再試行されます。
 - 新着の判定は DB の履歴で行います。RSS の取得に失敗しても、すでに記録済みの未処理分は処理します。
 - 通知は収集の処理の中で api-hub に直接送ります（outbox はありません）。api-hub が受け付けなかったときは記録して次の収集で送り直します。
