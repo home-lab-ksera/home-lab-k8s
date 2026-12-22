@@ -1,4 +1,4 @@
-# Loki への受信は、Grafana と、自宅の Alloy からの push を中継する Tailscale の proxy（tailscale namespace）だけ。
+# Loki への受信は、Grafana と、自宅・OCI の Alloy からの push を中継する Tailscale の proxy（tailscale namespace）だけ。
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -15,6 +15,9 @@ spec:
     - podSelector:
         matchLabels:
           app.kubernetes.io/name: grafana
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: alloy
     - podSelector:
         matchLabels:
           app.kubernetes.io/name: alloy-node
