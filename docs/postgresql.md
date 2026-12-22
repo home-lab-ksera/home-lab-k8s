@@ -1,7 +1,8 @@
 # PostgreSQL
 
-公式イメージをそのまま使う、単一の [StatefulSet](../manifests/platform/shared-postgresql/postgresql.yaml)（`database/postgresql`、replica 1）です。
-operator は使っていません。`k8s-worker2` に固定され、データは local-path の PVC にあります。
+共通 PostgreSQL は CloudNativePG の operator（`cnpg-system`）が管理する [Cluster postgresql-cnpg](../manifests/platform/shared-postgresql/postgresql-cnpg.yaml) です（`database` namespace、2 インスタンス）。
+`k8s-worker2` と `k8s-control-plane` に 1 つずつ Pod と local-path の PVC を置き、ストリーミングレプリケーション（非同期）で自動フェイルオーバーします。
+接続用の Service `postgresql` は primary の Pod だけを選びます。
 
 ## 接続
 
@@ -11,7 +12,7 @@ operator は使っていません。`k8s-worker2` に固定され、データは
 | DB | `registry`（Harbor）、`api_hub`、`hitomi`、`media`、`market`、`cooklog`（レシピ） |
 | role | アプリ共用の `app`（接続上限 80）、管理用の `postgres` |
 | TLS | 必須。クライアントは `verify-full` で接続する |
-| 接続できる Pod | database 内、Harbor、Grafana、sandbox でラベル `database.k8s-myhome.local/shared-postgresql: "true"` を持つ Pod |
+| 接続できる Pod | database 内、Harbor、Grafana、sandbox でラベル `database.k8s-myhome.local/shared-postgresql: "true"` を持つ Pod、tailnet の proxy（OCI のアプリ）、cnpg-system（operator と Barman Cloud Plugin が instance manager の 8000 を見る）、observability の vmagent（メトリクス 9187） |
 
 `app` は全 DB の所有者で、アプリ同士のデータは分離されていません。Grafana のデータソースも同じ `app` で、読み取り専用ではありません。
 
@@ -44,14 +45,16 @@ Harbor の rollout 中は新旧の Pod が同時に接続します。replica や
 ### 管理端末から
 
 ```bash
-kubectl -n database exec -it postgresql-0 -- psql -U postgres            # Pod の中から
+kubectl -n database get pods -l cnpg.io/cluster=postgresql-cnpg,cnpg.io/instanceRole=primary
+kubectl -n database exec -it postgresql-cnpg-1 -c postgres -- psql -U postgres   # Pod 名は上で確認
 
-kubectl -n database port-forward pod/postgresql-0 15432:5432 --address 127.0.0.1
+kubectl -n database port-forward svc/postgresql 15432:5432 --address 127.0.0.1
 kubectl -n sandbox get secret postgresql-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > /tmp/postgresql-ca.crt
 psql "host=postgresql.database.svc hostaddr=127.0.0.1 port=15432 dbname=registry user=app sslmode=verify-full sslrootcert=/tmp/postgresql-ca.crt" -W
 ```
 
 Grafana では、ダッシュボード「04 PostgreSQL / SQL」と Explore の `PostgreSQL / registry` から SQL を実行できます。
+CNPG のメトリクスは `cnpg_collector_*` と `barman_cloud_cloudnative_pg_io_*` で、Grafana の PostgreSQL ダッシュボードでも見られます。
 
 ## 証明書
 
@@ -60,62 +63,72 @@ Grafana では、ダッシュボード「04 PostgreSQL / SQL」と Explore の `
 | Secret | 内容 |
 |---|---|
 | `cert-manager/postgresql-ca` | クラスタ内専用の CA（10 年） |
-| `database/postgresql-server-tls` | サーバー証明書（1 年、期限の 30 日前に更新） |
-| `harbor`・`observability`・`sandbox` の `postgresql-ca` | 同じ CA が発行した証明書。クライアントはこの `ca.crt` だけを使う |
+| `database/postgresql-server-tls` | サーバー証明書（1 年、期限の 30 日前に更新）。CNPG の `serverTLSSecret` |
+| `database`・`harbor`・`observability`・`sandbox` の `postgresql-ca` | 同じ CA が発行した証明書。クライアントはこの `ca.crt` だけを使う（`database` のものは CNPG の `serverCASecret`） |
+
+CNPG はクライアント用の CA とレプリケーション用の証明書を自分で管理します（`database/postgresql-cnpg-ca`、`postgresql-cnpg-replication`）。
+サーバー証明書の Secret には `cnpg.io/reload` ラベルが付いており、更新されると CNPG が各インスタンスに読み込ませます（再起動しません）。
+Reloader はこの Secret を見ません。
 
 DB を使う namespace を増やすときは、同じファイルに Certificate を 1 つ足します。
 
-サーバー証明書が更新されると、[Reloader](secrets.md#reloader) が PostgreSQL を再起動して新しい証明書を読み込ませます（年 1 回、数十秒つながらなくなります）。
-再起動されたかは次で確かめられます。
+読み込みを確かめる:
 
 ```bash
 kubectl -n database get certificate postgresql-server -o jsonpath='{.status.notBefore}{"\n"}'
-kubectl -n database get pod postgresql-0 -o jsonpath='{.status.startTime}{"\n"}'   # notBefore より後なら読み込み済み
+kubectl -n database logs postgresql-cnpg-1 -c postgres | grep server.crt | tail
 ```
-
-Reloader が止まっていて再起動されなかった場合は、30 日以内に手で `kubectl -n database rollout restart statefulset postgresql` を実行します。
-そうしないと、古い証明書の期限切れでクライアントが接続できなくなります。
 
 ## 初期化
 
-データディレクトリが空のときだけ、[init-roles.sh](../manifests/platform/shared-postgresql/scripts/init-roles.sh) が `app` と 6 つの DB を作り、
-[bootstrap.sql](../manifests/platform/shared-postgresql/scripts/bootstrap.sql) が所有権と接続権限を設定します。
-パスワードは Secret `postgresql-input`（ESC の `postgresql.admin_password` / `postgresql.password`）です。
+Cluster は `initdb` で空のデータディレクトリから始まり、次のリソースで構成を宣言します（[postgresql-cnpg-databases.yaml](../manifests/platform/shared-postgresql/postgresql-cnpg-databases.yaml)）。
 
-DB を足すときは、この 2 つのファイルに書き足し、稼働中の DB には同じ SQL を手で実行します。
+- DatabaseRole `postgresql-cnpg-app`: `app`（ログイン可、接続上限 80）。パスワードは Secret `postgresql-cnpg-app`（ESC の `postgresql.password`）
+- Database 6 つ（`registry`、`api_hub`、`hitomi`、`media`、`market`、`cooklog`）: 所有者は `app`
+- superuser `postgres` のパスワードは Secret `postgresql-cnpg-superuser`（ESC の `postgresql.admin_password`）
+
+DB を足すときは、[postgresql-cnpg-databases.yaml](../manifests/platform/shared-postgresql/postgresql-cnpg-databases.yaml) に Database リソースを足します。
 
 ### パスワードを変える
 
-Secret を変えても、既存の DB の中のパスワードは変わりません。次の順で行います。
+パスワードは Secret から DB に反映されます。
 
-```bash
-kubectl -n database exec -it postgresql-0 -- psql -U postgres -c '\password app'   # 新しい値を入力
-```
+1. ESC の `postgresql.password`（`app`）または `postgresql.admin_password`（`postgres`）を新しい値にする。
+2. ExternalSecret を [force-sync](secrets.md#値を変える) する（`postgresql-cnpg-app`、`postgresql-cnpg-superuser`、`application-postgresql`、`harbor-database-secret`、`grafana-postgresql`）。
+3. CNPG が Secret の変更を読んで DB のパスワードを更新します（数十秒）。sandbox のアプリと Grafana は Reloader が再起動する。Harbor は手で再起動する。
 
-1. 上のコマンドで DB の中のパスワードを変える。
-2. ESC の `postgresql.password` を同じ値にする。
-3. ExternalSecret を [force-sync](secrets.md#値を変える) する（`postgresql-input`、`application-postgresql`、`harbor-database-secret`、`grafana-postgresql`）。
-4. sandbox のアプリと Grafana は Reloader が再起動する。Harbor は手で再起動する。
-
-1 から 4 の間は、アプリが DB に接続できません。
+1 から 3 の間は、アプリが DB に接続できないことがあります。
 
 ## バックアップ
 
-CronJob [postgresql-backup](../manifests/platform/shared-postgresql/backup.yaml) が毎日 03:00 JST に `pg_dumpall` を取り、
-NFS の PVC `postgresql-backup` に `dumpall-<UTC の日時>.sql.gz` として置きます。7 日分を残します。
+[ObjectStore](../manifests/platform/shared-postgresql/postgresql-cnpg-backup.yaml) と Barman Cloud Plugin で、RustFS のバケット `postgresql-backups` に物理バックアップを取ります。
 
-- 26 時間成功していないと `PostgreSQLBackupStale` が通知します。
-- 特定の時刻への復元（PITR）はできません。失うのは最大で 1 日分です。
-- dump は DB と同じホストにあります。ホストの HDD ごと失うと戻せません。
+- WAL は常時アーカイブされ（gzip）、毎日 03:00 JST に [ScheduledBackup](../manifests/platform/shared-postgresql/postgresql-cnpg-backup.yaml) がベースバックアップを取ります（`postgresql-cnpg-daily`）。
+- バックアップは primary で取ります（`backup.target: primary`）。スタンバイで取ると、書き込みが少ないときに WAL が切り替わらず、直後の復元ができないことがあるためです。
+- 保持は 14 日です（ObjectStore の `retentionPolicy`）。任意の時刻に復元（PITR）できます。
+- 認証は Secret `postgresql-cnpg-rustfs`（ESC の `rustfs.access_key` / `secret_key`）です。
+- RustFS は PostgreSQL と同じホストの HDD なので、HDD ごと失うと戻せません。レシピだけは別に OCI の Object Storage へ置きます（[下記](#レシピの-oci-へのバックアップ)）。
+- 26 時間バックアップが成功していないと `PostgreSQLBackupStale` が通知します（メトリクス `barman_cloud_cloudnative_pg_io_last_available_backup_timestamp`）。
 
 手動で取る:
 
 ```bash
-kubectl -n database create job "postgresql-backup-manual-$(date -u +%Y%m%d%H%M%S)" --from=cronjob/postgresql-backup
-kubectl -n database get jobs
+kubectl -n database apply -f - <<EOF
+apiVersion: postgresql.cnpg.io/v1
+kind: Backup
+metadata:
+  name: postgresql-cnpg-manual-$(date -u +%Y%m%d%H%M%S)
+spec:
+  cluster:
+    name: postgresql-cnpg
+  method: plugin
+  target: primary
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+EOF
+kubectl -n database get backups
+kubectl -n database logs postgresql-cnpg-1 -c plugin-barman-cloud --tail=20
 ```
-
-dump のファイルは、ホストの `/mnt/k8s-storage/nfs-share/database-postgresql-backup-pvc-<uid>/` にあります。
 
 ## レシピの OCI へのバックアップ
 
@@ -131,39 +144,66 @@ dump のファイルは、ホストの `/mnt/k8s-storage/nfs-share/database-post
 
 ## 復元訓練
 
-CronJob [postgresql-restore-drill](../manifests/platform/shared-postgresql/restore-drill.yaml) が毎週日曜 04:30 JST に、
-最新の dump を Pod 内の使い捨て PostgreSQL に戻して確かめます（[スクリプト](../manifests/platform/shared-postgresql/scripts/restore-drill.sh)）。
-本番の DB には接続せず、dump は読み取り専用で使います。
+CronJob [postgresql-cnpg-restore-drill](../manifests/platform/shared-postgresql/restore-drill-cnpg.yaml) が毎週日曜 04:30 JST に、
+最新のバックアップから使い捨ての Cluster（`postgresql-cnpg-restore-drill`）を作って確かめます（[スクリプト](../manifests/platform/shared-postgresql/scripts/restore-drill-cnpg.sh)）。
+本番の DB には接続せず、バックアップの読み取りだけを行います。
 
-- 失敗とする条件: dump が無い、48 時間より古い、gzip が壊れている、復元で想定外の `ERROR` が出た、
-  dump の `COPY` の行数と復元後の `count(*)` が 1 表でも違う、dump にあるデータベースが無い。
-- 想定内の `ERROR` は、接続中の `postgres` ロールを消せない・作り直せないという 2 つだけです。
+- 確かめること: 復元した Cluster が Ready になる、6 つの DB がある、各 DB に表がある（件数はログに出す）、`registry` の Harbor の起動ゲートの行がある。
 - 失敗は `KubernetesCronJobFailed`、8 日間成功していなければ `PostgreSQLRestoreDrillStale` が通知します。
-- Job のログに、データベースごとの表と行数、復元にかかった秒数が出ます。
+- 終わると Cluster・PVC・ServiceAccount を消します。
 
 手動で実行する:
 
 ```bash
-kubectl -n database create job "postgresql-restore-drill-manual-$(date -u +%Y%m%d%H%M%S)" --from=cronjob/postgresql-restore-drill
+kubectl -n database create job "postgresql-cnpg-restore-drill-manual-$(date -u +%Y%m%d%H%M%S)" --from=cronjob/postgresql-cnpg-restore-drill
 kubectl -n database logs -f job/<作った Job の名前>
 ```
 
-訓練が確かめるのは「dump を空の PostgreSQL に戻せること」までです。下の手順で使うアプリ側の確認は含みません。
+訓練が確かめるのは「バックアップを空の Cluster に戻せること」までです。下の手順で使うアプリ側の確認は含みません。
 
 ## 復元
 
-1. DB に書き込むものを止める（api-hub、cooklog、media-api、media-worker、Harbor。CronJob は suspend）。
-   ArgoCD の selfHeal が戻すため、対象の Application の自動同期を一時的に止めるか、Git で replica を 0 にします。
-2. 使う dump を選ぶ。
-3. 復元する。dump は `--clean --if-exists` 付きで、既存の DB を作り直します。
+CNPG のバックアップから復元します。失うのは選んだ時刻以降の変更だけです。
+
+1. DB に書き込むものを止める（api-hub、cooklog、media-api、media-worker、Harbor core / jobservice。CronJob は suspend）。
+   OCI の `hitomi-monitor`、`market-collector-*` も止める。ArgoCD の selfHeal が戻すため、対象の Application の自動同期を一時的に止めるか、Git で replica を 0 にします。
+2. `shared-postgresql` の自動同期を止め、Cluster と PVC を消す。
 
    ```bash
-   gunzip -c dumpall-<日時>.sql.gz | kubectl -n database exec -i postgresql-0 -- psql -U postgres -d postgres
+   kubectl -n database delete cluster postgresql-cnpg
+   kubectl -n database delete pvc postgresql-cnpg-1 postgresql-cnpg-2
    ```
 
-4. テーブルと行数を確認し、止めたものを戻す。
+3. 同じ名前 `postgresql-cnpg` で、`bootstrap.recovery` の Cluster を作る。特定の時刻に戻すときは `recoveryTarget.targetTime` を指定する。
 
-DB が dump の時点に戻るため、その後に送った通知がもう一度送られることがあります。これは許容しています。
+   ```yaml
+   apiVersion: postgresql.cnpg.io/v1
+   kind: Cluster
+   metadata:
+     name: postgresql-cnpg
+     namespace: database
+   spec:
+     # instances・imageName・storage・affinity・resources・certificates・superuserSecret などは
+     # manifests/platform/shared-postgresql/postgresql-cnpg.yaml と同じ。
+     bootstrap:
+       recovery:
+         source: origin
+         recoveryTarget:
+           targetTime: "2026-12-22T12:00:00Z"   # 省略すると最新の WAL まで
+     externalClusters:
+       - name: origin
+         plugin:
+           name: barman-cloud.cloudnative-pg.io
+           parameters:
+             barmanObjectName: postgresql-cnpg-backup
+             serverName: postgresql-cnpg
+   ```
+
+   Ready になるまで待つ（`kubectl -n database get cluster postgresql-cnpg`）。WAL のアーカイブとバックアップが読めないと失敗します。
+4. 表と行数、Harbor の起動ゲートの行を確認し、止めたものを戻す。
+5. Git の Cluster 定義は `initdb` のままなので、自動同期を戻す前に Git の定義を復元後の状態に合わせます（`bootstrap` は作成時にだけ使われますが、ArgoCD の差分を避けるため）。
+
+DB がバックアップの時点に戻るため、その後に送った通知がもう一度送られることがあります。これは許容しています。
 アプリ側の確認は [アプリ一覧](apps.md#db-を復元したあと) を参照してください。
 
 ### Harbor の起動ゲート
@@ -173,7 +213,7 @@ Harbor の core と jobservice は、[待機スクリプト](../manifests/platfo
 と同じ行を見つけるまで起動しません。空の DB で Harbor が勝手に初期化を始めるのを防ぐためです。
 
 - 待機中は init container のログに `Waiting for PostgreSQL credentials, TLS, and verified Harbor restore` と出ます。
-- この行は dump に含まれるため、復元すれば通ります。
+- この行はバックアップに含まれるため、復元すれば通ります。
 - Harbor を空から始める場合だけ、行を手で作ります。
 
   ```sql
@@ -188,4 +228,5 @@ Harbor の core と jobservice は、[待機スクリプト](../manifests/platfo
 
 ## 版を上げる
 
-minor は Renovate の PR、major は dump と復元が要ります。[更新](updates.md#postgresql) を参照してください。
+minor は Renovate の PR で、`imageName` のタグを上げると CNPG が 2 台を順に切り替えます（短い接続断）。
+major は `imageName` の major を上げると、CNPG が全インスタンスを止めて `pg_upgrade` でインプレース更新します（数分の停止。事前に手動バックアップを取る）。手順は [更新](updates.md#postgresql) を参照してください。

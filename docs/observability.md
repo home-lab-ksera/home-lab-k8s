@@ -151,7 +151,7 @@ OCI の blackbox exporter（[blackbox-exporter.yaml](../manifests/oci/observabil
 | ホスト | `HostMetricsUnavailable`、`HostMemoryLow`、`HostSwapThrashing`、`HostCPUPressure`、`HostDiskSpaceLow` | [容量の考え方](nodes.md#容量の考え方) |
 | | `HostStorageUnavailable`、`HostStorageReadOnly`（critical）、`HostStorageSpaceLow` | NFS の実体の HDD。[HDD](nodes.md#hdd)、[戻し方](troubleshooting.md#hdd-が外れた) |
 | | `HostRebootRequired`、`HostSecurityUpdatesPending` | 7 日続く（再起動は[自動](operations.md#ホストの自動再起動)なので、見送りが続いたときだけ鳴る） |
-| データ | `PostgreSQLBackupStale` | dump が 26 時間成功していない |
+| データ | `PostgreSQLBackupStale`、`PostgreSQLRestoreDrillStale` | CNPG のバックアップが 26 時間、復元訓練が 8 日成功していない |
 | | `CooklogBackupStale`、`CooklogRestoreDrillStale` | レシピの OCI バックアップ・復元訓練が 33 / 35 日成功していない |
 | | `RustFSScannerStalled`、`RustFSScannerMonitorMissing` | [scanner](storage.md#scanner) |
 | 監視自体 | `KubeStateMetricsUnavailable`、`KubeletVolumeScrapeUnavailable` | 収集の失敗 |

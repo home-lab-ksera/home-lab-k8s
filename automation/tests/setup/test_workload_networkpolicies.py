@@ -8,6 +8,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[3]
 POLICIES = list(yaml.safe_load_all((ROOT / 'manifests/core/workload-networkpolicies.yaml').read_text()))
 for policy_file in ['manifests/core/application-networkpolicies.yaml',
+                    'manifests/core/networkpolicies.yaml',
                     'manifests/platform/shared-postgresql/application-networkpolicy.yaml',
                     'manifests/platform/shared-postgresql/postgresql.yaml']:
     POLICIES.extend(doc for doc in yaml.safe_load_all((ROOT / policy_file).read_text())
@@ -79,6 +80,21 @@ class NetworkPolicyTests(unittest.TestCase):
         self.assertTrue(allowed('database', database, 'Ingress', 'sandbox', client, '10.244.1.3', 5432))
         self.assertFalse(allowed('sandbox', {'app': 'media-api'}, 'Egress', 'database', database, '10.244.1.2', 5432))
         self.assertFalse(allowed('database', database, 'Ingress', 'sandbox', {'app': 'media-api'}, '10.244.1.3', 5432))
+
+    def test_cnpg_operator_metrics_and_backups_are_allowed(self):
+        postgres = {'app.kubernetes.io/name': 'postgresql'}
+        operator = {'app.kubernetes.io/name': 'cloudnative-pg'}
+        vmagent = {'app.kubernetes.io/name': 'vmagent'}
+        grafana = {'app.kubernetes.io/name': 'grafana'}
+        self.assertTrue(allowed('database', postgres, 'Ingress', 'cnpg-system', operator, '10.244.1.2', 8000))
+        self.assertFalse(allowed('database', postgres, 'Ingress', 'cnpg-system', operator, '10.244.1.2', 5432))
+        self.assertTrue(allowed('database', postgres, 'Ingress', 'observability', vmagent, '10.244.1.2', 9187))
+        self.assertFalse(allowed('database', postgres, 'Ingress', 'observability', grafana, '10.244.1.2', 9187))
+        rustfs = {'app.kubernetes.io/name': 'rustfs', 'app.kubernetes.io/instance': 'rustfs'}
+        self.assertTrue(allowed('rustfs', rustfs, 'Ingress', 'database',
+                                {'cnpg.io/cluster': 'postgresql-cnpg'}, '10.244.1.2', 9000))
+        self.assertFalse(allowed('rustfs', rustfs, 'Ingress', 'database',
+                                 {'app.kubernetes.io/name': 'unrelated'}, '10.244.1.2', 9000))
 
     def test_new_internal_api_clients_and_camera_metrics(self):
         for app in ['media-api', 'cooklog', 'hitomi-pdf-monitor']:
