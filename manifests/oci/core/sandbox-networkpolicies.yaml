@@ -271,7 +271,7 @@ spec:
             dns:
               - matchPattern: "*"
 ---
-# cooklog のバックアップ: インスタンス・プリンシパルの証明書（インスタンスのメタデータ）と、OCI の認証・Object Storage。
+# cooklog のバックアップと復元訓練: インスタンス・プリンシパルの証明書（インスタンスのメタデータ）と、OCI の認証・Object Storage。
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -279,8 +279,10 @@ metadata:
   namespace: sandbox
 spec:
   endpointSelector:
-    matchLabels:
-      app: cooklog-backup
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [cooklog-backup, cooklog-restore-drill]
   egress:
     - toCIDR: [169.254.169.254/32]
       toPorts:

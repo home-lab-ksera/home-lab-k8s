@@ -10,7 +10,7 @@
 |---|---|---|---|
 | OCI | VictoriaMetrics | メトリクスの保存、VMUI、OCI のクラスタ自身の収集（`site="oci"`） | local-path、30 日 |
 | OCI | vmalert | 30 秒ごとにルールを評価 | 状態は VictoriaMetrics に保存 |
-| OCI | Alertmanager | 通知の集約と送信 | なし（silence は Pod の再作成で消える） |
+| OCI | Alertmanager | 通知の集約と送信 | local-path（silence を保存） |
 | OCI | Grafana | ダッシュボード、探索 | local-path（内部 DB、SQLite） |
 | OCI | Loki | `sandbox` の Pod ログ | local-path、7 日 |
 | OCI | blackbox exporter | 外からの外形監視（下記） | なし |
@@ -146,12 +146,13 @@ OCI の blackbox exporter（[blackbox-exporter.yaml](../manifests/oci/observabil
 | | `HostStorageUnavailable`、`HostStorageReadOnly`（critical）、`HostStorageSpaceLow` | NFS の実体の HDD。[HDD](nodes.md#hdd)、[戻し方](troubleshooting.md#hdd-が外れた) |
 | | `HostRebootRequired`、`HostSecurityUpdatesPending` | 7 日続く（再起動は[自動](operations.md#ホストの自動再起動)なので、見送りが続いたときだけ鳴る） |
 | データ | `PostgreSQLBackupStale` | dump が 26 時間成功していない |
+| | `CooklogBackupStale`、`CooklogRestoreDrillStale` | レシピの OCI バックアップ・復元訓練が 33 / 35 日成功していない |
 | | `RustFSScannerStalled`、`RustFSScannerMonitorMissing` | [scanner](storage.md#scanner) |
 | 監視自体 | `KubeStateMetricsUnavailable`、`KubeletVolumeScrapeUnavailable` | 収集の失敗 |
 | 資源 | `ContainerMemoryNearLimit`、`ContainerOOMKilled`、`NodeRequestsHigh` | limit の 90% を 30 分、OOMKilled、requests が allocatable の 85% を 1 時間。[リソースを見直す](operations.md#リソースを見直す) |
 | アプリ | `ApplicationQueue*`、`Camera*` | 下記 |
 
-監視していないもの: RAID の中の 2 台それぞれの状態、LAN からの到達（tailnet からは OCI が見る）。
+監視していないもの: RAID の中の 2 台それぞれの状態、LAN からの到達（tailnet からは OCI が見る）、復元した DB でアプリが動くか。
 
 HTTPRoute の状態は kube-state-metrics のカスタムリソースのメトリクスで見ます。kube-state-metrics は配列の入れ子を回せないので、
 `Accepted` は `status.parents[].conditions[0]`、`ResolvedRefs` は `conditions[1]` から取ります（NGF はこの順に並べます）。
