@@ -108,6 +108,9 @@ disable:
   - servicelb
 secrets-encryption: true
 embedded-registry: true
+kubelet-arg:
+  - image-gc-high-threshold=40
+  - image-gc-low-threshold=35
 CONFIG
 )"
 token="$(ssh_node "$SERVER" 'sudo cat /var/lib/rancher/k3s/server/node-token')"
@@ -115,6 +118,9 @@ install_k3s "$AGENT" agent "$(cat <<CONFIG
 server: https://$server_ip:6443
 token: $token
 node-ip: $agent_ip
+kubelet-arg:
+  - image-gc-high-threshold=40
+  - image-gc-low-threshold=35
 CONFIG
 )"
 

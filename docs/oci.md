@@ -24,6 +24,8 @@ OCI（ap-tokyo-1）の Always Free の A1 2 台に、k3s のクラスタを置�
   片方のノードにあるイメージは、自宅（Harbor）や元のレジストリに届かなくてももう一方が pull できます。
   ノードの `/etc/rancher/k3s/registries.yaml` と server の `embedded-registry: true` は `k3s-bootstrap.sh` が書きます。ノード同士は同じサブネットの 5001 と 6443 で話します
 - k3s は system-upgrade-controller が上げます。OS の再起動は kured が日曜の朝に 1 台ずつ行います（[更新](updates.md)）。server（a1-1）の再起動中の数分は、API・監視・blog が止まります
+- ノードの kubelet は image GC を 40% で開始して 35% まで削除します。a1-2 は buildkit のキャッシュ（最大 10GB）と 48GB のディスクを分け合うため、自宅の 70% / 60% より低くしています。
+  `k3s-bootstrap.sh` が `/etc/rancher/k3s/config.yaml` の `kubelet-arg` に書きます
 
 ## つなぎ方
 
