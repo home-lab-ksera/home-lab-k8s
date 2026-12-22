@@ -39,6 +39,9 @@ spec:
   enableSuperuserAccess: true
   superuserSecret:
     name: postgresql-cnpg-superuser
+  # 低い書き込み量でもバックアップ直後の WAL までアーカイブされ、すぐ復元できるよう primary で取る。
+  backup:
+    target: primary
   plugins:
     - name: barman-cloud.cloudnative-pg.io
       isWALArchiver: true
