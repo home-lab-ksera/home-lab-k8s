@@ -25,15 +25,17 @@ flowchart LR
 | `observability` | VictoriaMetrics | VMUI は `/vmui/` |
 | `rustfs` | RustFS のコンソール（9001） | |
 | `s3` | RustFS の S3（9000） | `pdfs/hitomi/`、`pdfs/videos/`、`home-camera-recordings/` の GET / HEAD / OPTIONS だけ |
-| `api-hub` | api-hub | dashboard が使う読み取りの経路だけ（下記） |
+| `api-hub` | api-hub | dashboard が使う読み取りと通知の確認・再試行の経路だけ（下記） |
 | `dashboard` | dashboard、media API（`/media/`）、nature-remo（`/remo/api/`）、cooklog（`/cook/api/`） | `/remo/api/` は送信元を制限（下記） |
 | `blog` / `rsshub` | 各アプリ | |
 
 認証を持つのは ArgoCD、Harbor、Grafana、RustFS のコンソールだけです。ほかのアプリに利用者認証はなく、
 「LAN と tailnet にいる端末は信頼する」前提です。そのため、次の 3 つは経路側で絞っています。
 
-- **api-hub**: Gateway に通すのは `/health`、`/s3/list_objects_v2`、`/s3/browser_get_object`、`/s3/browser_open`、`/s3/preview/` だけです。
-  更新・削除・Slack・通知の API は、クラスタ内の `api-hub.sandbox.svc:3000` からしか呼べません。
+- **api-hub**: Gateway に通すのは `/health`、`/s3/list_objects_v2`、`/s3/browser_get_object`、`/s3/browser_open`、`/s3/preview/` と、
+  通知の確認・再試行の `GET /notifications`、`GET /notifications/`（`{id}` の状態）、`POST /notifications/{id}/retry` だけです。
+  `POST /notifications`（新規作成）・更新・削除・Slack の API は、クラスタ内の `api-hub.sandbox.svc:3000` からしか呼べません。
+  通知の一覧と再試行は、ブラウザーからは dashboard の Origin だけが使えます（api-hub の guard と CORS）。
 - **s3**: 上の表のパスの読み取りだけを通します。書き込みと bucket の一覧は通しません。
   ブラウザーは api-hub が発行した署名付き URL で PDF や動画を直接取得します。
 - **nature-remo**: dashboard の `/remo/api/`（nature-remo の `/api/` に書き換え）に、NGINX Gateway Fabric の AccessPolicy で、LAN（`192.168.10.0/24`）、ノード（`192.168.122.0/24`）、

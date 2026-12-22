@@ -198,7 +198,7 @@ sum by (queue, state) (max by (queue, state) (application_queue_jobs{namespace="
 
 | アラート | 条件 | 最初に見るところ |
 |---|---|---|
-| `ApplicationQueueFailed` | 通知に failed / uncertain がある | Slack に届いているか確認してから手で再試行する。一括で再送しない |
+| `ApplicationQueueFailed` | 通知に failed / uncertain がある | dashboard の「通知」で本文とエラーを見て、Slack に届いているか確認してから 1 件ずつ再試行する（`GET /notifications` の一覧）。一括で再送しない |
 | `ApplicationQueueBacklog` | 通知は 15 分、media と収集は 2 時間たっても未完了 | worker のログ、DB、S3、取得元。減っているのか止まっているのかを見る |
 | `ApplicationQueueMetricsUnavailable` | metrics を取れない | Pod、NetworkPolicy、DB 接続。DB 障害のときに worker を再起動し続けない |
 | `CameraRecordingStalled`、`CameraNotRecording` | 録画する時間帯なのにファイルが確定しない | recorder のログ、カメラへの接続 |

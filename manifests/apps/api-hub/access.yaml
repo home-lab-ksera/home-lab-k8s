@@ -28,7 +28,7 @@ spec:
 # api-hub内部公開用HTTPRoute（HTTPS）
 # api-hub に利用者認証はない。Gateway には dashboard（ブラウザー）が使う読み取り経路だけを通し、
 # 更新・削除・Slack・通知の API はクラスタ内の Service (api-hub.sandbox.svc:3000) 専用にする。
-# 経路を追加するときは api-hub の is_browser_path と合わせて確認する。
+# 経路を追加するときは api-hub の src/server/routes.rs（.browser()）と guard.rs の制限と合わせて確認する。
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -60,6 +60,28 @@ spec:
         - path:
             type: PathPrefix
             value: /s3/preview/
+        # 通知の確認と再試行（dashboard の「通知」）。POST /notifications（新規作成）は
+        # Exact の GET と PathPrefix /notifications/ のどちらにも一致しないので公開しない。
+        - path:
+            type: Exact
+            value: /notifications
+          method: GET
+        - path:
+            type: Exact
+            value: /notifications
+          method: OPTIONS
+        - path:
+            type: PathPrefix
+            value: /notifications/
+          method: GET
+        - path:
+            type: PathPrefix
+            value: /notifications/
+          method: POST
+        - path:
+            type: PathPrefix
+            value: /notifications/
+          method: OPTIONS
       backendRefs:
         - group: ""
           kind: Service
