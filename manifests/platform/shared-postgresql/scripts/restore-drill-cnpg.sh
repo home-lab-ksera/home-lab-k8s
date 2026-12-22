@@ -11,12 +11,14 @@ IMAGE=ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie
 cleanup() {
   kubectl -n "$NS" delete cluster "$CLUSTER" --ignore-not-found --wait=true --timeout=120s >/dev/null 2>&1 || true
   kubectl -n "$NS" delete pvc "${CLUSTER}-1" --ignore-not-found >/dev/null 2>&1 || true
+  kubectl -n "$NS" delete serviceaccount "$CLUSTER" --ignore-not-found >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
 # 前回の失敗などで残ったものがあれば消してから始める。
 kubectl -n "$NS" delete cluster "$CLUSTER" --ignore-not-found --wait=true --timeout=180s >/dev/null 2>&1 || true
 kubectl -n "$NS" delete pvc "${CLUSTER}-1" --ignore-not-found >/dev/null 2>&1 || true
+kubectl -n "$NS" delete serviceaccount "$CLUSTER" --ignore-not-found >/dev/null 2>&1 || true
 
 kubectl apply -f - <<EOF
 apiVersion: postgresql.cnpg.io/v1
@@ -26,6 +28,10 @@ metadata:
   namespace: ${NS}
 spec:
   instances: 1
+  # 復元中も本番と同じ NetworkPolicy の対象にする。
+  inheritedMetadata:
+    labels:
+      app.kubernetes.io/name: postgresql
   imageName: ${IMAGE}
   storage:
     storageClass: local-path
@@ -56,7 +62,7 @@ POD="${CLUSTER}-1"
 psql() {
   db="$1"
   query="$2"
-  kubectl -n "$NS" exec "$POD" -- psql -X -At -U postgres -d "$db" -c "$query"
+  kubectl -n "$NS" exec "$POD" -c postgres -- psql -X -At -U postgres -d "$db" -c "$query"
 }
 
 echo "サーバー: $(psql postgres 'show server_version')"

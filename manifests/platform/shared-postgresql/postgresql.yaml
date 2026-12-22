@@ -173,3 +173,22 @@ spec:
       ports:
         - protocol: TCP
           port: 5432
+    # CloudNativePG の operator とプラグイン（cnpg-system）が instance manager の status（8000）を見る。
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+      ports:
+        - protocol: TCP
+          port: 8000
+    # vmagent（observability）が CNPG のメトリクス（9187）を読む。
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vmagent
+      ports:
+        - protocol: TCP
+          port: 9187
