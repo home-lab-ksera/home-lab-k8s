@@ -79,7 +79,7 @@
 | hitomi-monitor | OCI の Gateway:443（内部の RSSHub の URL） |
 | rsshub、hitomi-monitor | 外部の 80 / 443 |
 | market-collector | `en.wikipedia.org`、`indexes.nikkei.co.jp`、`query1.finance.yahoo.com` の 443 |
-| cooklog-backup | メタデータ（`169.254.169.254:80`）、`auth`・`objectstorage.ap-tokyo-1.oraclecloud.com` の 443 |
+| cooklog-backup、cooklog-restore-drill | メタデータ（`169.254.169.254:80`）、`auth`・`objectstorage.ap-tokyo-1.oraclecloud.com` の 443 |
 | hitomi-metrics | VictoriaMetrics:8428（metrics の push） |
 
 proxy の IP は、作り直すと変わることがあります（[OCI のクラスタ](oci.md#作り直すと変わる値)）。

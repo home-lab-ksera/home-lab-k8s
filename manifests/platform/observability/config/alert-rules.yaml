@@ -518,6 +518,18 @@ groups:
           namespace: sandbox
         annotations:
           summary: "レシピ（cooklog）の OCI へのバックアップが 33 日以上成功していません。scripts/oci-kube.sh -n sandbox get jobs と Job のログを確認してください"
+      # 月次の cooklog 復元訓練（OCI の k3s、毎月 1 日 05:10 JST）。失敗そのものは KubernetesCronJobFailed が通知する。
+      # ここでは「訓練が動いていない」状態（成功が 35 日ない、CronJob が無い）を拾う。
+      - alert: CooklogRestoreDrillStale
+        expr: >-
+          time() - kube_cronjob_status_last_successful_time{namespace="sandbox",cronjob="cooklog-restore-drill"} > 35 * 86400
+          or absent(kube_cronjob_status_last_successful_time{namespace="sandbox",cronjob="cooklog-restore-drill"})
+        for: 30m
+        labels:
+          severity: warning
+          namespace: sandbox
+        annotations:
+          summary: "レシピ（cooklog）の復元訓練が 35 日以上成功していません。scripts/oci-kube.sh -n sandbox get jobs と cooklog-restore-drill の Job ログを確認してください"
       # 週次の復元訓練（土曜 19:30 UTC）。失敗そのものは KubernetesCronJobFailed が通知する。
       # ここでは「訓練が動いていない」状態（成功が8日ない、CronJob が無い）を拾う。
       - alert: PostgreSQLRestoreDrillStale

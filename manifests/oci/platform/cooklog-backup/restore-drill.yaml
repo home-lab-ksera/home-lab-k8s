@@ -1,0 +1,101 @@
+# 月次の復元訓練。最新の cooklog の dump を OCI の Object Storage から取り出し、Pod 内の使い捨て PostgreSQL に戻して
+# 表ごとの行数が dump と一致するか確かめる。本番の DB には接続しない（tailnet にも出ない）。
+# バケットの読み取り権限は、OCI のポリシー cooklog-backup に read objects を足す必要がある（docs/oci.md）。
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cooklog-restore-drill
+  namespace: sandbox
+spec:
+  # 毎月 1 日 05:10 JST。04:10 のバックアップの後で動く。
+  schedule: "10 5 1 * *"
+  timeZone: Asia/Tokyo
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels:
+            app: cooklog-restore-drill
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: download
+              image: rclone/rclone:1.76.1
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  latest=$(rclone lsf --files-only oci:cooklog-backup/ | grep '^cooklog-.*\.dump$' | sort | tail -n 1 || true)
+                  [ -n "$latest" ] || { echo 'no cooklog dump in oci:cooklog-backup' >&2; exit 1; }
+                  rclone copyto "oci:cooklog-backup/$latest" /work/cooklog.dump --oos-no-check-bucket -v
+                  ls -l /work/cooklog.dump
+              env:
+                - name: HOME
+                  value: /work
+                - name: RCLONE_CONFIG_OCI_TYPE
+                  value: oracleobjectstorage
+                - name: RCLONE_CONFIG_OCI_PROVIDER
+                  value: instance_principal_auth
+                - name: RCLONE_CONFIG_OCI_NAMESPACE
+                  value: nruiwiujp1nr
+                - name: RCLONE_CONFIG_OCI_REGION
+                  value: ap-tokyo-1
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+          containers:
+            - name: drill
+              image: postgres:18.7
+              command: [/bin/sh, /scripts/restore-drill.sh]
+              env:
+                - name: WORK_DIR
+                  value: /work
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  cpu: "1"
+                  memory: 512Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+          volumes:
+            - name: work
+              emptyDir:
+                sizeLimit: 2Gi
+            - name: scripts
+              configMap:
+                name: cooklog-restore-drill

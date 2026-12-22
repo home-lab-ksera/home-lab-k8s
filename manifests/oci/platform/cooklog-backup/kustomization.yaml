@@ -1,6 +1,13 @@
-# レシピ（自宅の PostgreSQL の DB cooklog）を月に 1 回 OCI の Object Storage に写す（Application oci-cooklog-backup、docs/oci.md）。
+# レシピ（自宅の PostgreSQL の DB cooklog）を月に 1 回 OCI の Object Storage に写し、毎月その復元を確かめる（Application oci-cooklog-backup、docs/oci.md）。
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
   - cronjob.yaml
+  - restore-drill.yaml
+
+configMapGenerator:
+  - name: cooklog-restore-drill
+    namespace: sandbox
+    files:
+      - restore-drill.sh=restore-drill.sh
