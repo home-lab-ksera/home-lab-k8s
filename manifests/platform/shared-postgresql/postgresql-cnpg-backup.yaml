@@ -1,0 +1,36 @@
+# CNPG のバックアップ先（RustFS の専用バケット）と日次のベースバックアップ。
+# WAL は常時アーカイブされ、任意の時刻に復元（PITR）できる。保持は barman の retentionPolicy に従う。
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: postgresql-cnpg-backup
+  namespace: database
+spec:
+  configuration:
+    destinationPath: s3://postgresql-backups/
+    endpointURL: http://rustfs-svc.rustfs.svc:9000
+    s3Credentials:
+      accessKeyId:
+        name: postgresql-cnpg-rustfs
+        key: RUSTFS_ACCESS_KEY
+      secretAccessKey:
+        name: postgresql-cnpg-rustfs
+        key: RUSTFS_SECRET_KEY
+    wal:
+      compression: gzip
+  retentionPolicy: "14d"
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: postgresql-cnpg-daily
+  namespace: database
+spec:
+  # 6 フィールド（秒を含む）。18:00 UTC = 03:00 JST。
+  schedule: "0 0 18 * * *"
+  backupOwnerReference: self
+  cluster:
+    name: postgresql-cnpg
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

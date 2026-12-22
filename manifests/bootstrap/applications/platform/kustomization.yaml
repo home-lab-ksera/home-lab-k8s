@@ -4,6 +4,8 @@ kind: Kustomization
 resources:
   - argocd-core.yaml
   - external-secrets-operator.yaml
+  - cloudnative-pg.yaml
+  - plugin-barman-cloud.yaml
   - config-secrets.yaml
   - harbor.yaml
   - rustfs.yaml

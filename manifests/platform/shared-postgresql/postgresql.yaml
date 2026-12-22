@@ -10,8 +10,10 @@ metadata:
     tailscale.com/hostname: home-postgresql
     tailscale.com/tags: tag:home-svc
 spec:
+  # 移行中は既存の StatefulSet の Pod だけに向ける（CNPG の Pod も app.kubernetes.io/name を持つため）。
   selector:
     app.kubernetes.io/name: postgresql
+    statefulset.kubernetes.io/pod-name: postgresql-0
   ports:
     - name: postgresql
       port: 5432
