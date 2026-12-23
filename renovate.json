@@ -127,7 +127,14 @@
       ]
     },
     {
-      "description": "GitHub Actions は tag で追従する。共通 workflow（@main）は対象外",
+      "description": "GitHub Actions は SHA に固定し、コメントの版（# v6）を Renovate で更新する",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "pinDigests": true
+    },
+    {
+      "description": "共通 workflow（@main）は対象外",
       "matchManagers": [
         "github-actions"
       ],
