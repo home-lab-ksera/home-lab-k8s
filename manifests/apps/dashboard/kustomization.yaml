@@ -7,4 +7,4 @@ images:
   - name: harbor.internal.qroksera.com/sandbox/dashboard
     newTag: latest
     newName: harbor.internal.qroksera.com/sandbox/dashboard
-    digest: sha256:9f82b686e9dc50c646290d83e92c0847591e38674434c33b19b6b208c5c8892f
+    digest: sha256:e6b0788dd602377ce08dfe439b3755f75dbfb9475ebc1480804dc83c69e24fde
