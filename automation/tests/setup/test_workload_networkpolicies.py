@@ -73,13 +73,28 @@ class NetworkPolicyTests(unittest.TestCase):
         self.assertFalse(allowed('sandbox', {'app': 'api-hub'}, 'Ingress', 'tailscale',
                                  {'tailscale.com/parent-resource': 'other'}, '10.244.1.2', 3000))
 
-    def test_portfolio_reaches_external_https_only(self):
-        self.assertTrue(allowed('sandbox', {'app': 'portfolio'}, 'Egress', 'external', {}, '8.8.8.8', 443))
-        self.assertFalse(allowed('sandbox', {'app': 'portfolio'}, 'Egress', 'external', {}, '8.8.8.8', 80))
-        self.assertFalse(allowed('sandbox', {'app': 'portfolio'}, 'Egress', 'external', {}, '10.0.0.1', 443))
+    def test_portfolio_and_cooklog_external_egress_is_domain_restricted(self):
+        # 外向きは fqdn-egress.yaml の CiliumNetworkPolicy（toFQDNs）で絞る。NetworkPolicy では外に出さない。
+        for app in ['portfolio', 'cooklog']:
+            self.assertFalse(allowed('sandbox', {'app': app}, 'Egress', 'external', {}, '8.8.8.8', 443))
+            self.assertFalse(allowed('sandbox', {'app': app}, 'Egress', 'external', {}, '8.8.8.8', 80))
+            self.assertFalse(allowed('sandbox', {'app': app}, 'Egress', 'external', {}, '10.0.0.1', 443))
         gateway = {'app.kubernetes.io/name': 'nginx-gateway-nginx', 'gateway.networking.k8s.io/gateway-name': 'nginx-gateway'}
         self.assertTrue(allowed('sandbox', {'app': 'portfolio'}, 'Ingress', 'nginx-gateway', gateway, '10.244.1.2', 3000))
         self.assertFalse(allowed('sandbox', {'app': 'portfolio'}, 'Ingress', 'sandbox', {'app': 'other'}, '10.244.1.2', 3000))
+
+    def test_cooklog_and_portfolio_fqdn_policies_name_their_domains(self):
+        policies = [doc for doc in yaml.safe_load_all((ROOT / 'manifests/core/fqdn-egress.yaml').read_text()) if doc]
+        by_app = {doc['spec']['endpointSelector']['matchLabels']['app']: doc for doc in policies}
+        def fqdns(app):
+            names = set()
+            for rule in by_app[app]['spec']['egress']:
+                for item in rule.get('toFQDNs', []):
+                    names.update(item.values())
+            return names
+        self.assertEqual(fqdns('portfolio'), {'*.finance.yahoo.com', 'www.am.mufg.jp', 'www.rakuten-toushin.co.jp'})
+        self.assertEqual(fqdns('cooklog'), {'delishkitchen.tv', 'www.kurashiru.com', 'www.sirogohan.com', 'slack.com', '*.slack.com'})
+        self.assertEqual(fqdns('api-hub'), {'slack.com', 'files.slack.com'})
 
     def test_application_clients_require_the_database_opt_in_label(self):
         database = {'app.kubernetes.io/name': 'postgresql'}

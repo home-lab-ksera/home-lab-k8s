@@ -7,7 +7,8 @@
   もう一方のクラスタの Service は、tailnet の proxy の IP（`/32`）で指定します。
 - **基盤の namespace は、受信を絞る必要があるものと、外部の秘密（Cloudflare の token、Slack の webhook）を持つものの外向きだけを絞ります。**
 - **外向きは、宛先が決まっているものはドメインで絞ります**（CiliumNetworkPolicy の `toFQDNs`）。
-  宛先が利用者の登録で増えるもの（rsshub、hitomi-monitor、cooklog、hitomi-pdf-monitor、portfolio）は「外部の 80 / 443」のままにし、DNS の問い合わせを Hubble に記録します。
+  宛先が利用者の登録で増えるもの（rsshub、hitomi-monitor、hitomi-pdf-monitor）は「外部の 80 / 443」のままにし、DNS の問い合わせを Hubble に記録します。
+  cooklog（レシピサイト 3 つと Slack）と portfolio（Yahoo Finance と投信 2 社）は取得先が固定なので、`toFQDNs` でドメインを絞ります。
 - ドメインで絞らない許可は標準の NetworkPolicy、ドメインで絞る許可は CiliumNetworkPolicy で書きます。
 - **OCI のノードは Internet に面しているので、Cilium の host firewall でノードへの受信も絞ります**（OCI の security list に加えて）。
 
@@ -22,7 +23,7 @@
 | `cert-manager` | controller の外向き（Let's Encrypt、`api.cloudflare.com`、DoH の `1.1.1.1`） | 同じ |
 | `external-dns` | 無い | 外向き（`api.cloudflare.com`） |
 | `arc-runners`、`buildkit` | 無い | 受信・送信とも default-deny（下の「OCI の CI」） |
-| `argocd` | upstream が同梱するポリシー | 無い |
+| `argocd` | upstream のポリシー + argocd-server の受信を Gateway と Tailscale の proxy に限定（[argocd-config](../manifests/platform/argocd-config/argocd-server-network-policy.yaml)） | 無い |
 | それ以外（`external-secrets-system`、`nginx-gateway`、`tailscale` など） | 制限なし | 制限なし |
 | ノード | ホストの ufw（[ホストとノード](nodes.md)） | host firewall（下の「OCI のノード」） |
 
@@ -37,7 +38,7 @@
 | [rustfs/lifecycle-networkpolicy.yaml](../manifests/platform/rustfs/lifecycle-networkpolicy.yaml) | lifecycle Job → RustFS |
 | [oci/observability/loki-networkpolicy.yaml](../manifests/oci/observability/loki-networkpolicy.yaml) | OCI の Grafana・`alloy-node` と Tailscale の proxy（自宅の Alloy から）→ Loki |
 | [apps/nature-remo/access.yaml](../manifests/apps/nature-remo/access.yaml) | nature-remo の受信と、Remo 本体への送信 |
-| [core/fqdn-egress.yaml](../manifests/core/fqdn-egress.yaml) | 自宅の sandbox のドメインで絞る外向き（api-hub） |
+| [core/fqdn-egress.yaml](../manifests/core/fqdn-egress.yaml) | 自宅の sandbox のドメインで絞る外向き（api-hub、cooklog、portfolio） |
 | [security/cert-manager/egress.yaml](../manifests/infrastructure/security/cert-manager/egress.yaml) | 自宅の cert-manager の外向き |
 | [oci/core/sandbox-networkpolicies.yaml](../manifests/oci/core/sandbox-networkpolicies.yaml) | OCI の sandbox の default-deny と許可（Application `oci-core`） |
 | [oci/core/infrastructure-egress.yaml](../manifests/oci/core/infrastructure-egress.yaml) | OCI の external-dns・cert-manager・Alertmanager の外向き |
@@ -56,8 +57,8 @@
 | hitomi-pdf-monitor | 共有 Gateway:443（内部の RSSHub URL を使うため。RSSHub は OCI にあり、Gateway から中継する） |
 | hitomi-pdf-monitor | 外部の 80 / 443 |
 | api-hub | `slack.com`、`files.slack.com` の 443 |
-| cooklog | 外部の 443 |
-| portfolio | 外部の 443 |
+| cooklog | `delishkitchen.tv`、`www.kurashiru.com`、`www.sirogohan.com`、`slack.com`・`*.slack.com` の 443（`allow-cooklog-domains`） |
+| portfolio | `*.finance.yahoo.com`、`www.am.mufg.jp`、`www.rakuten-toushin.co.jp` の 443（`allow-portfolio-domains`） |
 | home-camera-recorder | カメラ `192.168.10.7` の RTSP（TCP 554、UDP 1024-65535。UDP は受信も許可） |
 | nature-remo | Remo 本体 `192.168.10.2:80` |
 | VictoriaMetrics、vmagent | api-hub:3000、media-api:3000、home-camera-recorder:9090（metrics） |
