@@ -1,0 +1,7 @@
+# 自宅と OCI の両方で使う監視のリソース。OCI は名前や CPU の差分を oci/observability の patch で当てる。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - kube-state-metrics.yaml
+  - alloy.yaml

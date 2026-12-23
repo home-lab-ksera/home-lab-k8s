@@ -1,0 +1,7 @@
+# 自宅と OCI の両方で使う Issuer と内部向け証明書。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - cert-manager-letsencrypt-cloudflare-issuer.yaml
+  - internal-certificates.yaml

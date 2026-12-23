@@ -4,9 +4,8 @@ kind: Kustomization
 
 resources:
   - scrape-config.yaml
-  - kube-state-metrics.yaml
+  - shared
   - vmagent.yaml
-  - alloy.yaml
   - node-logs.yaml
   - oci-egress.yaml
 
