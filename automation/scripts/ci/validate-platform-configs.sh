@@ -7,10 +7,10 @@ CONFIG_DIR="$ROOT_DIR/manifests/platform/observability/config"
 # renovate.json の customManagers が版を追う。
 RENOVATE_IMAGE="ghcr.io/renovatebot/renovate:44.166.0"
 
-# Alloy は自宅（platform/observability）、Loki と Alertmanager は OCI（oci/observability）のマニフェストにある。
+# Alloy は自宅と OCI で共有（platform/observability/shared）、Loki と Alertmanager は OCI（oci/observability）のマニフェストにある。
 workload_image() {
   local file
-  for file in "$ROOT_DIR/manifests/platform/observability/$1.yaml" "$ROOT_DIR/manifests/oci/observability/$1.yaml"; do
+  for file in "$ROOT_DIR/manifests/platform/observability/$1.yaml" "$ROOT_DIR/manifests/oci/observability/$1.yaml" "$ROOT_DIR/manifests/platform/observability/shared/$1.yaml"; do
     [[ -f "$file" ]] && { sed -n 's/^ *image: *\([^ ]*\)$/\1/p' "$file" | head -n 1; return; }
   done
   echo "$1 のマニフェストがありません" >&2
@@ -26,7 +26,7 @@ docker run --rm -v "$CONFIG_DIR:/config:ro" "$(workload_image alloy)" \
 # validate は部品を組み立てないため、stability.level の不足などは起動して初めて分かる。
 # マニフェストと同じ stability.level で 10 秒起動し、組み立てのエラーで落とす。
 # Kubernetes の discovery はクラスタの外では作れないので除く。
-stability="$(sed -n 's/^ *- --stability\.level=\([a-z-]*\)$/\1/p' "$ROOT_DIR/manifests/platform/observability/alloy.yaml")"
+stability="$(sed -n 's/^ *- --stability\.level=\([a-z-]*\)$/\1/p' "$ROOT_DIR/manifests/platform/observability/shared/alloy.yaml")"
 alloy_container="$(docker run --detach -v "$CONFIG_DIR:/config:ro" "$(workload_image alloy)" \
   run /config/config.alloy --storage.path=/tmp/alloy ${stability:+"--stability.level=$stability"})"
 node_stability="$(sed -n 's/^ *- --stability\.level=\([a-z-]*\)$/\1/p' "$ROOT_DIR/manifests/platform/observability/node-logs.yaml")"

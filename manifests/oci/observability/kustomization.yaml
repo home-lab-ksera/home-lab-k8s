@@ -4,7 +4,7 @@ kind: Kustomization
 
 resources:
   - ../../platform/observability/config
-  - kube-state-metrics.yaml
+  - ../../platform/observability/shared
   - victoria-metrics.yaml
   - vmalert.yaml
   - alertmanager.yaml
@@ -12,7 +12,6 @@ resources:
   - loki.yaml
   - loki-networkpolicy.yaml
   - node-logs.yaml
-  - alloy.yaml
   - blackbox-exporter.yaml
 
 configMapGenerator:
@@ -22,6 +21,32 @@ configMapGenerator:
       - config.alloy=alloy-config.alloy
 
 patches:
+  # Alloy のクラスタ全体の権限は、自宅と見分けられるよう名前を -oci 付きにする（自宅と同じ内容）。
+  - target:
+      kind: ClusterRole
+      name: observability-alloy
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: observability-alloy-oci
+  - target:
+      kind: ClusterRoleBinding
+      name: observability-alloy
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: observability-alloy-oci
+      - op: replace
+        path: /roleRef/name
+        value: observability-alloy-oci
+  # OCI のノードは 1 OCPU なので、自宅（100m）より CPU の request を下げる。
+  - target:
+      kind: Deployment
+      name: alloy
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 50m
   # 自宅の vmagent・Alloy・Gateway から届くよう、tailnet に出す（proxy は tag:oci-svc）。
   - target:
       kind: Service

@@ -24,6 +24,10 @@
 - アプリの HTTPRoute は `manifests/apps/<app>/access.yaml` に置き、アプリと同じ Application で管理します。
 - Issuer と Certificate は [cert-manager/](../manifests/infrastructure/security/cert-manager/)、
   ExternalSecret は [external-secrets/](../manifests/platform/secrets/external-secrets/) に集めます。
+- 自宅と OCI の両方で同じものを使うリソースは、その領域の `shared/` に置き、両方の kustomization から参照します
+  （[platform/observability/shared](../manifests/platform/observability/shared/)、
+  [infrastructure/security/cert-manager/shared](../manifests/infrastructure/security/cert-manager/shared/)、
+  [platform/secrets/external-secrets/shared](../manifests/platform/secrets/external-secrets/shared/)）。
 - 同じリソースを 2 つの Application から管理しません。`core/` に Application を置きません。
 - スクリプトからの `kubectl apply` は bootstrap の最小限だけにします。
 - Harbor と RustFS は Helm chart を Kustomize で包んでいます。描画には `kustomize build --enable-helm` が要ります。
