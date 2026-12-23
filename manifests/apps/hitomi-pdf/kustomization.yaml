@@ -3,6 +3,18 @@ kind: Kustomization
 resources:
   - manifest.yaml
 
+# 全 workload で共通の環境変数。変更すると名前の hash が変わり、Reloader が Deployment を作り直す。
+configMapGenerator:
+  - name: hitomi-pdf-env
+    namespace: sandbox
+    literals:
+      - API_HUB_URL=http://api-hub.sandbox.svc:3000
+      - RUSTFS_S3_BUCKET=pdfs
+      - TZ=Asia/Tokyo
+      - PUBLIC_API_BASE_URL=https://api-hub.internal.qroksera.com
+      - MEDIA_DIRECT_DELIVERY=true
+      - PGDATABASE=media
+
 images:
   - name: harbor.internal.qroksera.com/sandbox/hitomi-pdf-batch
     newTag: latest
