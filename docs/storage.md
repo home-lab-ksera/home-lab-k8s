@@ -127,10 +127,12 @@ DB を戻さずに作り直したときは、UI で次のとおり設定し直�
 | project | `sandbox`（非公開）、quota 4GiB。超えると push が失敗する |
 | 保持ルール | 全 repository で「直近に push された 5 件を残す」。毎日 03:00 JST |
 | GC | 毎日 03:30 JST。タグなしの artifact は消さない設定 |
-| Robot Account | `ci-push`（CI 用、`sandbox` の push / pull）、`image-updater-pull`（Image Updater 用、pull のみ）。期限なし |
+| Robot Account | `ci-push`（CI 用、`sandbox` の push / pull）、`image-updater-pull`（Image Updater 用、pull のみ）、`pull`（アプリの imagePullSecrets 用、`sandbox` の pull のみ）。期限なし |
 
 Robot Account を作り直したら、secret を使う側にも登録し直します。`ci-push` は GitHub の Organization Secret `HARBOR_PASSWORD`
-（`gh secret set HARBOR_PASSWORD --org home-lab-ksera`）、`image-updater-pull` は ESC の `harbor.image_updater_password` です。
+（`gh secret set HARBOR_PASSWORD --org home-lab-ksera`）、`image-updater-pull` は ESC の `harbor.image_updater_password`、`pull` は ESC の
+`harbor-pull-username` / `harbor-pull-password`（ドットの無い名前。ExternalSecret `harbor-registry` が使う）です。
+管理者の `admin` はイメージの pull には使わない（Pod が持つ Secret に管理者のパスワードを置かない）。
 
 保持と GC の履歴は、UI の Projects → sandbox → Policy と、Administration → Clean Up → History で見られます。
 稼働中のイメージは、その repository の直近 5 件に入っている限り消えません。

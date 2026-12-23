@@ -26,7 +26,7 @@ flowchart LR
 | | `image-updater-git`、`image-updater-harbor`（argocd） | `image_updater.git_ssh_private_key`、`harbor.image_updater_username` / `_password` |
 | `harbor/` | `harbor-admin-secret`（harbor） | `harbor.admin_password` |
 | | `harbor-internal-secret`（harbor） | `harbor.core_secret` ほか（下記） |
-| | `harbor-registry`（sandbox、argocd、default） | `harbor.admin_password`（イメージの pull 用） |
+| | `harbor-registry`（sandbox、argocd、default） | `harbor-pull-username` / `harbor-pull-password`（pull 専用 robot `robot$sandbox+pull`） |
 | `networking/` | `cloudflare-api-token`（cert-manager） | `dns-01` |
 | | `operator-oauth`（tailscale） | `tailscale.client_id` / `client_secret` |
 | `app-runtime/` | `slack`、`cooklog-slack`（sandbox） | `slack`、`cooklog-slack-app-token` |
@@ -37,7 +37,7 @@ flowchart LR
 | | OCI の k3s の `alertmanager-slack`、`alertmanager-heartbeat`（observability） | `alertmanager-slack-webhook-url`、`alertmanager-heartbeat-url` |
 | | OCI の k3s の `cloudflare-api-token`（cert-manager） | `dns-01`（自宅と同じ） |
 | | OCI の k3s の `application-postgresql`（sandbox、sandbox-browser）、`grafana-postgresql`（observability） | `postgresql.password` |
-| | OCI の k3s の `harbor-registry`、`slack`（sandbox、sandbox-browser） | `harbor.admin_password`、`slack` |
+| | OCI の k3s の `harbor-registry`、`slack`（sandbox、sandbox-browser） | `harbor-pull-username` / `harbor-pull-password`、`slack` |
 | | OCI の k3s の `arc-github-app`（arc-runners。runner を登録する GitHub App。App ID と installation ID はマニフェストに書く） | `arc-github-app-private-key` |
 | `postgresql/` | `postgresql-cnpg-superuser`、`postgresql-cnpg-app`（database） | `postgresql.admin_password` / `postgresql.password` |
 | | `postgresql-cnpg-rustfs`（database。CNPG のバックアップが RustFS に接続する） | `rustfs.access_key` / `secret_key` |
