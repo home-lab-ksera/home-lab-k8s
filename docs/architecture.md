@@ -11,7 +11,7 @@ flowchart TD
   Argo --> Infra[infrastructure: ストレージ / MetalLB / Gateway / cert-manager / Tailscale]
   Argo --> Platform[platform: ESO / Harbor / RustFS / PostgreSQL / 監視]
   Argo --> Access[access: Gateway / DNS / 基盤の経路]
-  Argo --> Apps[apps: 10 アプリ]
+  Argo --> Apps[apps: 11 アプリ]
 ```
 
 OCI の Always Free にも k3s のクラスタがあり、同じ ArgoCD が管理します。監視の本体、rsshub・market-collector・hitomi・blog、
@@ -69,6 +69,7 @@ Internet に公開している経路はありません。利用者は LAN また
 | `nginx-gateway` / `metallb-system` / `tailscale` / `kube-system` | Gateway、LB、subnet router と Split DNS、システム | privileged |
 | `nfs-storage` / `local-path-storage` | ストレージ provisioner | baseline（local-path は定義なし） |
 | `harbor` / `rustfs` / `database` / `observability` | 基盤サービス | baseline |
+| `cnpg-system` | CloudNativePG の operator と Barman Cloud Plugin（PostgreSQL の管理） | baseline |
 | `sandbox` | 全アプリ | restricted |
 | `tools` | 空（default-deny だけを置いた予備） | baseline |
 
