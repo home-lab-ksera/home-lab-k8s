@@ -538,7 +538,7 @@ spec:
     - protocol: TCP
       port: 443
 ---
-# portfolio は Yahoo Finance と三菱UFJアセットマネジメント（投信の基準価額）に HTTPS でつなぐ。
+# portfolio は Yahoo Finance と投信の基準価額の取得元（三菱UFJアセットマネジメント・楽天投信投資顧問）に HTTPS でつなぐ。
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
