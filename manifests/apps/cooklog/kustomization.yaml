@@ -7,4 +7,4 @@ images:
   - name: harbor.internal.qroksera.com/sandbox/cooklog
     newTag: latest
     newName: harbor.internal.qroksera.com/sandbox/cooklog
-    digest: sha256:0f611b191b15736f783d8fa389391744dcbb8c5cc07058fdce51dbdcf529e4c4
+    digest: sha256:6f1035429fd74fc97162c5d485c607c74b9491d14f62cac913e8dcf383afdd10
