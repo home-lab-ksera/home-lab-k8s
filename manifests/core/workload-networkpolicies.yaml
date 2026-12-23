@@ -334,7 +334,7 @@ spec:
   egress:
   - to:
     - ipBlock:
-        cidr: 192.168.10.4/32
+        cidr: 192.168.10.7/32
     ports:
     - protocol: TCP
       port: 554
@@ -344,7 +344,7 @@ spec:
   ingress:
   - from:
     - ipBlock:
-        cidr: 192.168.10.4/32
+        cidr: 192.168.10.7/32
     ports:
     - protocol: UDP
       port: 1024
