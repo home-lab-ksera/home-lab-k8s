@@ -73,7 +73,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: drill
-              image: alpine/k8s:1.37.4
+              image: alpine/k8s:1.38.0
               command: [/bin/sh, /scripts/restore-drill-cnpg.sh]
               env:
                 - name: HOME
