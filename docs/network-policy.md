@@ -57,7 +57,7 @@
 | hitomi-pdf-monitor | 外部の 80 / 443 |
 | api-hub | `slack.com`、`files.slack.com` の 443 |
 | cooklog | 外部の 443 |
-| home-camera-recorder | カメラ `192.168.10.4` の RTSP（TCP 554、UDP 1024-65535。UDP は受信も許可） |
+| home-camera-recorder | カメラ `192.168.10.7` の RTSP（TCP 554、UDP 1024-65535。UDP は受信も許可） |
 | nature-remo | Remo 本体 `192.168.10.2:80` |
 | VictoriaMetrics、vmagent | api-hub:3000、media-api:3000、home-camera-recorder:9090（metrics） |
 | Tailscale の proxy（OCI の k3s から tailnet で） | api-hub:3000（`allow-api-hub-from-tailnet`）、PostgreSQL:5432 |

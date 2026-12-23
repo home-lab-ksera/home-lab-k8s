@@ -119,7 +119,7 @@ class NetworkPolicyTests(unittest.TestCase):
 
     def test_unlabelled_apps_cannot_reach_lan_or_internet(self):
         for ns in ['sandbox', 'tools']:
-            for ip in ['192.168.122.10', '192.168.10.4', '1.1.1.1']:
+            for ip in ['192.168.122.10', '192.168.10.7', '1.1.1.1']:
                 self.assertFalse(allowed(ns, {}, 'Egress', '', {}, ip, 443))
 
     def test_web_permission_does_not_open_private_network_or_other_ports(self):
