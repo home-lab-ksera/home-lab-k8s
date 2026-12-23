@@ -13,5 +13,5 @@ configMapGenerator:
 images:
   - name: harbor.internal.qroksera.com/sandbox/nature-remo
     newTag: latest
-    digest: sha256:236ce90997dded75f57ce07c92584d169c77d33d703169f3ee3ca4768511b97d
+    digest: sha256:0ad8bbf50f778f80ca096810c8becf869a646c542eaf6e9630189d99284d417f
     newName: harbor.internal.qroksera.com/sandbox/nature-remo
