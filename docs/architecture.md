@@ -70,7 +70,6 @@ Internet に公開している経路はありません。利用者は LAN また
 | `nfs-storage` / `local-path-storage` | ストレージ provisioner | baseline（local-path は定義なし） |
 | `harbor` / `rustfs` / `database` / `observability` | 基盤サービス | baseline |
 | `sandbox` | 全アプリ | restricted |
-| `tools` | 空（default-deny だけを置いた予備） | baseline |
 
 定義は [namespaces.yaml](../manifests/core/namespaces.yaml) です。
 OCI の k3s の `sandbox` も restricted で、Selenium の sidecar を使う `hitomi-monitor` だけを `sandbox-browser`（baseline）に置きます（[アプリ一覧](apps.md#hitomi)）。

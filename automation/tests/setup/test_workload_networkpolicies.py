@@ -141,7 +141,7 @@ class NetworkPolicyTests(unittest.TestCase):
                                  gateway, '192.168.122.100', 443))
 
     def test_unlabelled_apps_cannot_reach_lan_or_internet(self):
-        for ns in ['sandbox', 'tools']:
+        for ns in ['sandbox']:
             for ip in ['192.168.122.10', '192.168.10.7', '1.1.1.1']:
                 self.assertFalse(allowed(ns, {}, 'Egress', '', {}, ip, 443))
 

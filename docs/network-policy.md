@@ -17,7 +17,7 @@
 | Namespace | 自宅 | OCI |
 |---|---|---|
 | `sandbox` | 受信・送信とも default-deny | 受信・送信とも default-deny |
-| `tools`、`harbor` | 受信・送信とも default-deny | 無い |
+| `harbor` | 受信・送信とも default-deny | 無い |
 | `database`、`rustfs` | 受信だけ（PostgreSQL、RustFS への接続元を限定） | 無い |
 | `observability` | 制限なし | Loki への受信、Alertmanager の外向き（`hooks.slack.com`、`hc-ping.com`） |
 | `cert-manager` | controller の外向き（Let's Encrypt、`api.cloudflare.com`、DoH の `1.1.1.1`） | 同じ |
@@ -31,7 +31,7 @@
 
 | ファイル | 内容 |
 |---|---|
-| [core/workload-networkpolicies.yaml](../manifests/core/workload-networkpolicies.yaml) | `sandbox`・`tools`・`harbor` の default-deny と、アプリ・Harbor の許可 |
+| [core/workload-networkpolicies.yaml](../manifests/core/workload-networkpolicies.yaml) | `sandbox`・`harbor` の default-deny と、アプリ・Harbor の許可 |
 | [core/application-networkpolicies.yaml](../manifests/core/application-networkpolicies.yaml) | Gateway → media API、VictoriaMetrics・vmagent → アプリの metrics |
 | [core/networkpolicies.yaml](../manifests/core/networkpolicies.yaml) | RustFS への受信（Gateway、api-hub） |
 | [shared-postgresql/postgresql.yaml](../manifests/platform/shared-postgresql/postgresql.yaml)、[application-networkpolicy.yaml](../manifests/platform/shared-postgresql/application-networkpolicy.yaml) | PostgreSQL への受信と、sandbox からの送信 |
