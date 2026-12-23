@@ -10,6 +10,8 @@ spec:
     service:
       type: LoadBalancer
       loadBalancerClass: tailscale
+      # OCI の Gateway には IP ベースの AccessPolicy を付けていない（host firewall はノードで Cloudflare の範囲を受ける）。
+      # 送信元 IP で絞る経路を足すときは Local に変える（自宅の Gateway と同じ）。
       externalTrafficPolicy: Cluster
       patches:
         - type: StrategicMerge
