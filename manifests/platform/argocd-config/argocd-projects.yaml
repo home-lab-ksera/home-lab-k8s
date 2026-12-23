@@ -220,8 +220,6 @@ spec:
     # Selenium の sidecar を使う hitomi-monitor。
     - name: oci
       namespace: sandbox-browser
-    - server: https://kubernetes.default.svc
-      namespace: tools
   clusterResourceWhitelist: []
 ---
 # OCI の Always Free の A1 の k3s（docs/oci.md）。クラスタの登録は automation/oci/argocd-register.sh。
