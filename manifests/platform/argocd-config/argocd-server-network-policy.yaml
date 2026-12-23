@@ -1,0 +1,36 @@
+# argocd-server への受信を、共有 Gateway と Tailscale の webhook の proxy だけに限る。
+# upstream の argocd-server-network-policy は ingress: [{}]（全送信元）なので、この patch で置き換える。
+# argocd-server は server.insecure で動く（TLS は Gateway で終端）ため、クラスタ内の任意の Pod から
+# 触れないようにする（docs/network-policy.md）。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: argocd-server-network-policy
+  namespace: argocd
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: argocd-server
+  policyTypes:
+    - Ingress
+  ingress:
+    # 共有 Gateway（ブラウザーと CLI）
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: nginx-gateway
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: nginx-gateway-nginx
+              gateway.networking.k8s.io/gateway-name: nginx-gateway
+      ports:
+        - protocol: TCP
+          port: 8080
+    # Tailscale の proxy（OCI の公開 Gateway から届く GitHub の webhook）
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+      ports:
+        - protocol: TCP
+          port: 8080

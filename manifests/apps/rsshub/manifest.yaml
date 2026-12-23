@@ -31,6 +31,7 @@ spec:
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop:
                 - ALL
@@ -83,11 +84,15 @@ spec:
           volumeMounts:
             - name: chromium-shm
               mountPath: /dev/shm
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: chromium-shm
           emptyDir:
             medium: Memory
             sizeLimit: 256Mi
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service

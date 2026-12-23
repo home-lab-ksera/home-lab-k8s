@@ -12,6 +12,8 @@ spec:
   kubernetes:
     service:
       type: ClusterIP
+      # 公開の Gateway は host firewall（Cloudflare の範囲）と Authenticated Origin Pulls で絞る。送信元 IP の AccessPolicy は使わない。
+      # IP ベースの規則を足すときは Local に変える（externalIPs のノードに Pod を寄せる）。
       externalTrafficPolicy: Cluster
       patches:
         - type: StrategicMerge

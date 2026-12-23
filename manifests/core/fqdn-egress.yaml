@@ -30,3 +30,71 @@ spec:
       toPorts:
         - ports:
             - {port: "443", protocol: TCP}
+
+---
+# cookLog は Slack の Socket Mode（wss-primary.slack.com などの *.slack.com）と、
+# レシピサイト 3 つ（クラシル・DELISH KITCHEN・白ごはん.com）に HTTPS でつなぐ（cookLog/src/source.rs の HOSTS）。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-cooklog-domains
+  namespace: sandbox
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  endpointSelector:
+    matchLabels:
+      app: cooklog
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: delishkitchen.tv
+        - matchName: www.kurashiru.com
+        - matchName: www.sirogohan.com
+        - matchName: slack.com
+        - matchPattern: "*.slack.com"
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
+---
+---
+# portfolio は Yahoo Finance（株式・為替）と投信の基準価額の取得元（三菱UFJアセットマネジメント・楽天投信投資顧問）に
+# HTTPS でつなぐ（portfolio/src/batch.rs の既定 URL）。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-portfolio-domains
+  namespace: sandbox
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  endpointSelector:
+    matchLabels:
+      app: portfolio
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchPattern: "*.finance.yahoo.com"
+        - matchName: www.am.mufg.jp
+        - matchName: www.rakuten-toushin.co.jp
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}

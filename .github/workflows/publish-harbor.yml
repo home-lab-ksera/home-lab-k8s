@@ -89,7 +89,7 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v6
+      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
     # docker login は daemon を使うので、認証は設定ファイルに直接書く。builder の設定も同じ場所に置かれるので、buildx より先に決める。
     - name: Prepare registry credentials
@@ -113,7 +113,7 @@ jobs:
 
     - name: Set up Docker Buildx (OCI buildkitd)
       if: env.SELF_HOSTED == 'true'
-      uses: docker/setup-buildx-action@v4
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       with:
         driver: remote
         endpoint: tcp://buildkitd.buildkit.svc.cluster.local:1234
@@ -121,7 +121,7 @@ jobs:
     # Dockerfile の build 段を `FROM --platform=$BUILDPLATFORM` にすれば、その段は amd64 のまま速く動く。
     - name: Set up QEMU
       if: env.EMULATE == 'true'
-      uses: docker/setup-qemu-action@v4
+      uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
 
     - name: Connect to Tailscale with GitHub OIDC
       if: env.PUBLISH == 'true' && env.SELF_HOSTED != 'true'
@@ -154,14 +154,14 @@ jobs:
     # 作成時に写し取らせるので、Tailscale と /etc/hosts の後に作る。
     - name: Set up Docker Buildx
       if: env.SELF_HOSTED != 'true'
-      uses: docker/setup-buildx-action@v4
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       with:
         driver-opts: network=host
 
     # 公開しないとき（PR など）は build だけ確かめる。provenance を付けると manifest list になり、publish job で 1 つにまとめられない。
     - name: Build arm64 image
       id: build
-      uses: docker/build-push-action@v7
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
       with:
         context: ${{ inputs.context }}
         file: ${{ inputs.dockerfile }}
@@ -215,14 +215,14 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v6
+      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
     - name: Build test target
       if: inputs.test_target != ''
-      uses: docker/build-push-action@v7
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
       with:
         context: ${{ inputs.context }}
         file: ${{ inputs.dockerfile }}
@@ -232,7 +232,7 @@ jobs:
         cache-to: type=gha,scope=${{ inputs.image_name }},mode=max
 
     - name: Build image
-      uses: docker/build-push-action@v7
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
       with:
         context: ${{ inputs.context }}
         file: ${{ inputs.dockerfile }}
@@ -366,7 +366,7 @@ jobs:
     - name: Check publication is still the default branch head
       if: env.PUBLISH == 'true'
       id: publication
-      uses: actions/github-script@v7
+      uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
       with:
         result-encoding: string
         script: |

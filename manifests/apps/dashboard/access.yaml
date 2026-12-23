@@ -54,6 +54,27 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      # 画面は CSRF の防御を「Origin が dashboard であること」に頼るため、ほかのサイトに iframe で
+      # 埋め込まれないようにする。CSP は api-hub と S3（署名付き URL）への接続・映像だけを足す。
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - name: Content-Security-Policy
+                value: >-
+                  default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+                  img-src 'self' data: blob: https://api-hub.internal.qroksera.com https://s3.internal.qroksera.com;
+                  media-src 'self' blob: https://api-hub.internal.qroksera.com https://s3.internal.qroksera.com;
+                  connect-src 'self' https://api-hub.internal.qroksera.com https://s3.internal.qroksera.com;
+                  worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+              - name: X-Content-Type-Options
+                value: nosniff
+              - name: X-Frame-Options
+                value: DENY
+              - name: Referrer-Policy
+                value: no-referrer
+              - name: Permissions-Policy
+                value: camera=(), microphone=(), geolocation=()
       backendRefs:
         - group: ""
           kind: Service

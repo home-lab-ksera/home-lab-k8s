@@ -13,3 +13,4 @@ patches:
   - path: argocd-server-params.yaml
   - path: argocd-notifications.yaml
   - path: argocd-resources.yaml
+  - path: argocd-server-network-policy.yaml
