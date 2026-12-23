@@ -81,6 +81,13 @@ spec:
           manifestTargets:
             kustomize:
               name: harbor.internal.qroksera.com/sandbox/nature-remo
+    - namePattern: portfolio
+      images:
+        - alias: app
+          imageName: harbor.internal.qroksera.com/sandbox/portfolio:latest
+          manifestTargets:
+            kustomize:
+              name: harbor.internal.qroksera.com/sandbox/portfolio
     - namePattern: rsshub
       images:
         - alias: app

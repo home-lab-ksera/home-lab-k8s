@@ -1,0 +1,239 @@
+# portfolio: 株式・投資信託・現金の資産を日次で記録する API とバッチ。画面は dashboard の「資産」。
+# migration は同期のたびに PreSync の Job で先に実行する。
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: portfolio-migration
+  namespace: sandbox
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 6
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app: portfolio-migration
+        database.k8s-myhome.local/shared-postgresql: "true"
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: harbor-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: harbor.internal.qroksera.com/sandbox/portfolio:latest
+          imagePullPolicy: IfNotPresent
+          args: ["--migrate"]
+          env:
+            - name: PGDATABASE
+              value: portfolio
+            - name: PGPOOL_MAX
+              value: "1"
+          envFrom:
+            - configMapRef:
+                name: application-postgresql
+            - secretRef:
+                name: application-postgresql
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: database-ca
+              mountPath: /etc/postgresql
+              readOnly: true
+      volumes:
+        - name: database-ca
+          secret:
+            secretName: postgresql-ca
+            items:
+              - key: ca.crt
+                path: ca.crt
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portfolio
+  namespace: sandbox
+  annotations:
+    reloader.stakater.com/auto: "true"
+  labels:
+    app: portfolio
+spec:
+  revisionHistoryLimit: 3
+  replicas: 1
+  selector:
+    matchLabels:
+      app: portfolio
+  template:
+    metadata:
+      labels:
+        app: portfolio
+        database.k8s-myhome.local/shared-postgresql: "true"
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      imagePullSecrets:
+        - name: harbor-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: portfolio
+          image: harbor.internal.qroksera.com/sandbox/portfolio:latest
+          imagePullPolicy: IfNotPresent
+          args: ["--serve"]
+          ports:
+            - containerPort: 3000
+          env:
+            - name: PGDATABASE
+              value: portfolio
+            - name: PGPOOL_MAX
+              value: "2"
+          envFrom:
+            - configMapRef:
+                name: application-postgresql
+            - secretRef:
+                name: application-postgresql
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            periodSeconds: 10
+          volumeMounts:
+            - name: database-ca
+              mountPath: /etc/postgresql
+              readOnly: true
+      volumes:
+        - name: database-ca
+          secret:
+            secretName: postgresql-ca
+            items:
+              - key: ca.crt
+                path: ca.crt
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portfolio
+  namespace: sandbox
+  labels:
+    app: portfolio
+spec:
+  selector:
+    app: portfolio
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+      protocol: TCP
+---
+# 毎日 08:30 JST。米国の引け（06:00 JST ごろ）の後で、投信の前日の基準価額が出た後の時間帯。
+# 価格・分割・為替を取り込み、定期購入を計上し、日次スナップショットを作り直す。
+# 1 銘柄でも取得に失敗すると終了コード 1 で終わり、KubernetesCronJobFailed が通知する。
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: portfolio-batch
+  namespace: sandbox
+spec:
+  schedule: 30 8 * * *
+  timeZone: Asia/Tokyo
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # 失敗した Job が古い image digest を持ったまま残ると、Image Updater が更新を繰り返し試みる。
+      # 1日で消す（ログは Loki に残る）。
+      ttlSecondsAfterFinished: 86400
+      activeDeadlineSeconds: 900
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            app: portfolio
+            database.k8s-myhome.local/shared-postgresql: "true"
+        spec:
+          automountServiceAccountToken: false
+          imagePullSecrets:
+            - name: harbor-registry
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: batch
+              image: harbor.internal.qroksera.com/sandbox/portfolio:latest
+              imagePullPolicy: IfNotPresent
+              args: ["--batch"]
+              env:
+                - name: PGDATABASE
+                  value: portfolio
+                - name: PGPOOL_MAX
+                  value: "1"
+              envFrom:
+                - configMapRef:
+                    name: application-postgresql
+                - secretRef:
+                    name: application-postgresql
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  cpu: 300m
+                  memory: 256Mi
+              volumeMounts:
+                - name: database-ca
+                  mountPath: /etc/postgresql
+                  readOnly: true
+          volumes:
+            - name: database-ca
+              secret:
+                secretName: postgresql-ca
+                items:
+                  - key: ca.crt
+                    path: ca.crt
+          restartPolicy: Never

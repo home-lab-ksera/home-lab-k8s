@@ -1,4 +1,4 @@
-# 共用の app ロールと 6 つの DB。CNPG の宣言的管理に任せる（パスワードは ESC の postgresql.password）。
+# 共用の app ロールと 7 つの DB。CNPG の宣言的管理に任せる（パスワードは ESC の postgresql.password）。
 apiVersion: postgresql.cnpg.io/v1
 kind: DatabaseRole
 metadata:
@@ -76,6 +76,17 @@ metadata:
   namespace: database
 spec:
   name: cooklog
+  owner: app
+  cluster:
+    name: postgresql-cnpg
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: postgresql-cnpg-portfolio
+  namespace: database
+spec:
+  name: portfolio
   owner: app
   cluster:
     name: postgresql-cnpg

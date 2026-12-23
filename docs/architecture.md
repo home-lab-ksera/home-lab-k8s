@@ -57,7 +57,7 @@ Internet に公開している経路はありません。利用者は LAN また
 | 監視 | 送り手だけ（vmagent、Alloy、kube-state-metrics、metrics-server）。保存・通知・画面（VictoriaMetrics、vmalert、Alertmanager、Loki、Grafana）は OCI（[監視](observability.md)） |
 | 補助 | Reloader（Secret / ConfigMap の変更で Pod を再起動）、kubelet-csr-approver（kubelet の serving 証明書の CSR を承認）、descheduler（drain で偏った Pod を戻す） |
 
-アプリは api-hub、blog、cooklog、dashboard、hitomi、hitomi-pdf、home-camera、market-collector、nature-remo、rsshub の 10 個で、
+アプリは api-hub、blog、cooklog、dashboard、hitomi、hitomi-pdf、home-camera、market-collector、nature-remo、portfolio、rsshub の 11 個で、
 すべて `sandbox` namespace に置きます。役割は [アプリ一覧](apps.md) を参照してください。
 
 ## Namespace

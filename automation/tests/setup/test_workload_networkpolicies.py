@@ -73,6 +73,14 @@ class NetworkPolicyTests(unittest.TestCase):
         self.assertFalse(allowed('sandbox', {'app': 'api-hub'}, 'Ingress', 'tailscale',
                                  {'tailscale.com/parent-resource': 'other'}, '10.244.1.2', 3000))
 
+    def test_portfolio_reaches_external_https_only(self):
+        self.assertTrue(allowed('sandbox', {'app': 'portfolio'}, 'Egress', 'external', {}, '8.8.8.8', 443))
+        self.assertFalse(allowed('sandbox', {'app': 'portfolio'}, 'Egress', 'external', {}, '8.8.8.8', 80))
+        self.assertFalse(allowed('sandbox', {'app': 'portfolio'}, 'Egress', 'external', {}, '10.0.0.1', 443))
+        gateway = {'app.kubernetes.io/name': 'nginx-gateway-nginx', 'gateway.networking.k8s.io/gateway-name': 'nginx-gateway'}
+        self.assertTrue(allowed('sandbox', {'app': 'portfolio'}, 'Ingress', 'nginx-gateway', gateway, '10.244.1.2', 3000))
+        self.assertFalse(allowed('sandbox', {'app': 'portfolio'}, 'Ingress', 'sandbox', {'app': 'other'}, '10.244.1.2', 3000))
+
     def test_application_clients_require_the_database_opt_in_label(self):
         database = {'app.kubernetes.io/name': 'postgresql'}
         client = {'app': 'media-api', 'database.k8s-myhome.local/shared-postgresql': 'true'}

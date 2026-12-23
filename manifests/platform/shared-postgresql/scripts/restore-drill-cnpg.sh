@@ -69,7 +69,7 @@ echo "サーバー: $(psql postgres 'show server_version')"
 echo "リカバリ状態: $(psql postgres 'select pg_is_in_recovery()')"
 
 failed=0
-for db in registry api_hub hitomi media market cooklog; do
+for db in registry api_hub hitomi media market cooklog portfolio; do
   exists="$(psql postgres "select 1 from pg_database where datname='$db'")"
   if [ "$exists" != "1" ]; then
     echo "NG: データベース $db がありません"
