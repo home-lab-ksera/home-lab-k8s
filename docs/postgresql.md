@@ -9,7 +9,7 @@
 | 項目 | 値 |
 |---|---|
 | 接続先 | `postgresql.database.svc:5432` |
-| DB | `registry`（Harbor）、`api_hub`、`hitomi`、`media`、`market`、`cooklog`（レシピ） |
+| DB | `registry`（Harbor）、`api_hub`、`hitomi`、`media`、`market`、`cooklog`（レシピ）、`portfolio`（資産） |
 | role | アプリ共用の `app`（接続上限 80）、管理用の `postgres` |
 | TLS | 必須。クライアントは `verify-full` で接続する |
 | 接続できる Pod | database 内、Harbor、Grafana、sandbox でラベル `database.k8s-myhome.local/shared-postgresql: "true"` を持つ Pod、tailnet の proxy（OCI のアプリ）、cnpg-system（operator と Barman Cloud Plugin が instance manager の 8000 を見る）、observability の vmagent（メトリクス 9187） |
@@ -36,6 +36,7 @@ sandbox のアプリは次を使います（既存のアプリのマニフェス
 | hitomi 収集 / outbox | 2 / 2 |
 | market-collector（sp500 / nikkei225） | 各 1 |
 | cooklog | 2 |
+| portfolio（serve / バッチ） | 2 / 1 |
 | migration Job | 各 1 |
 | Harbor | Pod ごとに 10 |
 | Grafana（registry / market） | 5 / 2 |
@@ -84,7 +85,7 @@ kubectl -n database logs postgresql-cnpg-1 -c postgres | grep server.crt | tail
 Cluster は `initdb` で空のデータディレクトリから始まり、次のリソースで構成を宣言します（[postgresql-cnpg-databases.yaml](../manifests/platform/shared-postgresql/postgresql-cnpg-databases.yaml)）。
 
 - DatabaseRole `postgresql-cnpg-app`: `app`（ログイン可、接続上限 80）。パスワードは Secret `postgresql-cnpg-app`（ESC の `postgresql.password`）
-- Database 6 つ（`registry`、`api_hub`、`hitomi`、`media`、`market`、`cooklog`）: 所有者は `app`
+- Database 7 つ（`registry`、`api_hub`、`hitomi`、`media`、`market`、`cooklog`、`portfolio`）: 所有者は `app`
 - superuser `postgres` のパスワードは Secret `postgresql-cnpg-superuser`（ESC の `postgresql.admin_password`）
 
 DB を足すときは、[postgresql-cnpg-databases.yaml](../manifests/platform/shared-postgresql/postgresql-cnpg-databases.yaml) に Database リソースを足します。

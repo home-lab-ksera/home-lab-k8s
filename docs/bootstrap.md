@@ -118,7 +118,7 @@ Harbor のデータを引き継がない場合、アプリは「CI の再実行 
 本番との違い:
 
 - 本番の Secret は渡しません。ESO の token はダミーなので、ExternalSecret・Harbor・アプリ・Tailscale・証明書は収束しません。
-  DB の migration を PreSync に持つアプリ（api-hub、cooklog、hitomi、hitomi-pdf）は `OutOfSync / Missing` のままになります。
+  DB の migration を PreSync に持つアプリ（api-hub、cooklog、hitomi、hitomi-pdf、portfolio）は `OutOfSync / Missing` のままになります。
   そのため Tailscale、Cloudflare、Slack、Git への書き戻しには何も届きません。
 - VM のメモリを 4GiB + 7GiB に縮めます（runner が 16GiB のため）。台数・IP・vCPU は本番と同じです。
 - NFS の共有は runner に作ります。本番では `setup-storage.sh` で手作業で作るものです。

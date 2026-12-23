@@ -19,6 +19,7 @@ OCI のアプリは、自宅の PostgreSQL と api-hub を自宅と同じ名前�
 | rsshub | RSSHub-private | RSS の生成 | `rsshub` |
 | blog | blog | 静的サイト | `blog` |
 | cooklog | cookLog | レシピの取り込み（Slack・dashboard）と検索の API。画面は dashboard の「レシピ」 | `dashboard` の `/cook/api/` |
+| portfolio | portfolio | 株式・投資信託・現金の資産を日次で記録し、画面に返す API とバッチ。画面は dashboard の「資産」 | `dashboard` の `/portfolio/api/` |
 
 ```mermaid
 flowchart LR
@@ -140,6 +141,27 @@ kubectl -n sandbox create job "market-collector-manual-$(date +%Y%m%d%H%M%S)" --
 # 通知の経路（api-hub → Slack）だけを確かめる。テストの 1 通を送って終わる
 kubectl -n sandbox create job "market-collector-notify-test-$(date +%Y%m%d%H%M%S)" --from=cronjob/market-collector-sp500 --dry-run=client -o json \
   | jq '.spec.template.spec.containers[0].env += [{"name": "NOTIFY_TEST", "value": "1"}]' | kubectl create -f -
+kubectl -n sandbox logs -f job/<作った Job の名前>
+```
+
+## portfolio
+
+自宅クラスタで動きます。取得の規則と表の定義は [portfolio の README](https://github.com/home-lab-ksera/portfolio#readme) にあります。
+
+| リソース | 内容 |
+|---|---|
+| Deployment `portfolio` | `--serve`。dashboard の「資産」画面に API を返す |
+| CronJob `portfolio-batch` | 毎日 08:30 JST。`--batch`。株式・為替の日足と分割、投信の基準価額を取り込み、定期購入を計上し、日次スナップショットを作り直す |
+| Job `portfolio-migration` | PreSync hook。`--migrate` |
+
+- DB は `portfolio` です。銘柄・売買・現金の入出金・定期購入・日次の資産スナップショットを持ちます。
+- 株式は Yahoo Finance（`query1.finance.yahoo.com`）、投資信託は三菱UFJアセットマネジメント（`www.am.mufg.jp`）の公式チャートデータから取ります。どちらも HTTPS の 443 です（`allow-portfolio-https`）。
+- 画面は dashboard の「資産」（`/portfolio`）で、Gateway が `dashboard.internal.qroksera.com/portfolio/api/` を portfolio の `/api/` に書き換えて転送します（HTTPRoute `portfolio-dashboard`）。
+- 資産額は円建てで `portfolio_snapshots` に記録し、ドル建てはその日の USDJPY で換算して返します。
+- 取得先の応答の形が変わった、または 1 銘柄でも取得に失敗すると、バッチの Job が終了コード 1 で失敗し、`KubernetesCronJobFailed` が通知します。
+
+```bash
+kubectl -n sandbox create job "portfolio-batch-manual-$(date +%Y%m%d%H%M%S)" --from=cronjob/portfolio-batch
 kubectl -n sandbox logs -f job/<作った Job の名前>
 ```
 

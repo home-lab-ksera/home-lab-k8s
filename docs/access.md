@@ -26,7 +26,7 @@ flowchart LR
 | `rustfs` | RustFS のコンソール（9001） | |
 | `s3` | RustFS の S3（9000） | `pdfs/hitomi/`、`pdfs/videos/`、`home-camera-recordings/` の GET / HEAD / OPTIONS だけ |
 | `api-hub` | api-hub | dashboard が使う読み取りと通知の確認・再試行の経路だけ（下記） |
-| `dashboard` | dashboard、media API（`/media/`）、nature-remo（`/remo/api/`）、cooklog（`/cook/api/`） | `/remo/api/` は送信元を制限（下記） |
+| `dashboard` | dashboard、media API（`/media/`）、nature-remo（`/remo/api/`）、cooklog（`/cook/api/`）、portfolio（`/portfolio/api/`） | `/remo/api/` は送信元を制限（下記） |
 | `blog` / `rsshub` | 各アプリ | |
 
 認証を持つのは ArgoCD、Harbor、Grafana、RustFS のコンソールだけです。ほかのアプリに利用者認証はなく、

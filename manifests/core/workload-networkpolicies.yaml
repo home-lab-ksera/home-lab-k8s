@@ -134,6 +134,30 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
+  name: allow-gateway-portfolio
+  namespace: sandbox
+spec:
+  podSelector:
+    matchLabels:
+      app: portfolio
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: nginx-gateway
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: nginx-gateway-nginx
+          gateway.networking.k8s.io/gateway-name: nginx-gateway
+    ports:
+    - protocol: TCP
+      port: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
   name: allow-gateway-dashboard
   namespace: sandbox
 spec:
@@ -497,6 +521,33 @@ spec:
   podSelector:
     matchLabels:
       app: cooklog
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+        - 127.0.0.0/8
+        - 169.254.0.0/16
+        - 100.64.0.0/10
+    ports:
+    - protocol: TCP
+      port: 443
+---
+# portfolio は Yahoo Finance と三菱UFJアセットマネジメント（投信の基準価額）に HTTPS でつなぐ。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-portfolio-https
+  namespace: sandbox
+spec:
+  podSelector:
+    matchLabels:
+      app: portfolio
   policyTypes:
   - Egress
   egress:

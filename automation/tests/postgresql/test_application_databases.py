@@ -6,7 +6,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = ROOT / 'manifests/platform/shared-postgresql/postgresql-cnpg-databases.yaml'
-DATABASES = {'registry', 'api_hub', 'hitomi', 'media', 'market', 'cooklog'}
+DATABASES = {'registry', 'api_hub', 'hitomi', 'media', 'market', 'cooklog', 'portfolio'}
 
 
 class ApplicationDatabaseTest(unittest.TestCase):

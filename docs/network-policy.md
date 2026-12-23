@@ -7,7 +7,7 @@
   もう一方のクラスタの Service は、tailnet の proxy の IP（`/32`）で指定します。
 - **基盤の namespace は、受信を絞る必要があるものと、外部の秘密（Cloudflare の token、Slack の webhook）を持つものの外向きだけを絞ります。**
 - **外向きは、宛先が決まっているものはドメインで絞ります**（CiliumNetworkPolicy の `toFQDNs`）。
-  宛先が利用者の登録で増えるもの（rsshub、hitomi-monitor、cooklog、hitomi-pdf-monitor）は「外部の 80 / 443」のままにし、DNS の問い合わせを Hubble に記録します。
+  宛先が利用者の登録で増えるもの（rsshub、hitomi-monitor、cooklog、hitomi-pdf-monitor、portfolio）は「外部の 80 / 443」のままにし、DNS の問い合わせを Hubble に記録します。
 - ドメインで絞らない許可は標準の NetworkPolicy、ドメインで絞る許可は CiliumNetworkPolicy で書きます。
 - **OCI のノードは Internet に面しているので、Cilium の host firewall でノードへの受信も絞ります**（OCI の security list に加えて）。
 
@@ -49,7 +49,7 @@
 | 送信元 | 宛先 |
 |---|---|
 | すべての Pod | CoreDNS（53） |
-| 共有 Gateway | cooklog:3000、dashboard:80、media-api:3000、api-hub:3000、nature-remo:8080 |
+| 共有 Gateway | cooklog:3000、dashboard:80、media-api:3000、api-hub:3000、nature-remo:8080、portfolio:3000 |
 | home-camera-recorder、home-camera-summary、hitomi-pdf-monitor、media-api、cooklog | api-hub:3000 |
 | api-hub | RustFS:9000 |
 | `database.k8s-myhome.local/shared-postgresql: "true"` のラベルを持つ Pod | PostgreSQL:5432 |
@@ -57,6 +57,7 @@
 | hitomi-pdf-monitor | 外部の 80 / 443 |
 | api-hub | `slack.com`、`files.slack.com` の 443 |
 | cooklog | 外部の 443 |
+| portfolio | 外部の 443 |
 | home-camera-recorder | カメラ `192.168.10.7` の RTSP（TCP 554、UDP 1024-65535。UDP は受信も許可） |
 | nature-remo | Remo 本体 `192.168.10.2:80` |
 | VictoriaMetrics、vmagent | api-hub:3000、media-api:3000、home-camera-recorder:9090（metrics） |
