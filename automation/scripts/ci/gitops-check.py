@@ -21,6 +21,7 @@ CLUSTER_SCOPED_KINDS = {
     "Namespace", "ClusterRole", "ClusterRoleBinding", "CustomResourceDefinition", "StorageClass", "PriorityClass",
     "ClusterSecretStore", "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding",
     "MutatingWebhookConfiguration", "ValidatingWebhookConfiguration", "PersistentVolume",
+    "CiliumClusterwideNetworkPolicy",
 }
 EXTERNAL_SECRETS_DIR = "manifests/platform/secrets/external-secrets/"
 
