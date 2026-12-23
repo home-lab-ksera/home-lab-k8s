@@ -3,7 +3,10 @@
 自宅と OCI の 2 つのクラスタは、どちらも CNI の Cilium（[自宅](../manifests/infrastructure/networking/cilium/values.yaml)、[OCI](../manifests/oci/infrastructure/cilium/values.yaml)）が eBPF で通信を制限します。
 考え方は 2 つのクラスタで同じです。
 
-- **アプリの namespace は default-deny（受信・送信とも）で、通信の相手ごとに許可します。** 相手の指定は、クラスタの中はラベル、外は IP（`ipBlock`）です。
+- **アプリの namespace は default-deny（受信・送信とも）で、通信の相手ごとに許可します。**
+  default-deny と DNS の許可は namespace ごとに書かず、自宅と OCI で共有する CiliumClusterwideNetworkPolicy
+  （[core/shared/clusterwide-networkpolicies.yaml](../manifests/core/shared/clusterwide-networkpolicies.yaml)）でまとめてかけます。
+  相手の指定は、クラスタの中はラベル、外は IP（`ipBlock`）です。
   もう一方のクラスタの Service は、tailnet の proxy の IP（`/32`）で指定します。
 - **基盤の namespace は、受信を絞る必要があるものと、外部の秘密（Cloudflare の token、Slack の webhook）を持つものの外向きだけを絞ります。**
 - **外向きは、宛先が決まっているものはドメインで絞ります**（CiliumNetworkPolicy の `toFQDNs`）。
@@ -31,7 +34,8 @@
 
 | ファイル | 内容 |
 |---|---|
-| [core/workload-networkpolicies.yaml](../manifests/core/workload-networkpolicies.yaml) | `sandbox`・`harbor` の default-deny と、アプリ・Harbor の許可 |
+| [core/workload-networkpolicies.yaml](../manifests/core/workload-networkpolicies.yaml) | `sandbox`・`harbor` のアプリ・Harbor の許可（default-deny と DNS は shared） |
+| [core/shared/clusterwide-networkpolicies.yaml](../manifests/core/shared/clusterwide-networkpolicies.yaml) | 自宅と OCI の `sandbox`・`harbor`・`sandbox-browser` の default-deny と DNS の許可（CiliumClusterwideNetworkPolicy。両クラスタの core / oci-core が参照） |
 | [core/application-networkpolicies.yaml](../manifests/core/application-networkpolicies.yaml) | Gateway → media API、VictoriaMetrics・vmagent → アプリの metrics |
 | [core/networkpolicies.yaml](../manifests/core/networkpolicies.yaml) | RustFS への受信（Gateway、api-hub） |
 | [shared-postgresql/postgresql.yaml](../manifests/platform/shared-postgresql/postgresql.yaml)、[application-networkpolicy.yaml](../manifests/platform/shared-postgresql/application-networkpolicy.yaml) | PostgreSQL への受信と、sandbox からの送信 |
@@ -40,7 +44,8 @@
 | [apps/nature-remo/access.yaml](../manifests/apps/nature-remo/access.yaml) | nature-remo の受信と、Remo 本体への送信 |
 | [core/fqdn-egress.yaml](../manifests/core/fqdn-egress.yaml) | 自宅の sandbox のドメインで絞る外向き（api-hub、cooklog、portfolio） |
 | [security/cert-manager/egress.yaml](../manifests/infrastructure/security/cert-manager/egress.yaml) | 自宅の cert-manager の外向き |
-| [oci/core/sandbox-networkpolicies.yaml](../manifests/oci/core/sandbox-networkpolicies.yaml) | OCI の sandbox の default-deny と許可（Application `oci-core`） |
+| [oci/core/sandbox-networkpolicies.yaml](../manifests/oci/core/sandbox-networkpolicies.yaml) | OCI の sandbox の許可（Application `oci-core`） |
+| [oci/core/sandbox-browser-networkpolicies.yaml](../manifests/oci/core/sandbox-browser-networkpolicies.yaml) | OCI の sandbox-browser の許可（Application `oci-core`） |
 | [oci/core/infrastructure-egress.yaml](../manifests/oci/core/infrastructure-egress.yaml) | OCI の external-dns・cert-manager・Alertmanager の外向き |
 | [oci/core/host-firewall.yaml](../manifests/oci/core/host-firewall.yaml) | OCI のノードへの受信（host firewall） |
 | [oci/platform/buildkit/networkpolicies.yaml](../manifests/oci/platform/buildkit/networkpolicies.yaml) | OCI の runner と buildkitd |

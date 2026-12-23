@@ -1,0 +1,53 @@
+# アプリの namespace の default-deny と DNS の許可（docs/network-policy.md）。
+# 自宅と OCI の両方で同じものを使う。namespace ごとに書かず、Cilium の
+# CiliumClusterwideNetworkPolicy で 1 本にまとめる（存在しない namespace は選択されないだけ）。
+# Cilium は ingress / egress のどちらも空のポリシーを受け付けない（ルールが無いと default-deny が
+# かからない）。どの Pod にも当たらないラベルを相手にして、許可は 0 件のまま default-deny をかける。
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: clusterwide-default-deny
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: In
+        values: [sandbox, harbor, sandbox-browser]
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s-myhome.local/no-such-label: "true"
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s-myhome.local/no-such-label: "true"
+---
+# DNS は DNS のルール付きで許可し、Cilium の DNS proxy を通す（問い合わせた名前が Hubble と toFQDNs に使われる）。
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: clusterwide-allow-dns
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: In
+        values: [sandbox, harbor, sandbox-browser]
+  # 許可を足すだけのポリシー。default-deny は clusterwide-default-deny がかける。
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"

@@ -9,6 +9,7 @@ import test_workload_networkpolicies as home
 ROOT = Path(__file__).resolve().parents[3]
 OCI_POLICIES = [doc for doc in yaml.safe_load_all((ROOT / 'manifests/oci/core/sandbox-networkpolicies.yaml').read_text())
                 if doc and doc['kind'] == 'NetworkPolicy']
+OCI_POLICIES.extend(home.clusterwide_policies())
 GATEWAY = {'app.kubernetes.io/name': 'nginx-gateway-nginx'}
 PUBLIC = {'app.kubernetes.io/name': 'public-nginx'}
 HOME_POSTGRESQL = '100.101.144.118'

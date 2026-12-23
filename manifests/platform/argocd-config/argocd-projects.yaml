@@ -26,6 +26,9 @@ spec:
       kind: ValidatingAdmissionPolicy
     - group: admissionregistration.k8s.io
       kind: ValidatingAdmissionPolicyBinding
+    # manifests/core/shared/ の default-deny と DNS の許可（Cilium）。
+    - group: cilium.io
+      kind: CiliumClusterwideNetworkPolicy
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject

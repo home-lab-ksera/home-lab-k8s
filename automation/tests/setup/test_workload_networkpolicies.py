@@ -6,7 +6,48 @@ import unittest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
+
+
+def clusterwide_policies(path=None):
+    """CiliumClusterwideNetworkPolicy を、テストで判定する NetworkPolicy の形に直す。"""
+    path = path or ROOT / 'manifests/core/shared/clusterwide-networkpolicies.yaml'
+    policies = []
+    for doc in yaml.safe_load_all(Path(path).read_text()):
+        if not doc or doc['kind'] != 'CiliumClusterwideNetworkPolicy':
+            continue
+        spec = doc['spec']
+        namespaces = [value for expr in spec['endpointSelector'].get('matchExpressions', [])
+                      if expr['key'] == 'k8s:io.kubernetes.pod.namespace' and expr['operator'] == 'In'
+                      for value in expr['values']]
+        default_deny = spec.get('enableDefaultDeny') or {}
+        policy_types = [direction for direction in ('Ingress', 'Egress') if default_deny.get(direction.lower())]
+        for namespace in namespaces:
+            meta = {'namespace': namespace, 'name': doc['metadata']['name']}
+            if policy_types:
+                policies.append({'kind': 'NetworkPolicy', 'metadata': meta,
+                                 'spec': {'podSelector': {}, 'policyTypes': policy_types, 'ingress': [], 'egress': []}})
+            egress = []
+            for rule in spec.get('egress') or []:
+                ports = []
+                for to_port in rule.get('toPorts', []):
+                    for port in to_port.get('ports', []):
+                        protocols = ['TCP', 'UDP'] if port.get('protocol', 'TCP') == 'ANY' else [port.get('protocol', 'TCP')]
+                        ports.extend({'protocol': protocol, 'port': int(port['port'])} for protocol in protocols)
+                for endpoint in rule.get('toEndpoints', []):
+                    labels = endpoint.get('matchLabels', {})
+                    peer_ns = labels.get('k8s:io.kubernetes.pod.namespace')
+                    peer_pod = {key.removeprefix('k8s:'): value for key, value in labels.items()
+                                if key != 'k8s:io.kubernetes.pod.namespace'}
+                    egress.append({'to': [{'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': peer_ns}},
+                                           'podSelector': {'matchLabels': peer_pod}}], 'ports': ports})
+            if egress:
+                policies.append({'kind': 'NetworkPolicy', 'metadata': meta,
+                                 'spec': {'podSelector': {}, 'policyTypes': ['Egress'], 'egress': egress}})
+    return policies
+
+
 POLICIES = list(yaml.safe_load_all((ROOT / 'manifests/core/workload-networkpolicies.yaml').read_text()))
+POLICIES.extend(clusterwide_policies())
 for policy_file in ['manifests/core/application-networkpolicies.yaml',
                     'manifests/core/networkpolicies.yaml',
                     'manifests/platform/shared-postgresql/application-networkpolicy.yaml',
@@ -144,6 +185,16 @@ class NetworkPolicyTests(unittest.TestCase):
         for ns in ['sandbox']:
             for ip in ['192.168.122.10', '192.168.10.7', '1.1.1.1']:
                 self.assertFalse(allowed(ns, {}, 'Egress', '', {}, ip, 443))
+
+    def test_clusterwide_default_deny_and_dns_apply_to_app_namespaces(self):
+        # default-deny と DNS の許可は CiliumClusterwideNetworkPolicy（manifests/core/shared）でかける。
+        for ns in ['sandbox', 'harbor']:
+            self.assertFalse(allowed(ns, {}, 'Egress', '', {}, '1.1.1.1', 443))
+            self.assertFalse(allowed(ns, {}, 'Ingress', 'sandbox', {'app': 'api-hub'}, '10.244.1.2', 3000))
+        for protocol in ['TCP', 'UDP']:
+            self.assertTrue(allowed('sandbox', {}, 'Egress', 'kube-system', {'k8s-app': 'kube-dns'},
+                                    '10.244.1.2', 53, protocol))
+        self.assertFalse(allowed('sandbox', {}, 'Egress', 'kube-system', {'k8s-app': 'other'}, '10.244.1.2', 53))
 
     def test_web_permission_does_not_open_private_network_or_other_ports(self):
         self.assertTrue(allowed('sandbox', {'app': 'hitomi-pdf-monitor'}, 'Egress', '', {}, '1.1.1.1', 443))
