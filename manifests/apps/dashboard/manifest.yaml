@@ -33,11 +33,14 @@ spec:
         - name: dashboard
           image: harbor.internal.qroksera.com/sandbox/dashboard:latest
           imagePullPolicy: IfNotPresent
-          # 起動時に config.js を書くため rootfs は読み取り専用にしない。
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+          volumeMounts:
+            - name: html
+              mountPath: /run/html
           resources:
             requests:
               cpu: 10m
@@ -55,6 +58,9 @@ spec:
               value: "pdfs"
             - name: DIRECT_MEDIA_DELIVERY
               value: "true"
+          volumes:
+            - name: html
+              emptyDir: {}
 
 ---
 # dashboard用Service（内部公開のみ）

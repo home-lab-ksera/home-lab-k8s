@@ -98,6 +98,11 @@ spec:
             # arm64（OCI の A1）にも対応した Chromium 版。WebDriver の browserName は chrome のまま使える。
             image: selenium/standalone-chromium:155.0-20261010
             restartPolicy: Always
+            securityContext:
+              readOnlyRootFilesystem: true
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
             startupProbe:
               exec:
                 command: ["/opt/bin/check-grid.sh", "--host", "127.0.0.1"]
@@ -114,6 +119,8 @@ spec:
             volumeMounts:
             - name: selenium-shm
               mountPath: /dev/shm
+            - name: tmp
+              mountPath: /tmp
           containers:
           - name: hitomi-monitor
             image: harbor.internal.qroksera.com/sandbox/hitomi:latest
