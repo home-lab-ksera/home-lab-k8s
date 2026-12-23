@@ -145,3 +145,5 @@ known_hosts.old
 
 # kustomize build --enable-helm が取得する chart（ArgoCD も同期のたびに取得する）
 manifests/**/charts/
+__pycache__/
+*.pyc

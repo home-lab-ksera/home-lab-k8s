@@ -58,9 +58,9 @@ spec:
               value: "pdfs"
             - name: DIRECT_MEDIA_DELIVERY
               value: "true"
-          volumes:
-            - name: html
-              emptyDir: {}
+      volumes:
+        - name: html
+          emptyDir: {}
 
 ---
 # dashboard用Service（内部公開のみ）
