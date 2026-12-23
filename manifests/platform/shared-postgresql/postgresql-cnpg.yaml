@@ -1,4 +1,4 @@
-# 共通 PostgreSQL の CloudNativePG 版。移行が終わるまでは既存の StatefulSet（postgresql）と並べて動かす。
+# 共通 PostgreSQL の CloudNativePG の Cluster。接続用の Service と NetworkPolicy は postgresql.yaml。
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:

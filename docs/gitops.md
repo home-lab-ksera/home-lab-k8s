@@ -1,7 +1,7 @@
 # GitOps
 
 クラスタ内のリソースは、このリポジトリの `main` を ArgoCD が同期して作ります。
-[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 42 個の child Application を作り、各 Application が実際のリソースを管理します。
+[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 63 個の child Application を作り、各 Application が実際のリソースを管理します。
 
 ## マニフェストの配置
 
@@ -84,7 +84,9 @@ wave は root が Application を作る順番です。別の Application の中�
 | 7 | cert-manager | infrastructure | Helm `cert-manager` | cert-manager |
 | 7 | cert-manager-config | infrastructure | `infrastructure/security/cert-manager` | cert-manager |
 | 7 | external-secrets-operator | platform | Helm `external-secrets` | external-secrets-system |
+| 7 | cloudnative-pg | platform | Helm `cloudnative-pg` | cnpg-system |
 | 8 | gateway-shared | access | `access/gateway` | nginx-gateway |
+| 8 | plugin-barman-cloud | platform | Helm `plugin-barman-cloud` | cnpg-system |
 | 9 | config-secrets | platform | `platform/secrets/external-secrets` | external-secrets-system |
 | 10 | reloader | platform | `platform/reloader` | kube-system |
 | 10 | rustfs | platform | `platform/rustfs` | rustfs |
