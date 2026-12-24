@@ -147,6 +147,7 @@ kind: Namespace
 metadata:
   name: sandbox
   labels:
+    policy.sigstore.dev/include: "true"
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
     pod-security.kubernetes.io/audit: restricted

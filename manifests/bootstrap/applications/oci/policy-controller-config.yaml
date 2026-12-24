@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: oci-policy-controller-config
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: oci
+  source:
+    repoURL: https://github.com/home-lab-ksera/home-lab-k8s.git
+    targetRevision: HEAD
+    path: manifests/oci/infrastructure/security/policy-controller
+  destination:
+    name: oci
+    namespace: policy-controller
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

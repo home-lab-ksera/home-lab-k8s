@@ -129,6 +129,19 @@ OCI の blackbox exporter（[blackbox-exporter.yaml](../manifests/oci/observabil
 - `tailnet` の結果は、自宅の回線（Wi-Fi）が切れていた時間の記録を兼ねます。「06 振り返り」で 7 日の合計と応答時間を見ます。
 - 自宅のメトリクスも途絶えている間（停電・回線・Wi-Fi）は、`OutsideProbeFailed` を出さずに `HomeSiteMetricsMissing` に任せます。
 
+### k3s の外から（AMD Micro の見張り番）
+
+OCI の AMD Micro `always-free-vm-amd-1`（10.20.1.6）で、k3s に依存しない見張り番を 1 分ごとに動かします（`/opt/oci-watchdog/watchdog.sh`、systemd timer）。
+k3s の外なので、OCI の k3s や Alertmanager が落ちても動きます。確認する対象は、k3s API（`10.20.1.86:6443/livez` が 401）、A1 2 台の SSH（22）、`https://blog.qroksera.com/`（200）、
+`https://argocd-webhook.qroksera.com/api/webhook` の POST（400/401/403）です。3 回続けて失敗すると Slack に critical を送り、復旧時に resolved を送ります（未復旧の再通知は 4 時間ごと）。
+Slack の webhook は Secret `alertmanager-slack` と同じです。設置は [automation/oci/watchdog/install.sh](../automation/oci/watchdog/install.sh)（A1 を踏み台にして private IP へ SSH する）。
+
+### APM Synthetic（OCI マネージド）
+
+OCI の APM ドメイン `always-free-apm` に REST モニターを 2 つ置きます（`outside-blog-public`、`outside-argocd-webhook`）。東京のパブリック vantage point から 15 分ごとに実行し
+（無料枠 10 回/時のうち 8 回/時）、失敗すると OCI Monitoring のアラーム（`apm-outside-blog-public`、`apm-outside-argocd-webhook`、`oracle_apm_synthetics` の `Availability`、5 分継続、4 時間ごとに再通知）が
+Notifications のトピック `always-free-notifications` に送ります。通知先はメール購読で、初回の確認メールのリンクを開くまで届きません。モニターとアラームは Git の外（OCI の API で作成）です。
+
 ## アラート
 
 式と継続時間は [alert-rules.yaml](../manifests/platform/observability/config/alert-rules.yaml) が正本です。

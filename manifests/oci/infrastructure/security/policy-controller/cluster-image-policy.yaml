@@ -1,0 +1,19 @@
+# 自作イメージは publish-harbor.yml が GitHub Actions の OIDC で keyless 署名したものだけを通す。
+# policy-controller の webhook は、ラベル policy.sigstore.dev/include=true を付けた namespace の Pod だけを見る。
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: homelab-harbor-sandbox
+spec:
+  # 最初は warn（許可して警告だけ）。全イメージが署名されたら enforce にする。
+  mode: warn
+  images:
+    - glob: "harbor.internal.qroksera.com/sandbox/**"
+  authorities:
+    - keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          - issuer: https://token.actions.githubusercontent.com
+            subject: https://github.com/home-lab-ksera/home-lab-k8s/.github/workflows/publish-harbor.yml@refs/heads/main
+      ctlog:
+        url: https://rekor.sigstore.dev

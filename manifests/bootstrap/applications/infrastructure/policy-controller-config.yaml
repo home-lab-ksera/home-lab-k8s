@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: policy-controller-config
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "8"
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://github.com/home-lab-ksera/home-lab-k8s.git
+    targetRevision: HEAD
+    path: manifests/infrastructure/security/policy-controller
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: policy-controller
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

@@ -43,6 +43,11 @@ OCI では tailnet への公開に `loadBalancerClass: tailscale` の LoadBalanc
 Binding は `validationActions: [Deny, Audit]` で、違反する作成・変更を拒否し、監査ログにも残します（2026-12-06 から。それまで 1 週間 `[Warn, Audit]` で違反が無いことを確かめた）。
 拒否は kubectl や ArgoCD の同期の応答に出ます。規則で正当なものが止まったら、規則か許可リストを直します。
 
+自作イメージの署名の検証は ValidatingAdmissionPolicy ではなく、Sigstore の policy-controller の `ClusterImagePolicy`
+（[policy-controller](../manifests/infrastructure/security/policy-controller/cluster-image-policy.yaml)）で行います。
+`policy.sigstore.dev/include: "true"` のラベルがある namespace の Pod だけが対象で、`admission-check.sh` の対象外です
+（CI では `publish-harbor.yml` の署名と、`policy-controller` の chart の CRD スキーマだけを確かめます）。
+
 ```bash
 # control-plane で（監査ログは 100MB ごとに audit-<日時>.log へ回る）
 sudo sh -c "grep -h 'validation.policy.admission.k8s.io' /var/log/kubernetes/audit/*.log | tail"

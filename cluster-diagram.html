@@ -63,7 +63,7 @@
 <body>
 <main>
   <h1>ホームラボの構成（自宅と OCI）</h1>
-  <p class="lead">自宅と OCI の 2 つのクラスタを、自宅の ArgoCD が 1 つのリポジトリから管理し、Tailscale（tailnet）でつないでいます。2026-12-21 時点。</p>
+  <p class="lead">自宅と OCI の 2 つのクラスタを、自宅の ArgoCD が 1 つのリポジトリから管理し、Tailscale（tailnet）でつないでいます。2026-12-24 時点。</p>
 
   <div class="figure">
   <svg viewBox="0 0 1400 830" role="img" aria-label="自宅と OCI の 2 つのクラスタ、利用者、外部サービス、その間のつながりの図">
@@ -114,7 +114,7 @@
     <text x="353" y="228" class="g-home">基盤</text>
     <text x="353" y="256" font-size="14.5">ArgoCD（両方を管理）</text>
     <text x="353" y="280" font-size="14.5">ESO・cert-manager</text>
-    <text x="353" y="304" font-size="14.5">Tailscale operator</text>
+    <text x="353" y="304" font-size="14.5">Tailscale・policy-controller</text>
 
     <rect x="50" y="340" width="560" height="150" rx="10" class="grp"/>
     <text x="68" y="368" class="g-home">アプリ</text>
@@ -153,7 +153,7 @@
     <rect x="770" y="130" width="600" height="640" rx="16" class="oci-box"/>
     <path d="M770 146 a16 16 0 0 1 16 -16 h568 a16 16 0 0 1 16 16 v34 h-600 z" class="oci-bar"/>
     <text x="790" y="164" class="bar-title">OCI</text>
-    <text x="838" y="164" class="bar-sub">Always Free の A1 2 台・k3s v1.37・Cilium</text>
+    <text x="838" y="164" class="bar-sub">Always Free の A1 2 台 + AMD Micro 2 台・k3s v1.37・Cilium</text>
 
     <rect x="790" y="200" width="275" height="118" rx="10" class="grp"/>
     <text x="808" y="228" class="g-oci">入口</text>
@@ -164,7 +164,7 @@
     <rect x="1075" y="200" width="275" height="118" rx="10" class="grp"/>
     <text x="1093" y="228" class="g-oci">基盤</text>
     <text x="1093" y="256" font-size="14.5">cert-manager・external-dns</text>
-    <text x="1093" y="280" font-size="14.5">ESO・Tailscale operator</text>
+    <text x="1093" y="280" font-size="14.5">ESO・Tailscale・policy-controller</text>
     <text x="1093" y="304" font-size="14.5">arm64 の CI runner・buildkit</text>
 
     <rect x="790" y="340" width="560" height="150" rx="10" class="grp"/>
@@ -185,7 +185,7 @@
     <text x="808" y="566" font-size="14.5">VictoriaMetrics・vmalert</text>
     <text x="808" y="590" font-size="14.5">Alertmanager → Slack</text>
     <text x="808" y="614" font-size="14.5">Loki・Grafana</text>
-    <text x="808" y="638" font-size="13" class="muted">両クラスタの分と、外からの確認</text>
+    <text x="808" y="638" font-size="13" class="muted">両クラスタと外から（APM・AMD Micro）</text>
 
     <rect x="1075" y="512" width="275" height="140" rx="10" class="grp"/>
     <text x="1093" y="540" class="g-oci">OCI のサービス</text>

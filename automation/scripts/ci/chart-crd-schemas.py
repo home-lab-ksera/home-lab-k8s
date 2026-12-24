@@ -26,6 +26,17 @@ def chart_sources():
                     yield path, source
 
 
+def ensure_root_fields(schema):
+    """CRD の openAPIV3Schema には apiVersion / kind / metadata が省略されることがある（kubeconform は全体を見る）。"""
+    if not isinstance(schema, dict) or not isinstance(schema.get("properties"), dict):
+        return schema
+    props = schema["properties"]
+    props.setdefault("apiVersion", {"type": "string"})
+    props.setdefault("kind", {"type": "string"})
+    props.setdefault("metadata", {"type": "object", "x-kubernetes-preserve-unknown-fields": True})
+    return schema
+
+
 def strict(schema):
     """定義外のフィールドを拒否する（datree の CRD カタログと同じ変換）。"""
     if isinstance(schema, dict):
@@ -67,6 +78,6 @@ for path, source in chart_sources():
         for crd_version in doc["spec"]["versions"]:
             schema = (crd_version.get("schema") or {}).get("openAPIV3Schema")
             if schema:
-                (output / f"{kind}_{crd_version['name']}.json").write_text(json.dumps(strict(schema)))
+                (output / f"{kind}_{crd_version['name']}.json").write_text(json.dumps(strict(ensure_root_fields(schema))))
                 count += 1
     print(f"{path.relative_to(root)}: {chart} {version} から {count} 個のスキーマ")

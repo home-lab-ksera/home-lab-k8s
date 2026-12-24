@@ -36,13 +36,44 @@ push からの所要時間は、CI の時間に加えて、Image Updater の確�
 [publish-harbor.yml](../.github/workflows/publish-harbor.yml) がすること:
 
 1. buildx で build する（GitHub Actions のキャッシュを使用）。
-2. smoke テストと Trivy のスキャンを実行する。HIGH/CRITICAL の修正可能な脆弱性が見つかると失敗し、公開を止めます。
+2. smoke テストと Trivy のスキャンを実行する。HIGH/CRITICAL の修正可能な脆弱性が見つかると失敗し、公開を止めます。CycloneDX の SBOM も作ります。
 3. 既定ブランチへの push のときだけ、Tailscale に OIDC で接続して Harbor に push する。PR と手動実行は 2 まで。
 4. `build-<run-id>-<attempt>-<sha>` タグで push し、その commit が既定ブランチの先頭と一致するときだけ `latest` を付け替える。
 5. push したイメージの digest が、build したものと一致することを確かめる。
+6. 公開した digest に cosign で keyless 署名し、SBOM を attestation として付けます（下の「イメージの署名と検証」）。
 
 `platforms` に `linux/arm64` を含めると、別の job（`build-arm64`）が arm64 を build して `<タグ>-arm64` に push し、digest を確かめます。
 publish の job は amd64 を `<タグ>-amd64` に push して確かめてから、2 つを 1 つの manifest list（`<タグ>`）にまとめます。smoke と Trivy は amd64 だけです。
+
+### イメージの署名と検証
+
+`publish-harbor.yml` は、Harbor に push した digest（`<image>@sha256:...`）に cosign で **keyless 署名**し、CycloneDX の SBOM を attestation として付けます。
+秘密鍵は使いません。GitHub Actions の OIDC で短命の証明書を取り、次の identity で検証できます。
+
+- issuer: `https://token.actions.githubusercontent.com`
+- subject: `https://github.com/home-lab-ksera/home-lab-k8s/.github/workflows/publish-harbor.yml@refs/heads/main`
+
+署名と attestation は Harbor（非公開）に保存されます。
+
+自宅と OCI の `sandbox` では、Sigstore の [policy-controller](../manifests/infrastructure/security/policy-controller/)（Application `policy-controller` / `policy-controller-config`、OCI は `oci-policy-controller` / `oci-policy-controller-config`）が
+`ClusterImagePolicy homelab-harbor-sandbox` で `harbor.internal.qroksera.com/sandbox/**` の署名を検証します。
+検証の対象は、ラベル `policy.sigstore.dev/include: "true"` を付けた namespace の Pod です（今は `sandbox` だけ）。
+`policy-controller` は Harbor の署名を Pod の `imagePullSecrets`（`harbor-registry`）で取得し、Fulcio と Rekor の公開エンドポイントで証明書を確かめます。
+
+**移行は段階的に行います。** `ClusterImagePolicy` ははじめ `spec.mode: warn` で、署名のない自作イメージを許可しつつ警告だけにします。
+すべてのアプリが一度 publish されて署名済みになったら、`mode: enforce` に変えて署名のないイメージを拒否します。
+`no-match-policy: warn` は、ポリシーの対象にならないイメージ（OCI の `rsshub-redis` など）を許可するためのものです。
+
+```bash
+# 署名の確認
+cosign verify \
+  --certificate-identity https://github.com/home-lab-ksera/home-lab-k8s/.github/workflows/publish-harbor.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  harbor.internal.qroksera.com/sandbox/api-hub@sha256:<digest>
+```
+
+SBOM は attestation から取り出せます（`cosign download attestation ...`）。ビルド時の Trivy は HIGH/CRITICAL の修正可能な脆弱性で公開を止めますが、
+公開済みイメージの定期的な再スキャンはまだありません。
 
 ### arm64 のビルド
 

@@ -1,7 +1,7 @@
 # GitOps
 
 クラスタ内のリソースは、このリポジトリの `main` を ArgoCD が同期して作ります。
-[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 63 個の child Application を作り、各 Application が実際のリソースを管理します。
+[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 67 個の child Application を作り、各 Application が実際のリソースを管理します。
 
 ## マニフェストの配置
 
@@ -87,8 +87,10 @@ wave は root が Application を作る順番です。別の Application の中�
 | 6 | nginx-gateway-fabric | infrastructure | Helm（OCI）`nginx-gateway-fabric` | nginx-gateway |
 | 7 | cert-manager | infrastructure | Helm `cert-manager` | cert-manager |
 | 7 | cert-manager-config | infrastructure | `infrastructure/security/cert-manager` | cert-manager |
+| 7 | policy-controller | infrastructure | Helm `policy-controller`（Sigstore） | policy-controller |
 | 7 | external-secrets-operator | platform | Helm `external-secrets` | external-secrets-system |
 | 7 | cloudnative-pg | platform | Helm `cloudnative-pg` | cnpg-system |
+| 8 | policy-controller-config | infrastructure | `infrastructure/security/policy-controller` | policy-controller |
 | 8 | gateway-shared | access | `access/gateway` | nginx-gateway |
 | 8 | plugin-barman-cloud | platform | Helm `plugin-barman-cloud` | cnpg-system |
 | 9 | config-secrets | platform | `platform/secrets/external-secrets` | external-secrets-system |
@@ -120,6 +122,8 @@ API には egress の Service `argocd/oci-k8s-api`（Tailscale）を通って届
 | 5 | oci-observability | oci | `oci/observability`（設定は自宅と共有の `platform/observability/config`） | observability |
 | 2 | oci-cert-manager | oci | Helm `cert-manager`（自宅と同じ版・values） | cert-manager |
 | 3 | oci-cert-manager-config | oci | `oci/infrastructure/cert-manager`（自宅と同じ Issuer、`*.internal.qroksera.com`） | cert-manager |
+| 4 | oci-policy-controller | oci | Helm `policy-controller`（自宅と同じ版・values） | policy-controller |
+| 5 | oci-policy-controller-config | oci | `oci/infrastructure/security/policy-controller` | policy-controller |
 | 4 | oci-nginx-gateway-fabric | oci | Helm `nginx-gateway-fabric`（data plane は tailnet の `oci-gateway`） | nginx-gateway |
 | 6 | oci-access | oci | `oci/access`（Gateway と、Grafana・VMUI の経路、tailnet の Split DNS） | nginx-gateway |
 | 13 | oci-relay | access | `access/oci-relay`（自宅の Gateway から OCI のアプリへの中継。今は rsshub） | sandbox |

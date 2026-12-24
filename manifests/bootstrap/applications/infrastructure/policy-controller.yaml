@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: policy-controller
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "7"
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://sigstore.github.io/helm-charts
+    targetRevision: 0.10.8
+    chart: policy-controller
+    helm:
+      values: |
+        # 署名対象でないイメージ（Redis など）を許可する。自作イメージの検証は ClusterImagePolicy の mode で切り替える（docs/app-delivery.md）。
+        webhook:
+          configData:
+            no-match-policy: warn
+          priorityClass: homelab-platform
+          podDisruptionBudget:
+            enabled: false
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: policy-controller
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

@@ -1,6 +1,6 @@
 # OCI のクラスタ
 
-OCI（ap-tokyo-1）の Always Free の A1 2 台に、k3s のクラスタを置いています。自宅の ArgoCD が、自宅のクラスタと一緒に管理します。
+OCI（ap-tokyo-1）の Always Free の A1 2 台に、k3s のクラスタを置いています（AMD Micro 2 台は k3s に入れず、1 台を見張り番に使います）。自宅の ArgoCD が、自宅のクラスタと一緒に管理します。
 置き場所は「どこに縛られているか」で決めています。LAN の機器と大きなデータに縛られるもの（カメラ、Remo、NFS・RustFS、PostgreSQL、Harbor）は自宅に、
 自宅が止まっても動いていてほしいものと外向きのものは OCI に置きます。
 
@@ -11,11 +11,14 @@ OCI（ap-tokyo-1）の Always Free の A1 2 台に、k3s のクラスタを置�
 | GitHub Actions の self-hosted runner（arm64、`oci-arm64`）と buildkitd | [アプリ配布](app-delivery.md#arm64-のビルド) |
 | Internet 向けの入口（`blog.qroksera.com`、GitHub の webhook の `argocd-webhook.qroksera.com`） | [アクセス経路](access.md#internet-への公開) |
 | レシピ（cooklog の DB）の月 1 回のバックアップ | [PostgreSQL](postgresql.md#レシピの-oci-へのバックアップ) |
+| AMD Micro の見張り番（k3s の外）と APM Synthetic の外形監視 | [監視](observability.md#外から) |
+| 自作イメージの署名検証（policy-controller） | [アプリ配布](app-delivery.md#イメージの署名と検証) |
 
 ## 構成
 
-- A1 2 台（各 1 OCPU / 6GB、Ubuntu 24.04、arm64）。Always Free の枠を使い切っているので、シェイプも VM もボリュームも足しません
+- A1 2 台（各 1 OCPU / 6GB、Ubuntu 24.04、arm64）と AMD E2 Micro 2 台（各 1/8 OCPU / 1GB）。Always Free の枠を使い切っているので、シェイプも VM もボリュームも足しません
 - k3s（server `always-free-vm-a1-1` / agent `always-free-vm-a1-2`）。flannel・kube-proxy・traefik・servicelb は無効、`secrets-encryption` は有効
+- AMD Micro の `always-free-vm-amd-1`（10.20.1.6）は k3s に入れず、k3s の外の見張り番を動かします（[監視](observability.md#外から)）。`always-free-vm-amd-2` は予備です。公開 IP の 22 は閉じているので、tailnet の A1 を踏み台にして private IP へ SSH します
 - CNI は自宅と同じ Cilium。OCI の VCN は VNIC 以外の IP を通さないので、Pod 同士は VXLAN です
 - 自作のイメージは arm64 も公開しています（[アプリ配布](app-delivery.md) の `platforms`）
 - ノードは tailnet の `oci-k8s-1` / `oci-k8s-2`（`tag:oci-k8s`）。SSH と kubectl は tailnet から入ります（公開 IP の 22 は閉じています）
@@ -74,6 +77,7 @@ Tailscale operator が割り当てた tailnet の IP などを、マニフェス
 - ノードの iptables（`/etc/iptables/rules.v4`）: `10.20.1.0/24` と Pod（`10.42.0.0/16`）からの受信の許可（`k3s-bootstrap.sh` が入れる）
 - `/etc/default/tailscaled` の `TS_DEBUG_DISABLE_SRC_VALID_MARK=true`（`k3s-bootstrap.sh` が入れる）。tailscaled が `src_valid_mark=1` にすると Cilium の DNS proxy が答えなくなり、DNS のルールや `toFQDNs` のある Pod が名前を引けなくなる
 - Object Storage のバケット `cooklog-backup`（365 日で消すライフサイクル）、動的グループ `oci-k8s-nodes`（A1 の 2 台の instance.id。作り直したら直す）、ポリシー `cooklog-backup`（そのバケットへの新規作成・一覧・読み取りだけ。読み取りは復元訓練が使う）
+- APM ドメイン `always-free-apm` の Synthetic モニター `outside-blog-public` / `outside-argocd-webhook` とアラーム `apm-outside-blog-public` / `apm-outside-argocd-webhook`、Notifications のトピック `always-free-notifications` とメール購読（確認待ち）
 - tailnet の Split DNS の `oci-dns`、Cloudflare のゾーンの SSL の設定
 - Secret のうち Git と ESC に無いもの: `argocd/cluster-oci`、OCI の `pulumi-esc-token`・`grafana-admin`・`postgresql-ca`（[Secret 管理](secrets.md)）
 
