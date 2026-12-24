@@ -1,0 +1,9 @@
+[Unit]
+Description=OCI out-of-band watchdog
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/oci-watchdog/watchdog.sh
+User=root
