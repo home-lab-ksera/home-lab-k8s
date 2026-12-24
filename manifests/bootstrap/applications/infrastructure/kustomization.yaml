@@ -14,5 +14,7 @@ resources:
   - nginx-gateway-fabric.yaml
   - cert-manager.yaml
   - cert-manager-config.yaml
+  - policy-controller.yaml
+  - policy-controller-config.yaml
   - tailscale-operator.yaml
   - tailscale-connector.yaml

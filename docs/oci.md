@@ -12,6 +12,7 @@ OCI（ap-tokyo-1）の Always Free の A1 2 台に、k3s のクラスタを置�
 | Internet 向けの入口（`blog.qroksera.com`、GitHub の webhook の `argocd-webhook.qroksera.com`） | [アクセス経路](access.md#internet-への公開) |
 | レシピ（cooklog の DB）の月 1 回のバックアップ | [PostgreSQL](postgresql.md#レシピの-oci-へのバックアップ) |
 | AMD Micro の見張り番（k3s の外）と APM Synthetic の外形監視 | [監視](observability.md#外から) |
+| 自作イメージの署名検証（policy-controller） | [アプリ配布](app-delivery.md#イメージの署名と検証) |
 
 ## 構成
 

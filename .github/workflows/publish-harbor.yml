@@ -256,6 +256,13 @@ jobs:
           image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
           "$IMAGE_NAME:ci"
 
+    - name: Generate SBOM with Trivy
+      run: |
+        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro \
+          aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
+          image --format cyclonedx --output "$RUNNER_TEMP/sbom.cdx.json" --no-progress \
+          "$IMAGE_NAME:ci"
+
     - name: Check required secrets are available
       if: env.PUBLISH == 'true'
       env:
@@ -317,6 +324,7 @@ jobs:
 
     - name: Push and verify versioned image
       if: env.PUBLISH == 'true'
+      id: push
       run: |
         set -euo pipefail
         export DOCKER_CONFIG="$RUNNER_TEMP/harbor-auth"
@@ -362,6 +370,36 @@ jobs:
           # shellcheck disable=SC2016
           printf '\nVerified image digest: `%s`\n' "$published"
         } >> "$GITHUB_STEP_SUMMARY"
+        echo "digest=$published" >> "$GITHUB_OUTPUT"
+
+    - name: Install cosign
+      if: env.PUBLISH == 'true'
+      uses: sigstore/cosign-installer@v4.1.4
+      with:
+        cosign-release: v2.6.6
+
+    - name: Sign image with cosign
+      if: env.PUBLISH == 'true'
+      env:
+        DIGEST: ${{ steps.push.outputs.digest }}
+      run: |
+        set -euo pipefail
+        export DOCKER_CONFIG="$RUNNER_TEMP/harbor-auth"
+        cosign sign --yes "$HARBOR_URL/$HARBOR_PROJECT/$IMAGE_NAME@$DIGEST"
+        # shellcheck disable=SC2016
+        printf '\nSigned with cosign (keyless): `%s@%s`\n' "$HARBOR_URL/$HARBOR_PROJECT/$IMAGE_NAME" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Attest SBOM with cosign
+      if: env.PUBLISH == 'true'
+      env:
+        DIGEST: ${{ steps.push.outputs.digest }}
+      run: |
+        set -euo pipefail
+        export DOCKER_CONFIG="$RUNNER_TEMP/harbor-auth"
+        cosign attest --yes --predicate "$RUNNER_TEMP/sbom.cdx.json" --type cyclonedx \
+          "$HARBOR_URL/$HARBOR_PROJECT/$IMAGE_NAME@$DIGEST"
+        # shellcheck disable=SC2016
+        printf '\nSBOM attested (CycloneDX): `%s@%s`\n' "$HARBOR_URL/$HARBOR_PROJECT/$IMAGE_NAME" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
 
     - name: Check publication is still the default branch head
       if: env.PUBLISH == 'true'

@@ -11,6 +11,8 @@ resources:
   - observability.yaml
   - cert-manager.yaml
   - cert-manager-config.yaml
+  - policy-controller.yaml
+  - policy-controller-config.yaml
   - nginx-gateway-fabric.yaml
   - access.yaml
   - home-services.yaml
