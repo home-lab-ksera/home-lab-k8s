@@ -30,14 +30,15 @@ spec:
               cpu: 200m
               memory: 256Mi
   ignoreDifferences:
+    # policy-controller が webhooks（caBundle・rules・path など）を書き込むので、丸ごと無視する。
     - group: admissionregistration.k8s.io
       kind: MutatingWebhookConfiguration
       jsonPointers:
-        - /webhooks/0/clientConfig/caBundle
+        - /webhooks
     - group: admissionregistration.k8s.io
       kind: ValidatingWebhookConfiguration
       jsonPointers:
-        - /webhooks/0/clientConfig/caBundle
+        - /webhooks
   destination:
     server: https://kubernetes.default.svc
     namespace: policy-controller
