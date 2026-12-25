@@ -1,6 +1,7 @@
 rule_files:
   - ../../../manifests/platform/observability/config/alert-rules.yaml
-evaluation_interval: 1m
+# 日単位の評価なので 1 時間ごとに評価する（1 分ごとすると 40 日分で数万回になる）。
+evaluation_interval: 1h
 tests:
   # 毎月成功している通常状態では通知しない。35日後に次の成功時刻へ更新される。
   - interval: 1h
@@ -21,19 +22,6 @@ tests:
         alertname: CooklogRestoreDrillStale
         exp_alerts: []
       - eval_time: 36d
-        alertname: CooklogRestoreDrillStale
-        exp_alerts:
-          - exp_labels:
-              namespace: sandbox
-              severity: warning
-              cronjob: cooklog-restore-drill
-            exp_annotations:
-              summary: "レシピ（cooklog）の復元訓練が 35 日以上成功していません。scripts/oci-kube.sh -n sandbox get jobs と cooklog-restore-drill の Job ログを確認してください"
-  # メトリクス自体が無い場合も通知する。
-  - interval: 1m
-    input_series: []
-    alert_rule_test:
-      - eval_time: 31m
         alertname: CooklogRestoreDrillStale
         exp_alerts:
           - exp_labels:

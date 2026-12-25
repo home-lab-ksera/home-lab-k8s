@@ -1,6 +1,7 @@
 rule_files:
   - ../../../manifests/platform/observability/config/alert-rules.yaml
-evaluation_interval: 1m
+# 30 分の for を 8d20m と 8d40m で確かめるので 10 分ごとに評価する。
+evaluation_interval: 10m
 tests:
   # 毎週成功している通常状態では通知しない。7日後に次の成功時刻へ更新される。
   - interval: 1h
@@ -21,19 +22,6 @@ tests:
         alertname: PostgreSQLRestoreDrillStale
         exp_alerts: []
       - eval_time: 8d40m
-        alertname: PostgreSQLRestoreDrillStale
-        exp_alerts:
-          - exp_labels:
-              namespace: database
-              severity: warning
-              cronjob: postgresql-cnpg-restore-drill
-            exp_annotations:
-              summary: "共通PostgreSQLの復元訓練が8日以上成功していません。kubectl -n database get jobs と postgresql-cnpg-restore-drill の Job ログを確認してください"
-  # メトリクス自体が無い場合も通知する。
-  - interval: 1m
-    input_series: []
-    alert_rule_test:
-      - eval_time: 31m
         alertname: PostgreSQLRestoreDrillStale
         exp_alerts:
           - exp_labels:

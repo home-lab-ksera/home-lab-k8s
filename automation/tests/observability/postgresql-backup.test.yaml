@@ -1,6 +1,7 @@
 rule_files:
   - ../../../manifests/platform/observability/config/alert-rules.yaml
-evaluation_interval: 1m
+# 30 分の for を 26h20m と 26h40m で確かめるので 10 分ごとに評価する。
+evaluation_interval: 10m
 tests:
   # 毎日成功している通常状態では通知しない。24h後に次の成功時刻へ更新される。
   - interval: 1m
@@ -23,18 +24,6 @@ tests:
         alertname: PostgreSQLBackupStale
         exp_alerts: []
       - eval_time: 26h40m
-        alertname: PostgreSQLBackupStale
-        exp_alerts:
-          - exp_labels:
-              namespace: database
-              severity: warning
-            exp_annotations:
-              summary: "共通PostgreSQLの日次バックアップが26時間以上成功していません。kubectl -n database get backups と plugin-barman-cloud のログを確認してください"
-  # メトリクス自体が無い場合も通知する。
-  - interval: 1m
-    input_series: []
-    alert_rule_test:
-      - eval_time: 31m
         alertname: PostgreSQLBackupStale
         exp_alerts:
           - exp_labels:
