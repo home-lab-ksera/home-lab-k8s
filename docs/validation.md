@@ -84,6 +84,10 @@ python3 -m unittest discover -s automation/tests/setup -v
 promtool test rules automation/tests/observability/*.test.yaml
 ```
 
+`promtool test rules` は `evaluation_interval` ごとに、いちばん長い `eval_time` までルールを評価します。
+日単位の `eval_time`（例: 34d）を持つテストを `evaluation_interval: 1m` にすると 1 ファイルで数万回になり、validate が数分かかります。
+長期のテストは `evaluation_interval` を 1h や 10m にし、1 分ごとの評価が要るテスト（absent の 31 分など）は別のファイルに分けます。
+
 ## GitHub Actions
 
 | workflow | 起動 | 内容 |
