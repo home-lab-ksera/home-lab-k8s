@@ -118,7 +118,7 @@ control-plane の requests が埋まると、次の drain で Pod が載らな�
 
 [descheduler](../manifests/bootstrap/applications/infrastructure/descheduler.yaml)（CronJob、毎日 14:00）が、requests の割合を見て戻します。
 
-- control-plane の CPU かメモリの requests が 70% を超え、worker が両方 50% 未満なら、control-plane の Pod を追い出す。scheduler が空いている worker に置き直す
+- control-plane の CPU かメモリの requests が 70% を超え、worker が CPU 50%・メモリ 60% 未満なら、control-plane の Pod を追い出す。scheduler が空いている worker に置き直す
 - 追い出すのは、移った先に載れる Pod だけ（local-path の PV を持つ Pod は動かない）。DaemonSet、static Pod、system-critical の Pod は対象外
 - replica 1 のサービス（api-hub、RustFS、Harbor など）は、追い出されると数十秒止まる
 

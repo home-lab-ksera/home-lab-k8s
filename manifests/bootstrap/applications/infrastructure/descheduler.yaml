@@ -44,9 +44,10 @@ spec:
                 - name: LowNodeUtilization
                   args:
                     # requests が全項目でこれ未満のノードを「空いている」とみなす。
+                    # worker は PostgreSQL や RustFS などの常駐分でメモリ requests が 50% を超えるため、メモリは 60% にする。
                     thresholds:
                       cpu: 50
-                      memory: 50
+                      memory: 60
                     # どれかがこれを超えるノードから、空いているノードへ追い出す。
                     targetThresholds:
                       cpu: 70
