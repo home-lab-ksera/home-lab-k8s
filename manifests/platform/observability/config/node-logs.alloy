@@ -19,7 +19,9 @@ loki.relabel "journal" {
 
 loki.source.journal "node" {
   // 起動時に読むのは直近 1 時間。それより古い分は Loki の保持（7 日）で消える。
+  // path を空にすると systemd の既定の探索になるが、コンテナ内ではエントリを読めないため明示する。
   max_age       = "1h"
+  path          = "/var/log/journal"
   labels        = { job = "journal", cluster = sys.env("CLUSTER_NAME"), node = sys.env("NODE_NAME") }
   relabel_rules = loki.relabel.journal.rules
   forward_to    = [loki.process.retention.receiver]
