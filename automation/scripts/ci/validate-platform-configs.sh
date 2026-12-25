@@ -47,10 +47,20 @@ if grep 'failed to evaluate config' <<<"$node_log"; then
 fi
 alertmanager=(docker run --rm --entrypoint amtool -v "$CONFIG_DIR:/config:ro" "$(workload_image alertmanager)")
 "${alertmanager[@]}" check-config /config/alertmanager.yaml
-# 通知の経路: warning は朝のまとめ、critical は即時、Watchdog はデッドマンスイッチ。
-for case in 'severity=warning slack-digest' 'severity=critical slack' 'alertname=Watchdog heartbeat' 'foo=bar discard'; do
-  read -r labels want <<<"$case"
-  "${alertmanager[@]}" config routes test --config.file=/config/alertmanager.yaml --verify.receivers="$want" "$labels" >/dev/null
-done
+# 通知の経路: warning は朝のまとめ、critical と失敗系（CronJobFailed・PodNotReady）は即時、Watchdog はデッドマンスイッチ。
+# 最後の語が期待する receiver、それより前がラベル（amtool には 1 つずつ渡す）。
+while read -r -a parts; do
+  [[ ${#parts[@]} -ge 2 ]] || continue
+  want="${parts[-1]}"
+  labels=("${parts[@]:0:${#parts[@]}-1}")
+  "${alertmanager[@]}" config routes test --config.file=/config/alertmanager.yaml --verify.receivers="$want" "${labels[@]}" >/dev/null
+done <<'CASES'
+severity=warning slack-digest
+severity=critical slack
+alertname=KubernetesCronJobFailed severity=warning slack
+alertname=KubernetesPodNotReady severity=warning slack
+alertname=Watchdog heartbeat
+foo=bar discard
+CASES
 docker run --rm --entrypoint renovate-config-validator -v "$ROOT_DIR:/repo:ro" "$RENOVATE_IMAGE" \
   --strict /repo/renovate.json /repo/.github/renovate/app.json

@@ -408,6 +408,23 @@ groups:
           severity: warning
         annotations:
           summary: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} の必要 replica が不足しています"
+      # Pod が作られない（PodSecurity や admission で拒否、スケジュール不能）場合も desired と ready がずれる。
+      - alert: KubernetesDaemonSetUnavailable
+        expr: >-
+          kube_daemonset_status_desired_number_scheduled > kube_daemonset_status_number_ready
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "DaemonSet {{ $labels.namespace }}/{{ $labels.daemonset }} の Ready な Pod が不足しています"
+      - alert: KubernetesStatefulSetUnavailable
+        expr: >-
+          kube_statefulset_replicas > kube_statefulset_status_replicas_ready
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "StatefulSet {{ $labels.namespace }}/{{ $labels.statefulset }} の Ready な Pod が不足しています"
       - alert: KubernetesPVCNotBound
         expr: >-
           kube_persistentvolumeclaim_status_phase{phase=~"Pending|Lost"} == 1
@@ -432,6 +449,17 @@ groups:
           severity: warning
         annotations:
           summary: "Application {{ $labels.application }} が異常状態です"
+      # 健康状態が Progressing のまま止まった Application を拾う（Pod が作られないリソースなど、
+      # ワークロードごとのアラートで見えないものを含む）。CronJob の実行中は Progressing になるため、
+      # activeDeadlineSeconds（最長 2 時間）より長い 3 時間で判定する。
+      - alert: ArgoCDApplicationProgressing
+        expr: >-
+          kube_argocd_application_health_status{status="Progressing"} == 1
+        for: 3h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Application {{ $labels.application }} が 3 時間 Progressing のままです"
       - alert: ExternalSecretNotReady
         expr: >-
           kube_externalsecret_status_condition{type="Ready"} == 0

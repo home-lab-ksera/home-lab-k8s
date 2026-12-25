@@ -16,6 +16,10 @@ route:
       repeat_interval: 1m
     - receiver: slack
       matchers: [severity="critical"]
+    # バッチや Pod の失敗は、朝のまとめの前に解消して届かなくなることがある（Job の Pod が消えると
+    # PodNotReady も消える）。取りこぼさないよう、まとめを待たずに即時に送る。
+    - receiver: slack
+      matchers: [alertname=~"KubernetesCronJobFailed|KubernetesPodNotReady"]
     # warning は、毎朝 09:00〜09:30 の間にだけ、発火中のものを 1 通にまとめて送る。
     # 窓の外で発火したものは翌朝に届く。23 時間は、翌朝の窓の最初の評価で送るため（24 時間だと窓の後ろへずれうる）。
     - receiver: slack-digest

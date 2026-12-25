@@ -1,0 +1,63 @@
+rule_files:
+- ../../../manifests/platform/observability/config/alert-rules.yaml
+evaluation_interval: 1m
+tests:
+- name: DaemonSet と StatefulSet の Ready 不足
+  interval: 1m
+  input_series:
+  - series: kube_daemonset_status_desired_number_scheduled{namespace="node-logs",daemonset="alloy-node"}
+    values: 2+0x20
+  - series: kube_daemonset_status_number_ready{namespace="node-logs",daemonset="alloy-node"}
+    values: 0+0x20
+  - series: kube_daemonset_status_desired_number_scheduled{namespace="node-logs",daemonset="healthy"}
+    values: 2+0x20
+  - series: kube_daemonset_status_number_ready{namespace="node-logs",daemonset="healthy"}
+    values: 2+0x20
+  - series: kube_statefulset_replicas{namespace="database",statefulset="db"}
+    values: 2+0x20
+  - series: kube_statefulset_status_replicas_ready{namespace="database",statefulset="db"}
+    values: 1+0x20
+  alert_rule_test:
+  - eval_time: 9m
+    alertname: KubernetesDaemonSetUnavailable
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: KubernetesDaemonSetUnavailable
+    exp_alerts:
+    - exp_labels:
+        namespace: node-logs
+        daemonset: alloy-node
+        severity: warning
+      exp_annotations:
+        summary: "DaemonSet node-logs/alloy-node の Ready な Pod が不足しています"
+  - eval_time: 10m
+    alertname: KubernetesStatefulSetUnavailable
+    exp_alerts:
+    - exp_labels:
+        namespace: database
+        statefulset: db
+        severity: warning
+      exp_annotations:
+        summary: "StatefulSet database/db の Ready な Pod が不足しています"
+- name: ArgoCD Application が長時間 Progressing のまま
+  interval: 1m
+  input_series:
+  # observability は 200 分、hitomi（CronJob の実行中）は 60 分で終わる。
+  - series: kube_argocd_application_health_status{namespace="argocd",application="observability",status="Progressing"}
+    values: 1+0x200
+  - series: kube_argocd_application_health_status{namespace="argocd",application="hitomi",status="Progressing"}
+    values: 1+0x60
+  alert_rule_test:
+  - eval_time: 2h
+    alertname: ArgoCDApplicationProgressing
+    exp_alerts: []
+  - eval_time: 3h
+    alertname: ArgoCDApplicationProgressing
+    exp_alerts:
+    - exp_labels:
+        namespace: argocd
+        application: observability
+        status: Progressing
+        severity: warning
+      exp_annotations:
+        summary: "Application observability が 3 時間 Progressing のままです"
