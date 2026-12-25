@@ -258,7 +258,9 @@ jobs:
 
     - name: Generate SBOM with Trivy
       run: |
+        # 出力先は runner の $RUNNER_TEMP なので、コンテナにも同じパスでマウントする。
         docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro \
+          -v "$RUNNER_TEMP:$RUNNER_TEMP" \
           aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
           image --format cyclonedx --output "$RUNNER_TEMP/sbom.cdx.json" --no-progress \
           "$IMAGE_NAME:ci"
