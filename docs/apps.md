@@ -155,7 +155,7 @@ kubectl -n sandbox logs -f job/<作った Job の名前>
 | Job `portfolio-migration` | PreSync hook。`--migrate` |
 
 - DB は `portfolio` です。銘柄・売買・現金の入出金・定期購入・日次の資産スナップショットを持ちます。
-- 株式は Yahoo Finance（`query1.finance.yahoo.com`）、投資信託は三菱UFJアセットマネジメント（`www.am.mufg.jp`）の公式チャートデータと楽天投信投資顧問（`www.rakuten-toushin.co.jp`）の基準価額 CSV から取ります。どちらも HTTPS の 443 です（`allow-portfolio-https`）。
+- 株式は Yahoo Finance（`query1.finance.yahoo.com`）、投資信託は三菱UFJアセットマネジメント（`www.am.mufg.jp`）の公式チャートデータと楽天投信投資顧問（`www.rakuten-toushin.co.jp`）の基準価額 CSV から取ります。どちらも HTTPS の 443 です（`allow-portfolio-domains`）。
 - 画面は dashboard の「資産」（`/portfolio`）で、Gateway が `dashboard.internal.qroksera.com/portfolio/api/` を portfolio の `/api/` に書き換えて転送します（HTTPRoute `portfolio-dashboard`）。
 - 資産額は円建てで `portfolio_snapshots` に記録し、ドル建てはその日の USDJPY で換算して返します。
 - 取得先の応答の形が変わった、または 1 銘柄でも取得に失敗すると、バッチの Job が終了コード 1 で失敗し、`KubernetesCronJobFailed` が通知します。
