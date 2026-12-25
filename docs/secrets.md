@@ -26,7 +26,7 @@ flowchart LR
 | | `image-updater-git`、`image-updater-harbor`（argocd） | `image_updater.git_ssh_private_key`、`harbor.image_updater_username` / `_password` |
 | `harbor/` | `harbor-admin-secret`（harbor） | `harbor.admin_password` |
 | | `harbor-internal-secret`（harbor） | `harbor.core_secret` ほか（下記） |
-| | `harbor-registry`（sandbox、argocd、default） | `harbor-pull-username` / `harbor-pull-password`（pull 専用 robot `robot$sandbox+pull`） |
+| | `harbor-registry`（sandbox、argocd） | `harbor-pull-username` / `harbor-pull-password`（pull 専用 robot `robot$sandbox+pull`） |
 | `networking/` | `cloudflare-api-token`（cert-manager） | `dns-01` |
 | | `operator-oauth`（tailscale） | `tailscale.client_id` / `client_secret` |
 | `app-runtime/` | `slack`、`cooklog-slack`（sandbox） | `slack`、`cooklog-slack-app-token` |
