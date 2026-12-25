@@ -9,4 +9,4 @@ images:
   - name: harbor.internal.qroksera.com/sandbox/rsshub-private
     newTag: latest
     newName: harbor.internal.qroksera.com/sandbox/rsshub-private
-    digest: sha256:5a25a0836e6f76e6ae4fd106e40a6b749f75e573c7c76d8ba8cae600b73562fa
+    digest: sha256:f715eb76c41f0ec0569c688e1482e55d733bbe4d36067b0bf77c86478affe70d
