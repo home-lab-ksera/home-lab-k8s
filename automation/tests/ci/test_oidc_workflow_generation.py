@@ -224,18 +224,46 @@ class PublishHarborWorkflowTests(unittest.TestCase):
         steps = {step["name"]: step for step in job["steps"]}
         for name in ("Check required secrets are available",
                      "Connect to Tailscale with GitHub OIDC",
-                     "Log in to Harbor", "Push and verify versioned image",
-                     "Check publication is still the default branch head"):
+                     "Log in to Harbor", "Push and verify versioned image"):
             self.assertEqual(steps[name]["if"], "env.PUBLISH == 'true'")
+        # arm64 を作るときは finalize が署名・添付・latest の付け替えを行う。
+        self.assertEqual(steps["Check publication is still the default branch head"]["if"],
+                         "env.PUBLISH == 'true' && env.ARM64 != 'true'")
+        self.assertTrue(steps["Promote current build to latest"]["if"].startswith(
+            "env.PUBLISH == 'true' && env.ARM64 != 'true' && "))
+        self.assertEqual(steps["Upload SBOM for finalize"]["if"],
+                         "env.PUBLISH == 'true' && env.ARM64 == 'true'")
         tailscale = steps["Connect to Tailscale with GitHub OIDC"]
         self.assertRegex(tailscale["uses"], r"tailscale/github-action@[a-f0-9]{40}$")
         self.assertIn("head.sha === context.sha",
                       steps["Check publication is still the default branch head"]["with"]["script"])
         self.assertIn("steps.publication.outputs.result == 'true'",
                       steps["Promote current build to latest"]["if"])
+
+        # finalize は arm64 を作るときだけ、既定ブランチへの push で動く。
+        finalize = data["jobs"]["finalize"]
+        self.assertEqual(finalize["permissions"]["id-token"], "write")
+        self.assertIn("github.event_name == 'push'", finalize["if"])
+        self.assertIn("format('refs/heads/{0}', github.event.repository.default_branch)",
+                      finalize["if"])
+        self.assertIn("contains(inputs.platforms, 'linux/arm64')", finalize["if"])
+        finalize_steps = {step["name"]: step for step in finalize["steps"]}
+        finalize_tailscale = finalize_steps["Connect to Tailscale with GitHub OIDC"]
+        self.assertRegex(finalize_tailscale["uses"], r"tailscale/github-action@[a-f0-9]{40}$")
+        self.assertIn("head.sha === context.sha",
+                      finalize_steps["Check publication is still the default branch head"]["with"]["script"])
+        self.assertIn("steps.publication.outputs.result == 'true'",
+                      finalize_steps["Promote current build to latest"]["if"])
+        # SBOM は publish が上げた artifact を finalize が受け取る。
+        self.assertEqual(steps["Upload SBOM for finalize"]["with"]["name"],
+                         finalize_steps["Download SBOM"]["with"]["name"])
+        # 署名と SBOM の添付は、manifest list を作った finalize の digest に対して行う。
+        for name in ("Sign image with cosign", "Attest SBOM with cosign"):
+            self.assertEqual(finalize_steps[name]["env"]["DIGEST"],
+                             "${{ steps.publish.outputs.digest }}")
         # 外部入力はコマンドへ直接展開せず、環境変数で渡す。
         self.assertNotIn("${{ inputs.smoke_command }}", steps["Smoke test image"]["run"])
-        for step in job["steps"]:
+        for step in job["steps"] + finalize["steps"]:
             if "run" in step:
                 subprocess.run(["bash", "-n"], input=step["run"], text=True, check=True)
         lint = subprocess.run(["actionlint", "-shellcheck=", "-pyflakes=", str(path)],

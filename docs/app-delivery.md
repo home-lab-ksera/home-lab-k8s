@@ -43,7 +43,7 @@ push からの所要時間は、CI の時間に加えて、Image Updater の確�
 6. 公開した digest に cosign で keyless 署名し、SBOM を attestation として付けます（下の「イメージの署名と検証」）。
 
 `platforms` に `linux/arm64` を含めると、別の job（`build-arm64`）が arm64 を build して `<タグ>-arm64` に push し、digest を確かめます。
-publish の job は amd64 を `<タグ>-amd64` に push して確かめてから、2 つを 1 つの manifest list（`<タグ>`）にまとめます。smoke と Trivy は amd64 だけです。
+publish の job は `build-arm64` を待たずに並行して動き、amd64 を `<タグ>-amd64` に push して確かめます。両方が終わると `finalize` の job が 2 つを 1 つの manifest list（`<タグ>`）にまとめ、署名・SBOM の添付・`latest` の付け替えをします。smoke と Trivy は amd64 だけです。
 
 ### イメージの署名と検証
 
