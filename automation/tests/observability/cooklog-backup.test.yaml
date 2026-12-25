@@ -1,6 +1,7 @@
 rule_files:
   - ../../../manifests/platform/observability/config/alert-rules.yaml
-evaluation_interval: 1m
+# 日単位の評価なので 1 時間ごとに評価する（1 分ごとすると 34 日分で数万回になる）。
+evaluation_interval: 1h
 tests:
   # 作ったばかりで成功の記録が無くても、作成から 33 日までは通知しない。
   - interval: 1h
