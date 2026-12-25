@@ -150,12 +150,13 @@ Notifications のトピック `always-free-notifications` に送ります。通�
 
 | 分類 | アラート | 条件の概要 |
 |---|---|---|
-| クラスタ | `KubernetesNodeNotReady`、`KubernetesPodNotReady`、`KubernetesPodRestarting`、`KubernetesDeploymentUnavailable` | NotReady、15 分間に 3 回以上の再起動、replica 不足 |
-| | `KubernetesCronJobFailed` | 直近 6 時間に始まった Job が失敗 |
+| クラスタ | `KubernetesNodeNotReady`、`KubernetesPodNotReady`、`KubernetesPodRestarting` | NotReady、15 分間に 3 回以上の再起動 |
+| | `KubernetesDeploymentUnavailable`、`KubernetesDaemonSetUnavailable`、`KubernetesStatefulSetUnavailable` | Deployment・DaemonSet・StatefulSet の必要 replica / Pod が足りない（10 分。Pod が作られない admission 拒否も含む） |
+| | `KubernetesCronJobFailed` | 直近 6 時間に始まった Job が失敗（即時通知） |
 | | `KubernetesPVCNotBound`、`KubernetesVolumeSpaceLow` / `Critical` | PVC が Pending、空き 20% / 10% 未満 |
 | | `KubernetesNodeDiskSpaceLow` / `Critical`、`KubernetesNodeDiskMetricsUnavailable` | ノードのルートディスクの空き、計測の欠損 |
 | | `KubernetesNodeDiskFillingUp`、`HostDiskFillingUp` | 空きが 4 割を切っていて、3 日の減り方のままだと 14 日以内に埋まる（6 時間続く） |
-| GitOps・基盤 | `ArgoCDApplicationOutOfSync`、`ArgoCDApplicationUnhealthy` | 15 分 / 10 分続く |
+| GitOps・基盤 | `ArgoCDApplicationOutOfSync`、`ArgoCDApplicationUnhealthy`、`ArgoCDApplicationProgressing` | 15 分 / 10 分 / 3 時間続く（Progressing は CronJob の実行中と区別するため長め） |
 | | `ExternalSecretNotReady`、`GatewayNotProgrammed`、`HTTPRouteNotReady`、`CertificateNotReady` | Ready・Programmed・Accepted・ResolvedRefs でない |
 | | `CiliumAgentUnavailable`、`CiliumOperatorUnavailable` | Cilium の agent・operator の停止 |
 | | `NetworkPolicyDrops` | NetworkPolicy で拒否された通信が 15 分続く（許可の不足か想定外の通信。相手は Hubble で見る） |
@@ -182,7 +183,8 @@ HTTPRoute の状態は kube-state-metrics のカスタムリソースのメト�
 - **Slack（critical）**: Alertmanager が `severity=critical` のアラートを、発火と復旧の両方とも即時に送ります。集約の待ちは 30 秒、未復旧の再通知は 4 時間ごとです
   （[alertmanager.yaml](../manifests/platform/observability/config/alertmanager.yaml)）。Webhook は Secret `alertmanager-slack` です。
 - **Slack（warning、毎朝のまとめ）**: warning は、毎朝 09:00〜09:30 JST の窓の中でだけ、その時点で発火中のものを 1 通にまとめて送ります（`slack-digest`）。
-  窓の外で発火して朝までに直ったものは届きません。7 日の様子は Grafana の「06 振り返り（7 日）」で見ます。
+  窓の外で発火して朝までに直ったものは届きません。ただし `KubernetesCronJobFailed` と `KubernetesPodNotReady` は、
+  夜間に起きてまとめの前に解消することがあるため、まとめを待たずに即時で送ります（発火と復旧）。7 日の様子は Grafana の「06 振り返り（7 日）」で見ます。
 - **デッドマンスイッチ**: 常に発火している `Watchdog` を、Alertmanager が 1 分ごとに healthchecks.io へ送ります（Secret `alertmanager-heartbeat`）。
   クラスタ、ホスト、回線、vmalert、Alertmanager のどれが止まっても送信が途絶え、healthchecks.io がクラスタの外から通知します。
   healthchecks.io 側の設定（Period 5 分 / Grace 5 分、通知先）は Git にありません。
