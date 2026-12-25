@@ -4,7 +4,7 @@ apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: alloy-node
-  namespace: observability
+  namespace: node-logs
 spec:
   revisionHistoryLimit: 3
   selector:

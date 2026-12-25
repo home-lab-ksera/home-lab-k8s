@@ -89,6 +89,7 @@ Loki に送ります（自宅は [config.alloy](../manifests/platform/observabil
 
 ノードの journald と API サーバーの監査ログは、DaemonSet の `alloy-node`（[node-logs.alloy](../manifests/platform/observability/config/node-logs.alloy)）が各ノードのファイルから直接集めます。
 自宅と OCI のノードで動き、`cluster` は自宅が `home-lab`、OCI が `oci-k3s` です。
+hostPath でノードのファイルを読むため、`node-logs` namespace（enforce: privileged）に置きます。
 
 ```logql
 {job="journal", cluster="home-lab", node="k8s-control-plane"}

@@ -118,6 +118,19 @@ metadata:
     pod-security.kubernetes.io/warn: restricted
     pod-security.kubernetes.io/warn-version: latest
 ---
+# ノードのファイルを hostPath で読む alloy-node だけを置く。hostPath は baseline で許されないため privileged を強制する。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: node-logs
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/audit-version: latest
+    pod-security.kubernetes.io/warn: baseline
+    pod-security.kubernetes.io/warn-version: latest
+---
 apiVersion: v1
 kind: Namespace
 metadata:

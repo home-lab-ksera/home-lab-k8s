@@ -66,7 +66,7 @@ Internet に公開している経路はありません。利用者は LAN また
 |---|---|---|
 | `argocd` | ArgoCD、Image Updater | baseline |
 | `cert-manager` / `external-secrets-system` | 証明書、Secret 同期 | baseline |
-| `nginx-gateway` / `metallb-system` / `tailscale` / `kube-system` | Gateway、LB、subnet router と Split DNS、システム | privileged |
+| `nginx-gateway` / `metallb-system` / `tailscale` / `kube-system` / `node-logs` | Gateway、LB、subnet router と Split DNS、システム、ノードの journald を読む `alloy-node` | privileged |
 | `nfs-storage` / `local-path-storage` | ストレージ provisioner | baseline（local-path は定義なし） |
 | `harbor` / `rustfs` / `database` / `observability` | 基盤サービス | baseline |
 | `cnpg-system` | CloudNativePG の operator と Barman Cloud Plugin（PostgreSQL の管理） | baseline |

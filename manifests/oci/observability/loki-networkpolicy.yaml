@@ -18,7 +18,10 @@ spec:
     - podSelector:
         matchLabels:
           app.kubernetes.io/name: alloy
-    - podSelector:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: node-logs
+      podSelector:
         matchLabels:
           app.kubernetes.io/name: alloy-node
     - namespaceSelector:

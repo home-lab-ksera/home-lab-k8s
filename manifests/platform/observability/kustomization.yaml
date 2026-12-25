@@ -15,6 +15,6 @@ configMapGenerator:
     files:
       - config.alloy=config/config.alloy
   - name: node-logs-config
-    namespace: observability
+    namespace: node-logs
     files:
       - node-logs.alloy=config/node-logs.alloy
