@@ -48,7 +48,7 @@ Tailscale operator の proxy（egress と、tailnet に出した Service）と G
 
 ## 作り直す
 
-1. OCI のリソースは `ksera524/oci-always-free`（Git 管理外）が作ります。
+1. OCI のリソースは `oci-always-free`（作業 PC のローカル、Git 管理外）が作ります。
 2. A1 を tailnet に参加させます。認証キーは管理画面で `tag:oci-k8s`・**Pre-approved** で作り、各ノードで `tailscale up --auth-key=... --advertise-tags=tag:oci-k8s --hostname=oci-k8s-<n> --accept-routes --accept-dns` を実行します。
 3. 作業 PC から次を順に実行します（どれも何度実行してもよい）。
    ```bash

@@ -141,7 +141,7 @@ kubectl -n database logs postgresql-cnpg-1 -c plugin-barman-cloud --tail=20
 - 毎月 1 日 05:10 JST の CronJob [cooklog-restore-drill](../manifests/oci/platform/cooklog-backup/restore-drill.yaml) が、最新の dump を OCI の Object Storage から取り出して Pod 内の使い捨て PostgreSQL に戻し、表ごとの行数が dump と一致するか確かめます（[スクリプト](../manifests/oci/platform/cooklog-backup/restore-drill.sh)）。本番の DB には接続しません。失敗は `KubernetesCronJobFailed`、35 日間成功していなければ `CooklogRestoreDrillStale` が通知します
 - 読み取り権限は、OCI のポリシー `cooklog-backup` にそのバケットのオブジェクトの読み取り（`read objects`）を足しています（[OCI のクラスタ](oci.md#リポジトリの外にある設定)）
 
-戻すときは、管理者の権限（`ksera524/oci-always-free` の `oci_rest.py` か OCI の画面）で dump を取り出し、`pg_restore --clean --if-exists -d cooklog` で入れます。
+戻すときは、管理者の権限（作業 PC のローカルの `oci-always-free` にある `oci_rest.py` か OCI の画面）で dump を取り出し、`pg_restore --clean --if-exists -d cooklog` で入れます。
 
 ## 復元訓練
 
