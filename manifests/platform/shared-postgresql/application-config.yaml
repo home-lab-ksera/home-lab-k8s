@@ -4,6 +4,7 @@ metadata:
   name: application-postgresql
   namespace: sandbox
 data:
-  PGHOST: postgresql.database.svc
+  # sandbox のアプリは PgBouncer（Pooler）を通す（docs/postgresql.md）。
+  PGHOST: postgresql-pooler.database.svc
   PGUSER: app
   PGSSLROOTCERT: /etc/postgresql/ca.crt

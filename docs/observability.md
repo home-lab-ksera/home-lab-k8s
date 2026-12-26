@@ -109,7 +109,9 @@ Kubernetes のイベント（Warning など）も、Alloy の `loki.source.kuber
 - **node-problem-detector**: `KernelDeadlock` と `ReadonlyFilesystem` の Node condition を付けます。True になると
   `KubernetesNodeFilesystemReadOnly`（critical）か `KubernetesNodeKernelDeadlock`（warning）が通知します。
 - **kube-bench**: 日曜 03:00 に control-plane で CIS ベンチマークを実行し、FAIL が 1 件以上なら Job が失敗します（`KubernetesCronJobFailed`）。
-  レポートは `{namespace="kube-system", pod=~"kube-bench-.*"}` で見ます。FAIL のうち、kubeadm の構成上許容するものは確認してから対処します。
+  レポートは `{namespace="kube-system", pod=~"kube-bench-.*"}` で見ます。
+  kubeadm の既定と廃止された項目（1.1.12・1.2.6・1.2.16・1.2.19・1.2.21・1.3.2・1.4.1・4.2.6）は CronJob の `--skip` で除外しています。
+  新しい FAIL が出たときだけ通知します。
 
 ノードの journald と API サーバーの監査ログは、DaemonSet の `alloy-node`（[node-logs.alloy](../manifests/platform/observability/config/node-logs.alloy)）が各ノードのファイルから直接集めます。
 自宅と OCI のノードで動き、`cluster` は自宅が `home-lab`、OCI が `oci-k3s` です。
