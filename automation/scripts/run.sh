@@ -4,7 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUTOMATION_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-RUN_LOG="$AUTOMATION_DIR/run.log"
+RUN_LOG="${K8S_RUN_LOG:-$AUTOMATION_DIR/run.log}"
 
 # shellcheck source=automation/scripts/common.sh
 source "$SCRIPT_DIR/common.sh"

@@ -7,7 +7,9 @@ After=network-online.target libvirtd.service nfs-server.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/lib/k8s-auto-reboot/auto-reboot.sh --after-boot
+# 失敗しても手元の clone で続ける（ネットワークや GitHub に届かないとき）。
+ExecStartPre=-/opt/home-lab-k8s-auto/automation/host-setup/sync-host-auto.sh
+ExecStart=/opt/home-lab-k8s-auto/automation/scripts/host/auto-reboot.sh --after-boot
 TimeoutStartSec=40min
 
 [Install]

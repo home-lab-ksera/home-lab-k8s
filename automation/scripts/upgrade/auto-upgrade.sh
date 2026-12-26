@@ -166,9 +166,10 @@ rm -f "$gate_notice_file"
 
 notify "${server_version} -> ${desired} を開始します。API サーバーと worker の Pod が一時的に止まります"
 started_at="$(date +%s)"
-if NON_INTERACTIVE=true "$UPGRADE_AUTOMATION_DIR/scripts/run.sh" upgrade-safe; then
+run_log="${XDG_STATE_HOME:-$HOME/.local/state}/k8s-auto-upgrade/run.log"
+if NON_INTERACTIVE=true K8S_RUN_LOG="$run_log" "$UPGRADE_AUTOMATION_DIR/scripts/run.sh" upgrade-safe; then
   elapsed=$(( ($(date +%s) - started_at) / 60 ))
   notify "${server_version} -> ${desired} が完了しました（${elapsed} 分）。URL、Harbor の pull、DB を使うアプリを確かめてください"
 else
-  stop_with_failure "${server_version} -> ${desired} の upgrade-safe が失敗しました。ログ: journalctl -u k8s-auto-upgrade、automation/run.log"
+  stop_with_failure "${server_version} -> ${desired} の upgrade-safe が失敗しました。ログ: journalctl -u k8s-auto-upgrade、${run_log}"
 fi
