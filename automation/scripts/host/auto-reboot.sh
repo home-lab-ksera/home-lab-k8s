@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ホストの再起動が要るとき（unattended-upgrades が /var/run/reboot-required を置いたとき）に、決めた時間に再起動する。
-# ホストの k8s-auto-reboot.timer から root で実行する。設置は automation/host-setup/install-auto-reboot.sh。
+# ホストの k8s-auto-reboot.timer から root で実行する。設置は automation/host-setup/install-host-auto.sh。
+# スクリプトは root 所有の clone（/opt/home-lab-k8s-auto）にあり、timer のたびに sync-host-auto.sh が main に合わせる。
 #
 #   auto-reboot.sh             再起動が要り、止めてよい状態なら、通知して再起動する
 #   auto-reboot.sh --dry-run   判定だけ表示する（通知も再起動もしない）
@@ -11,14 +12,13 @@
 # それでも再起動できなければ HostRebootRequired（7 日）が知らせる。
 set -euo pipefail
 
-ENV_FILE="${K8S_AUTO_REBOOT_ENV:-/etc/k8s-auto-reboot.env}"
-if [[ -f "$ENV_FILE" ]]; then
-  # shellcheck source=/dev/null
-  source "$ENV_FILE"
-fi
 RUN_USER="${RUN_USER:-ksera}"
-REPO_DIR="${REPO_DIR:-/home/${RUN_USER}/home-lab-k8s-auto}"
-SLACK_WEBHOOK_URL="${SLACK_WEBHOOK_URL:-}"
+SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
+REPO_DIR="${REPO_DIR:-$(cd "$SCRIPT_DIR/../../.." && pwd)}"
+# shellcheck source=automation/scripts/common.sh
+source "$REPO_DIR/automation/scripts/common.sh"
+# 通知先は auto-upgrade と同じ settings.toml（[auto_upgrade] slack_webhook_url）。
+SLACK_WEBHOOK_URL="${SLACK_WEBHOOK_URL:-$(get_config auto_upgrade slack_webhook_url "")}"
 REBOOT_REQUIRED_FILE="${REBOOT_REQUIRED_FILE:-/var/run/reboot-required}"
 STATE_DIR="${K8S_AUTO_REBOOT_STATE_DIR:-/var/lib/k8s-auto-reboot}"
 JOB_WAIT_SECONDS="${JOB_WAIT_SECONDS:-3600}"

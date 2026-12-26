@@ -136,7 +136,8 @@ flowchart LR
 
 ### 自動更新（ホスト）
 
-[auto-upgrade.sh](../automation/scripts/upgrade/auto-upgrade.sh) が日曜 09:15〜12:15 の毎時に、自動更新専用の clone（`~/home-lab-k8s-auto`）を main に合わせてから判定します。
+[auto-upgrade.sh](../automation/scripts/upgrade/auto-upgrade.sh) が日曜 09:15〜12:15 の毎時に、root 所有の clone（`/opt/home-lab-k8s-auto`）を main に合わせてから判定します。
+この clone と systemd の unit は、timer が動くたびに [sync-host-auto.sh](../automation/host-setup/sync-host-auto.sh) が main に合わせるので、マージ後に設置し直す必要はありません。
 
 | 状態 | 動き |
 |---|---|
@@ -151,22 +152,23 @@ flowchart LR
 ```bash
 # ホストで
 journalctl -u k8s-auto-upgrade -n 200 --no-pager            # 直近の判定と実行のログ
-~/home-lab-k8s-auto/automation/scripts/upgrade/auto-upgrade.sh --dry-run   # 次に何をするか
+/opt/home-lab-k8s-auto/automation/scripts/upgrade/auto-upgrade.sh --dry-run   # 次に何をするか
 systemctl list-timers k8s-auto-upgrade.timer
 ```
 
-**停止したとき**: ログ（`journalctl` と `~/home-lab-k8s-auto/automation/run.log`）で止まった段階を確かめます。
+**停止したとき**: ログ（`journalctl` と `~/.local/state/k8s-auto-upgrade/run.log`）で止まった段階を確かめます。
 worker の途中で止まった場合、そのノードは cordon されたままです。直したら、手で `make upgrade-safe` を最後まで通すか、
 状態を戻してから `auto-upgrade.sh --clear-failure` で再開します。
 
-**設置**（1 回だけ。ホストで実行し、systemd への登録で sudo のパスワードを聞かれます）:
+**設置**（1 回だけ。ホストで実行し、sudo のパスワードを聞かれます。自動再起動の timer も一緒に入ります）:
 
 ```bash
 git clone https://github.com/home-lab-ksera/home-lab-k8s.git ~/home-lab-k8s-auto
-~/home-lab-k8s-auto/automation/host-setup/install-auto-upgrade.sh
+~/home-lab-k8s-auto/automation/host-setup/install-host-auto.sh
 ```
 
-設置スクリプトは `settings.toml` を作り（なければ）、dry-run の結果を表示してから timer を有効にします。
+設置スクリプトは `/opt/home-lab-k8s-auto` に root 所有の clone を作り、`settings.toml` を用意し（なければ）、
+timer と起動後の確認の service を有効にします。`~/home-lab-k8s-auto` は設置のときだけ使います（もう使いません）。
 止めるときは `sudo systemctl disable --now k8s-auto-upgrade.timer` です。
 
 ### 手で上げるとき

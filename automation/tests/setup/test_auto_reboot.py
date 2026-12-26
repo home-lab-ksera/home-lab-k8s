@@ -19,7 +19,7 @@ class AutoRebootTests(unittest.TestCase):
         self.bin.mkdir()
         self.trace = self.root / 'trace'
         self.trace.write_text('')
-        for command in ('bash', 'date', 'awk', 'sed', 'sort', 'tr', 'mkdir', 'rm', 'cat', 'grep', 'env'):
+        for command in ('bash', 'dirname', 'date', 'awk', 'sed', 'sort', 'tr', 'mkdir', 'rm', 'cat', 'grep', 'env'):
             source = shutil.which(command)
             self.assertIsNotNone(source, command)
             (self.bin / command).symlink_to(source)

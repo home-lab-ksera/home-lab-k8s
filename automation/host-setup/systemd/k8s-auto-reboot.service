@@ -1,5 +1,5 @@
-# install-auto-reboot.sh が /etc/systemd/system に置く。再起動には root が要るので root で動かす。
-# 実行するのは install 時に /usr/local/lib/k8s-auto-reboot へ写した root 所有のスクリプト。
+# sync-host-auto.sh が /etc/systemd/system に置く。再起動には root が要るので root で動かす。
+# 実行するのは root 所有の clone（/opt/home-lab-k8s-auto）のスクリプト。
 [Unit]
 Description=ホストの再起動が要るときに、Job の切れ目で再起動する
 Wants=network-online.target
@@ -7,6 +7,8 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/lib/k8s-auto-reboot/auto-reboot.sh
+# 失敗しても手元の clone で続ける（ネットワークや GitHub に届かないとき）。
+ExecStartPre=-/opt/home-lab-k8s-auto/automation/host-setup/sync-host-auto.sh
+ExecStart=/opt/home-lab-k8s-auto/automation/scripts/host/auto-reboot.sh
 # CronJob の Job を最大 1 時間待つ。
 TimeoutStartSec=90min

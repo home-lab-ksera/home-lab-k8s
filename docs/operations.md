@@ -99,17 +99,18 @@ unattended-upgrades がカーネルなどを入れて再起動が要るように
 ```bash
 # ホストで
 journalctl -u k8s-auto-reboot -u k8s-auto-reboot-check -n 100 --no-pager
-sudo /usr/local/lib/k8s-auto-reboot/auto-reboot.sh --dry-run    # 次に何をするか
+sudo /opt/home-lab-k8s-auto/automation/scripts/host/auto-reboot.sh --dry-run    # 次に何をするか
 systemctl list-timers k8s-auto-reboot.timer
 ```
 
-**設置**（1 回だけ。[自動更新](updates.md#自動更新ホスト) と同じ clone から実行し、sudo のパスワードを聞かれます）:
+**設置**（1 回だけ。ホストで実行し、sudo のパスワードを聞かれます。自動更新の timer も一緒に入ります）:
 
 ```bash
-~/home-lab-k8s-auto/automation/host-setup/install-auto-reboot.sh
+~/home-lab-k8s-auto/automation/host-setup/install-host-auto.sh
 ```
 
-root で動くので、スクリプトは root 所有の `/usr/local/lib/k8s-auto-reboot/` に写して使います。スクリプトを変えたら設置をもう一度実行します。
+ホストの自動化は root 所有の clone `/opt/home-lab-k8s-auto` で動きます。main にマージすると、次の timer 実行時に
+[sync-host-auto.sh](../automation/host-setup/sync-host-auto.sh) が clone と unit を main に合わせるので、設置し直しは要りません。
 止めるときは `sudo /usr/bin/systemctl disable --now k8s-auto-reboot.timer` です。
 
 ## Pod の偏りを戻す

@@ -49,7 +49,7 @@ auto-upgrade-plan:
 	@./automation/scripts/upgrade/auto-upgrade.sh --dry-run
 
 auto-upgrade-install:
-	@./automation/host-setup/install-auto-upgrade.sh
+	@./automation/host-setup/install-host-auto.sh
 
 containerd:
 	@./automation/scripts/upgrade/containerd-upgrade.sh "$(NODE)" "$(VERSION)"
