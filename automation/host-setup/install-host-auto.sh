@@ -10,6 +10,7 @@ REPO_URL=https://github.com/home-lab-ksera/home-lab-k8s.git
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 RUN_USER="$(id -un)"
+RUN_GROUP="$(id -gn)"
 
 if [[ "$(id -u)" -eq 0 ]]; then
   echo "root ではなく、一般ユーザーで実行してください（必要な所だけ sudo を使います）" >&2
@@ -50,7 +51,7 @@ control_plane_ip = "192.168.122.10"
 slack_webhook_url = "${webhook_url}"
 SETTINGS
   fi
-  sudo /usr/bin/install -o root -g "$RUN_USER" -m 0640 "$tmp/settings" "$settings"
+  sudo /usr/bin/install -o root -g "$RUN_GROUP" -m 0640 "$tmp/settings" "$settings"
 fi
 
 sudo "$ROOT_REPO/automation/host-setup/sync-host-auto.sh"
