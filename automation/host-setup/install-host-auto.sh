@@ -56,6 +56,22 @@ fi
 
 sudo "$ROOT_REPO/automation/host-setup/sync-host-auto.sh"
 
+# timer と起動後の確認の service は、まだ有効・起動していないときだけ有効にして始める。
+# 毎回の同期で start しない（動いている timer を触ると、その場で service が走ることがある）。
+for unit in k8s-auto-upgrade.timer k8s-auto-reboot.timer; do
+  if ! /usr/bin/systemctl is-enabled --quiet "$unit"; then
+    sudo /usr/bin/systemctl enable --quiet "$unit"
+  fi
+done
+if ! /usr/bin/systemctl is-enabled --quiet k8s-auto-reboot-check.service; then
+  sudo /usr/bin/systemctl enable --quiet k8s-auto-reboot-check.service
+fi
+for unit in k8s-auto-upgrade.timer k8s-auto-reboot.timer; do
+  if ! /usr/bin/systemctl is-active --quiet "$unit"; then
+    sudo /usr/bin/systemctl start --quiet "$unit"
+  fi
+done
+
 # 以前の設置（root 所有の写しと env）は使わない。
 sudo /usr/bin/rm -rf /usr/local/lib/k8s-auto-reboot
 sudo /usr/bin/rm -f /etc/k8s-auto-reboot.env

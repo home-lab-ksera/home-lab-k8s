@@ -59,8 +59,8 @@ class HostAutoSyncTests(unittest.TestCase):
         self.assertIn(f'git -C {self.repo} fetch --quiet origin main', trace)
         self.assertIn(f'git -C {self.repo} reset --quiet --hard origin/main', trace)
         self.assertIn('systemctl daemon-reload', trace)
-        self.assertIn('systemctl enable --quiet', trace)
-        self.assertIn('systemctl start --quiet', trace)
+        self.assertNotIn('systemctl enable', trace)
+        self.assertNotIn('systemctl start', trace)
         for name in UNITS:
             self.assertEqual((self.units / name).read_text(), f'unit {name}\n')
 
