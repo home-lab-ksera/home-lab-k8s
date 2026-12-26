@@ -25,7 +25,7 @@ validate.sh が順に実行するもの:
 | shellcheck / yamllint | `automation/` の shell、`manifests/` と `automation/infrastructure/` の YAML |
 | [gitops-check.py](../automation/scripts/ci/gitops-check.py) | Application の `HEAD`、source のパス（重複を含む）、アプリと bootstrap Kustomization の登録漏れ、ExternalSecret の置き場所、`prune: false`、argocd-core の CRD の `Prune=false`、同じリソースを 2 つの Application が持っていないか |
 | [check-markdown-links.py](../automation/scripts/ci/check-markdown-links.py) | Markdown の相対リンクと見出しアンカーの切れ |
-| kustomize + kubeconform | すべての `kustomization.yaml` を `--enable-helm` で描画して schema を検証。CRD のスキーマは、bootstrap の Application が指す Helm chart をその版で描画して取り出す（[chart-crd-schemas.py](../automation/scripts/ci/chart-crd-schemas.py)）。chart に無い CRD は datree のカタログを使う |
+| kustomize + kubeconform | すべての `kustomization.yaml` を `--enable-helm` で描画して schema を検証。CRD のスキーマは、bootstrap の Application が指す Helm chart をその版で描画して取り出す（[chart-crd-schemas.py](../automation/scripts/ci/chart-crd-schemas.py)）。chart に無い CRD は datree のカタログを使う。schema は `~/.cache/kubeconform` にキャッシュし、取得失敗時は再試行する（CI は `actions/cache` で引き継ぐ） |
 | [admission-check.sh](../automation/scripts/ci/admission-check.sh) | 描画結果に、クラスタと同じ ValidatingAdmissionPolicy を kyverno CLI で当てる（下記） |
 
 ### admission の規則

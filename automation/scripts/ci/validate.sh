@@ -58,6 +58,7 @@ mapfile -t yaml_files < <(
     "$ROOT_DIR/manifests" \
     "$ROOT_DIR/automation/infrastructure" \
     -path '*/charts/*' -prune -o \
+    -path '*/vendor-charts/*' -prune -o \
     -path '*/gateway-api/standard-install-*.yaml' -prune -o \
     \( -name '*.yaml' -o -name '*.yml' \) -print
 )
@@ -94,6 +95,36 @@ kubeconform_schema_locations=(
   -schema-location default
   -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{ .Group }}/{{ .ResourceKind }}_{{ .ResourceAPIVersion }}.json'
 )
+kubeconform_cache="${KUBECONFORM_CACHE:-$HOME/.cache/kubeconform}"
+mkdir -p "$kubeconform_cache"
+
+# schema のダウンロードは GitHub の一時的な失敗で落ちることがあるので、その場合だけ再試行する。
+run_kubeconform() {
+  local rendered="$1" attempt output error
+  output="$(mktemp)"
+  error="$(mktemp)"
+  for attempt in 1 2 3; do
+    if kubeconform \
+      -strict \
+      -ignore-missing-schemas \
+      -cache "$kubeconform_cache" \
+      "${kubeconform_schema_locations[@]}" <"$rendered" >"$output" 2>"$error"; then
+      cat "$output"
+      cat "$error" >&2
+      rm -f "$output" "$error"
+      return 0
+    fi
+    cat "$output"
+    cat "$error" >&2
+    if (( attempt < 3 )) && grep -q 'failed downloading schema' "$output" "$error"; then
+      echo "kubeconform の schema 取得に失敗しました。再試行します（${attempt}/3）" >&2
+      sleep $((attempt * 5))
+      continue
+    fi
+    rm -f "$output" "$error"
+    return 1
+  done
+}
 
 rendered_dir="$schema_dir/rendered"
 mkdir -p "$rendered_dir"
@@ -108,10 +139,7 @@ while IFS= read -r kfile; do
     "$ROOT_DIR"/manifests/oci/* | "$ROOT_DIR"/manifests/platform/secrets/external-secrets/oci) rendered="$rendered_dir/$render_index-oci.yaml" ;;
   esac
   kustomize build --enable-helm "$kdir" >"$rendered"
-  kubeconform \
-    -strict \
-    -ignore-missing-schemas \
-    "${kubeconform_schema_locations[@]}" <"$rendered"
+  run_kubeconform "$rendered"
 done < <(find "$ROOT_DIR/manifests" -name kustomization.yaml -not -path '*/charts/*' -print)
 
 log_section "Admission policies"
