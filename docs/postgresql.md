@@ -73,14 +73,14 @@ CNPG のメトリクスは `cnpg_collector_*` と `barman_cloud_cloudnative_pg_i
 | Secret | 内容 |
 |---|---|
 | `cert-manager/postgresql-ca` | クラスタ内専用の CA（10 年） |
-| `database/postgresql-server-tls` | サーバー証明書（1 年、期限の 30 日前に更新）。CNPG の `serverTLSSecret` |
-| `database`・`harbor`・`observability`・`sandbox` の `postgresql-ca` | 同じ CA が発行した証明書。クライアントはこの `ca.crt` だけを使う（`database` のものは CNPG の `serverCASecret`） |
+| `database/postgresql-server-tls` | サーバー証明書（1 年、期限の 30 日前に更新）。CNPG の `serverTLSSecret`。Pooler も同じ証明書を使う |
+| `database`・`harbor`・`observability`・`sandbox` の `postgresql-ca` | 同じ CA の `ca.crt`。trust-manager の [Bundle](../manifests/infrastructure/security/cert-manager/postgresql-ca-bundle.yaml) が配る（`database` のものは CNPG の `serverCASecret`） |
 
 CNPG はクライアント用の CA とレプリケーション用の証明書を自分で管理します（`database/postgresql-cnpg-ca`、`postgresql-cnpg-replication`）。
 サーバー証明書の Secret には `cnpg.io/reload` ラベルが付いており、更新されると CNPG が各インスタンスに読み込ませます（再起動しません）。
 Reloader はこの Secret を見ません。
 
-DB を使う namespace を増やすときは、同じファイルに Certificate を 1 つ足します。
+DB を使う namespace を増やすときは、[postgresql-ca-bundle.yaml](../manifests/infrastructure/security/cert-manager/postgresql-ca-bundle.yaml) の `target.namespaceSelector` に足します。
 
 読み込みを確かめる:
 

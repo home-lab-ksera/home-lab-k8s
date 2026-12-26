@@ -100,9 +100,12 @@ Kubernetes のイベント（Warning など）も、Alloy の `loki.source.kuber
 
 - **Tetragon**: 自宅の全ノードで動き、`sandbox` の exec・ファイル・通信のイベントを JSON で Pod のログに出します。
   ログは `{namespace="tetragon", container="export-stdout"}` で見ます。`kube-system` と `cilium` のイベントは出しません。
-  最初は観測だけ（`observe`）で、kill はしません。
+  最初は観測だけ（`observe`）で、kill はしません。`sandbox` が ServiceAccount の token を開くと
+  `PROCESS_KPROBE` のイベント（`TracingPolicy observe-sandbox-token-read`）が出ます。
 - **Trivy Operator**: `sandbox` の Pod が使うイメージを 24 時間ごとに再スキャンし、`VulnerabilityReport`（HIGH / CRITICAL、修正済みのみ）を作ります。
-  `kubectl -n sandbox get vulnerabilityreports` か、Grafana の `trivy_image_vulnerabilities` で見ます。ビルド時の Trivy と同じ基準です。
+  DB は `trivy-system` の Trivy サーバー（`trivy-service`、local-path 2Gi）が持ち、スキャン Job はクライアントとして問い合わせます。
+  複数コンテナの Pod を同時にスキャンしてもキャッシュが競合しません。`kubectl -n sandbox get vulnerabilityreports` か、
+  Grafana の `trivy_image_vulnerabilities` で見ます。ビルド時の Trivy と同じ基準です。
 - **node-problem-detector**: `KernelDeadlock` と `ReadonlyFilesystem` の Node condition を付けます。True になると
   `KubernetesNodeFilesystemReadOnly`（critical）か `KubernetesNodeKernelDeadlock`（warning）が通知します。
 - **kube-bench**: 日曜 03:00 に control-plane で CIS ベンチマークを実行し、FAIL が 1 件以上なら Job が失敗します（`KubernetesCronJobFailed`）。

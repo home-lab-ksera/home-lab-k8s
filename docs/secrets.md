@@ -96,6 +96,15 @@ PostgreSQL のサーバー証明書の更新は Reloader ではなく CloudNativ
 Reloader が Pod template に書く annotation を ArgoCD が差分と見なさないよう、Application の `ignoreDifferences` も足します
 （[observability の例](../manifests/bootstrap/applications/platform/observability.yaml)）。
 
+## trust-manager（CA の配布）
+
+[trust-manager](../manifests/bootstrap/applications/infrastructure/trust-manager.yaml) が、cert-manager の namespace にある CA の Secret から、
+利用側の namespace の Secret へ `ca.crt` を配ります。書き込む Secret は `postgresql-ca` だけで、対象は `database`・`harbor`・`observability`・`sandbox` です。
+
+- 定義は [postgresql-ca-bundle.yaml](../manifests/infrastructure/security/cert-manager/postgresql-ca-bundle.yaml)（`Bundle`）です。
+- CA を変えるときは `cert-manager/postgresql-ca` の Certificate を変えます。Bundle が各 namespace の `postgresql-ca` を更新します。
+- 対象の namespace を増やすときは、Bundle の `target.namespaceSelector` と trust-manager の `app.targetNamespaces` の両方に足します。
+
 ## Harbor の内部認証
 
 Harbor の chart は、放っておくと描画のたびに内部の鍵を乱数で作り直します。

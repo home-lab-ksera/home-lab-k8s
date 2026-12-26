@@ -19,6 +19,7 @@ resources:
   - vpa.yaml
   - kube-bench.yaml
   - tetragon.yaml
+  - tetragon-config.yaml
   - trivy-operator.yaml
   - policy-controller.yaml
   - policy-controller-config.yaml

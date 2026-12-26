@@ -5,4 +5,5 @@ resources:
   - shared
   - cert-manager-letsencrypt-cloudflare-staging-issuer.yaml
   - postgresql-certificates.yaml
+  - postgresql-ca-bundle.yaml
   - egress.yaml
