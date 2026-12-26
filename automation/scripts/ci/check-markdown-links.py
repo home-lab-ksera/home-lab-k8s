@@ -11,7 +11,7 @@ import sys
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[3]
-SKIP_DIRS = {".git", ".venv", "node_modules", "target", "charts"}
+SKIP_DIRS = {".git", ".venv", "node_modules", "target", "charts", "vendor-charts"}
 EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "tel:", "ftp://", "data:")
 INLINE_CODE = re.compile(r"(`+)(.+?)\1")
 INLINE_LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")

@@ -144,16 +144,15 @@
       "enabled": false
     },
     {
-      "description": "Harbor と RustFS の chart。ArgoCD が同期のたびに取得する",
+      "description": "RustFS の chart。ArgoCD が同期のたびに取得する",
       "matchManagers": [
         "kustomize"
       ],
       "matchDepNames": [
-        "harbor",
         "rustfs"
       ],
       "prBodyNotes": [
-        "描画結果の差分（patch が当たっているか、全コンテナの `resources`）を `kustomize build --enable-helm` で確かめてからマージします。Harbor は DB の migration を伴うことがあるので、先に [DB のバックアップ](https://github.com/home-lab-ksera/home-lab-k8s/blob/main/docs/postgresql.md#バックアップ) を取ります。"
+        "描画結果の差分（patch が当たっているか、全コンテナの `resources`）を `kustomize build --enable-helm` で確かめてからマージします。"
       ]
     },
     {
@@ -177,11 +176,10 @@
       "platformAutomerge": true
     },
     {
-      "description": "止まる更新（Kubernetes と OCI の k3s の drain、DB・Harbor・RustFS の再起動）は、録画をしない日曜の昼のメンテナンスの時間に PR を作り、自動マージする（docs/operations.md）",
+      "description": "止まる更新（Kubernetes と OCI の k3s の drain、DB・RustFS の再起動）は、録画をしない日曜の昼のメンテナンスの時間に PR を作り、自動マージする（docs/operations.md）",
       "matchDepNames": [
         "kubernetes/kubernetes",
         "postgres",
-        "harbor",
         "rustfs",
         "k3s-io/k3s"
       ],
@@ -255,7 +253,7 @@
   ],
   "kustomize": {
     "managerFilePatterns": [
-      "/^manifests/platform/(harbor|rustfs)/kustomization\\.yaml$/"
+      "/^manifests/platform/rustfs/kustomization\\.yaml$/"
     ]
   }
 }

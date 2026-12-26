@@ -51,14 +51,14 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
           git add -A
-          git commit -m "chore: upstream の Gateway API と system-upgrade-controller を更新する"
+          git commit -m "chore: upstream の同梱物を更新する"
           git push --force ssh "$branch"
           created=false
           if gh pr list --head "$branch" --state open --json number --jq '.[0].number' | grep -q .; then
             echo "既存の PR を更新しました"
           elif ! gh pr create --base main --head "$branch" \
-              --title "chore: upstream の Gateway API と system-upgrade-controller を更新する" \
-              --body "$(printf '%s\n' '## 概要' '同梱している upstream の配布物を最新のリリースに更新しました。' '' 'Gateway API の CRD を上げたときは、NGINX Gateway Fabric が対応している版か確かめてからマージします（docs/updates.md）。' '' '## 検証' '- この PR の CI' '' '🤖 Generated with [Claude Code](https://claude.com/claude-code)')"; then
+              --title "chore: upstream の同梱物を更新する" \
+              --body "$(printf '%s\n' '## 概要' '同梱している upstream の配布物を最新のリリースに更新しました。' '' 'Gateway API の CRD を上げたときは、NGINX Gateway Fabric が対応している版か確かめてからマージします。Harbor の chart を上げたときは DB のバックアップを取り、描画結果の差分を確かめてからマージします（docs/updates.md）。' '' '## 検証' '- この PR の CI' '' '🤖 Generated with [Claude Code](https://claude.com/claude-code)')"; then
             echo "PR を作れませんでした。Org の設定で GitHub Actions に PR の作成を許可してください（docs/updates.md）。" >&2
             exit 1
           else

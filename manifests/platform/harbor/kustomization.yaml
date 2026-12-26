@@ -1,9 +1,13 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
+# chart は vendor-charts に同梱し、同期のたびに外部から取得しない（取得失敗で同期が止まらないように）。
+# 更新は upstream-manifests.yml が PR を作る（docs/updates.md）。
+helmGlobals:
+  chartHome: vendor-charts
+
 helmCharts:
   - name: harbor
-    repo: https://helm.goharbor.io
     version: 1.20.0
     releaseName: harbor
     namespace: harbor

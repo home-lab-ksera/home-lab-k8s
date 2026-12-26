@@ -1,6 +1,7 @@
 #!/bin/bash
 # Phase 1: Ubuntu のホストに、VM と Kubernetes の構築に要るものを入れる。
-#   QEMU/KVM と libvirt、Terraform（VM の構築）、Docker（検証の toolchain）、kubectl（kubernetes-version.txt の minor）
+#   QEMU/KVM と libvirt、Terraform（VM の構築）、Docker（検証の toolchain）、kubectl（kubernetes-version.txt の minor）、
+#   監視（node_exporter）・自動更新（unattended-upgrades）・ufw・Tailscale
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -35,18 +36,50 @@ add_apt_repo() {
     echo "deb [signed-by=/etc/apt/keyrings/${name}.gpg] ${source}" | sudo tee "/etc/apt/sources.list.d/${name}.list" >/dev/null
 }
 
-log_status "Terraform、Docker、kubectl（${kubernetes_channel}）の APT を登録中..."
+log_status "Terraform、Docker、kubectl（${kubernetes_channel}）、Tailscale の APT を登録中..."
 add_apt_repo hashicorp https://apt.releases.hashicorp.com/gpg "https://apt.releases.hashicorp.com ${codename} main"
 add_apt_repo docker https://download.docker.com/linux/ubuntu/gpg \
     "https://download.docker.com/linux/ubuntu ${codename} stable"
 add_apt_repo kubernetes "https://pkgs.k8s.io/core:/stable:/${kubernetes_channel}/deb/Release.key" \
     "https://pkgs.k8s.io/core:/stable:/${kubernetes_channel}/deb/ /"
+add_apt_repo tailscale "https://pkgs.tailscale.com/stable/ubuntu/${codename}.noarmor.gpg" \
+    "https://pkgs.tailscale.com/stable/ubuntu ${codename} main"
 sudo apt-get update
-sudo apt-get install -y terraform docker-ce docker-ce-cli containerd.io docker-buildx-plugin kubectl
+sudo apt-get install -y \
+    terraform docker-ce docker-ce-cli containerd.io docker-buildx-plugin kubectl \
+    prometheus-node-exporter prometheus-node-exporter-collectors nvme-cli smartmontools \
+    unattended-upgrades ufw tailscale
 
 log_status "グループとサービスを設定中..."
 sudo usermod -aG libvirt,kvm,docker "$USER"
 sudo systemctl enable --now libvirtd docker
+
+# node_exporter: /mnt 以下も収集する（HDD のアラートに必要）。textfile collector は
+# prometheus-node-exporter-collectors のタイマー（apt・nvme・smartmon）が出力する。
+log_status "node_exporter と unattended-upgrades を設定中..."
+sudo tee /etc/default/prometheus-node-exporter >/dev/null <<'EOF'
+# Set the command-line arguments to pass to the server.
+# Due to shell escaping, to pass backslashes for regexes, you need to double
+# them (\\d for \d). If running under systemd, you need to double them again
+# (\\\\d to mean \d), and escape newlines too.
+ARGS="--collector.filesystem.mount-points-exclude=^/(dev|proc|run|sys|media|var/lib/docker/.+|var/lib/containers/storage/.+)($|/)"
+EOF
+sudo systemctl enable prometheus-node-exporter.service \
+    prometheus-node-exporter-apt.timer prometheus-node-exporter-nvme.timer prometheus-node-exporter-smartmon.timer
+sudo systemctl restart prometheus-node-exporter.service
+sudo systemctl start prometheus-node-exporter-apt.timer prometheus-node-exporter-nvme.timer prometheus-node-exporter-smartmon.timer
+
+sudo tee /etc/apt/apt.conf.d/20auto-upgrades >/dev/null <<'EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+EOF
+sudo systemctl enable --now apt-daily.timer apt-daily-upgrade.timer
+
+# VM のネットワークから node_exporter（9100）への接続だけを許可する。ufw 自体は有効にしない。
+sudo ufw allow from 192.168.122.0/24 to any port 9100 proto tcp
+
+sudo systemctl enable --now tailscaled
+log_warning "Tailscale は tailscale up --accept-routes=false で tailnet に参加します（認証が要ります）"
 
 if ! kvm-ok; then
     log_warning "KVM の仮想化が使えない可能性があります。BIOS/UEFI の設定を確認してください"

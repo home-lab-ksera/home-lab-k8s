@@ -2,9 +2,10 @@
 
 | 対象 | 方法 |
 |---|---|
-| 公開イメージ、外部の Helm chart（Harbor、RustFS を含む）、ArgoCD、GitHub Actions | Renovate の PR。minor・patch は自動マージ、major は手でマージ（下記） |
+| 公開イメージ、外部の Helm chart（RustFS を含む）、ArgoCD、GitHub Actions | Renovate の PR。minor・patch は自動マージ、major は手でマージ（下記） |
 | PostgreSQL | minor は Renovate の自動マージ、major は手作業（バックアップと pg_upgrade） |
 | Gateway API の CRD | [upstream-manifests.yml](../.github/workflows/upstream-manifests.yml) が最新のリリースを取り込んで PR を作る。互換性を確かめて手でマージ（下記） |
+| Harbor の chart | [upstream-manifests.yml](../.github/workflows/upstream-manifests.yml) が最新の chart を同梱（`vendor-charts`）に取り込んで PR を作る。DB のバックアップを取って手でマージ（下記） |
 | 自作アプリのイメージ | 自動（[アプリ配布](app-delivery.md)） |
 | アプリのリポジトリの依存 | 各リポジトリの Renovate の PR。major 以外は CI が通れば自動マージ（下記） |
 | Kubernetes | Renovate の PR が自動でマージされ、ホストの timer が自動で適用（下記） |
@@ -21,13 +22,13 @@ major 以外（minor・patch）は CI が通ると自動でマージされます
 Mend Renovate の GitHub App（アプリのリポジトリと同じ）が、[renovate.json](../renovate.json) の設定で PR を作ります。
 PR は普通の PR として CI（`validate`、`platform-configs`、`setup-behavior`）を起動します。
 
-- 対象は `manifests/` のコンテナイメージ、bootstrap の Application が指す Helm chart、Harbor と RustFS の chart（`helmCharts`）、ArgoCD 本体、`.github/` の GitHub Actions です。
+- 対象は `manifests/` のコンテナイメージ、bootstrap の Application が指す Helm chart、RustFS の chart（`helmCharts`）、ArgoCD 本体、`.github/` の GitHub Actions です。
 - 公開から 3 日待ちます。同時に開く PR は 3 件までです。
 - major の更新は、Dependency Dashboard（issue）でチェックを入れてから PR が作られます。
 - Loki と Alloy、VictoriaMetrics と vmalert、PostgreSQL は、それぞれ 1 つの PR にまとまります。
   CloudNativePG の operator と Barman Cloud Plugin の chart は、それぞれ別の PR になります。
 - [kubernetes-version.txt](../kubernetes-version.txt)（Kubernetes の版）も対象です。minor は 1 つずつ PR になり、公開から 7 日待ちます。
-- `targetRevision: HEAD`、自作イメージの `latest`、Gateway API の CRD、共通 workflow（`@main`）、`automation/` は対象外です。
+- `targetRevision: HEAD`、自作イメージの `latest`、Gateway API の CRD、Harbor の chart（同梱）、共通 workflow（`@main`）、`automation/` は対象外です。
 
 App の動きは [Renovate の画面](https://developer.mend.io/github/home-lab-ksera/home-lab-k8s) と Dependency Dashboard（issue）で見ます。
 設定の誤りは、CI の `platform-configs` が `renovate-config-validator --strict` で落とします。
@@ -62,6 +63,7 @@ PR の作成には、GitHub の Org の設定で GitHub Actions に PR の作成
 
 - Gateway API の CRD（[gateway-api/](../manifests/infrastructure/networking/nginx-gateway-fabric/gateway-api/)）: NGINX Gateway Fabric が対応している版か確かめてからマージします。
 - system-upgrade-controller の配布物（[system-upgrade/](../manifests/oci/platform/system-upgrade/)）: 同じ版の `crd.yaml` と `system-upgrade-controller.yaml` を置き換えます。OCI の system-upgrade-controller はマージ後すぐに新しい版になります。
+- Harbor の chart（[harbor/vendor-charts/harbor/](../manifests/platform/harbor/vendor-charts/harbor/)）: 同じ版の chart を展開して置き換えます。描画結果の差分を確かめ、先に [DB のバックアップ](postgresql.md#バックアップ) を取ってからマージします。
 
 ## PostgreSQL
 
@@ -83,15 +85,17 @@ Harbor の待機用 init container は引き続き公式の `postgres:<major>.<m
 
 ## Harbor、RustFS の chart
 
-chart は同梱せず、ArgoCD が同期のたびに chart のリポジトリから取得します（`kustomize.buildOptions: --enable-helm`）。通常は Renovate の PR が自動でマージされます（major は手で）。手で上げるときの手順です。
+RustFS の chart は同梱せず、ArgoCD が同期のたびに chart のリポジトリから取得します（`kustomize.buildOptions: --enable-helm`）。通常は Renovate の PR が自動でマージされます（major は手で）。手で上げるときの手順です。
 
 1. `kustomization.yaml` の `helmCharts[].version` を上げる。
-2. `kustomize build --enable-helm manifests/platform/<name>` で描画し、前の版との差分を見る（取得した chart は `charts/` に置かれ、Git には入らない）。
-3. 描画結果の差分では、特にpatch が当たっているか（Harbor の DB 待機、ConfigMap）、`resources` が全コンテナに残っているか。
+2. `kustomize build --enable-helm manifests/platform/rustfs` で描画し、前の版との差分を見る（取得した chart は `charts/` に置かれ、Git には入らない）。
+3. 描画結果の差分では、特にpatch が当たっているか、`resources` が全コンテナに残っているか。
 4. `make validate` を通し、PR にする。
 
-Harbor は DB の migration を伴うことがあります。先に [DB のバックアップ](postgresql.md#バックアップ) を取ります。
 RustFS は更新時に必ず止まります。
+
+Harbor の chart は `manifests/platform/harbor/vendor-charts/harbor` に同梱し、同期のたびに外部から取得しません（取得失敗で Application が Unknown にならないように）。更新は [upstream-manifests.yml](../.github/workflows/upstream-manifests.yml) が PR を作ります。
+描画結果の差分を確かめ、Harbor は DB の migration を伴うことがあるので、先に [DB のバックアップ](postgresql.md#バックアップ) を取ってからマージします。
 
 ## ArgoCD
 

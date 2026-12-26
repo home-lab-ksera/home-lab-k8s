@@ -56,5 +56,13 @@ jobs:
       - name: Install validation toolchain
         uses: ./.github/actions/setup-toolchain
 
+      - name: Cache kubeconform schemas
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/kubeconform
+          key: kubeconform-schemas-${{ hashFiles('manifests/**') }}
+          restore-keys: |
+            kubeconform-schemas-
+
       - name: Validate deployment assets
         run: mise exec -- automation/scripts/ci/validate.sh

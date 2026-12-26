@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 同梱している upstream の配布物（Gateway API の CRD と system-upgrade-controller）を最新のリリースに合わせる。
+# 同梱している upstream の配布物（Gateway API の CRD、system-upgrade-controller、Harbor の chart）を最新のリリースに合わせる。
 # 更新したファイルをその場で書き換える。PR の作成は .github/workflows/upstream-manifests.yml が行う。
 # Renovate はファイルの取得ができないため、版の確認と取り込みをここで行う。
 set -euo pipefail
@@ -7,6 +7,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 GATEWAY_DIR="$ROOT_DIR/manifests/infrastructure/networking/nginx-gateway-fabric/gateway-api"
 SYSTEM_UPGRADE_DIR="$ROOT_DIR/manifests/oci/platform/system-upgrade"
+HARBOR_DIR="$ROOT_DIR/manifests/platform/harbor"
 
 require_command() {
   local command_name="$1"
@@ -64,7 +65,46 @@ update_system_upgrade_controller() {
   echo "system-upgrade-controller: v${current} -> ${latest}"
 }
 
+update_harbor_chart() {
+  local kustomization="$HARBOR_DIR/kustomization.yaml"
+  local vendor_dir="$HARBOR_DIR/vendor-charts"
+  local current latest tmp
+  current="$(sed -n 's/^    version: \([0-9][0-9.]*\)$/\1/p' "$kustomization" | head -n 1)"
+  [[ -n "$current" ]] || { echo "Harbor chart の版を $kustomization から読めません" >&2; exit 1; }
+  latest="$(curl -fsSL --retry 3 https://helm.goharbor.io/index.yaml | python3 -c '
+import re, sys
+versions = []
+in_harbor = False
+for line in sys.stdin:
+    if re.fullmatch(r"    name: harbor\s*", line):
+        in_harbor = True
+    elif in_harbor and re.match(r"    version: ", line):
+        versions.append(line.split(":", 1)[1].strip())
+        in_harbor = False
+if not versions:
+    sys.exit("Harbor chart の版を index.yaml から読めません")
+versions.sort(key=lambda v: tuple(int(x) for x in v.split(".")))
+print(versions[-1])
+')"
+  if [[ "$latest" == "$current" ]]; then
+    echo "Harbor chart: $current のまま"
+    return 0
+  fi
+  tmp="$(mktemp)"
+  download "https://helm.goharbor.io/harbor-${latest}.tgz" "$tmp"
+  tar -tzf "$tmp" | grep -qx 'harbor/Chart.yaml' || { echo "Harbor chart の内容が想定と違います: $latest" >&2; rm -f "$tmp"; exit 1; }
+  rm -rf "$vendor_dir/harbor"
+  mkdir -p "$vendor_dir"
+  tar -xzf "$tmp" -C "$vendor_dir"
+  rm -f "$tmp"
+  sed -i "s/^    version: .*/    version: ${latest}/" "$kustomization"
+  echo "Harbor chart: $current -> $latest"
+}
+
 require_command gh
 require_command curl
+require_command python3
+require_command tar
 update_gateway_api
 update_system_upgrade_controller
+update_harbor_chart
