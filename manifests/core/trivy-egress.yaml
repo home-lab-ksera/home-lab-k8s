@@ -40,8 +40,15 @@ spec:
             dns:
               - matchPattern: "*"
     - toEntities: [kube-apiserver]
-    # Harbor は共有 Gateway（MetalLB の VIP）が受ける。toFQDNs では届かなかったため IP で許可する。
+    # Harbor は共有 Gateway が受ける。VIP（DNAT 前）と Gateway の Pod（DNAT 後）の両方を許可する。
     - toCIDR: [192.168.122.100/32]
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: nginx-gateway
+            k8s:app.kubernetes.io/name: nginx-gateway-nginx
       toPorts:
         - ports:
             - {port: "443", protocol: TCP}
@@ -54,7 +61,6 @@ spec:
         - ports:
             - {port: "4954", protocol: TCP}
     - toFQDNs:
-        - matchName: harbor.internal.qroksera.com
         - matchName: mirror.gcr.io
       toPorts:
         - ports:
