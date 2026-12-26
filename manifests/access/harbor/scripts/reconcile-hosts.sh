@@ -1,6 +1,5 @@
 #!/bin/sh
 # ノードの名前解決を内部 Gateway に固定する。containerd の再起動は不要。
-# 旧名 harbor.qroksera.com の行は取り除く（2026-11-16 に廃止）。
 set -eu
 hosts_file=${HOSTS_FILE:-/host/hosts}
 while :; do
@@ -18,7 +17,7 @@ while :; do
       kept = $1
       count = 0
       for (i = 2; i <= NF; i++) {
-        if ($i == "harbor.qroksera.com" || $i == "harbor.internal.qroksera.com") {
+        if ($i == "harbor.internal.qroksera.com") {
           changed = 1
         } else {
           kept = kept " " $i
