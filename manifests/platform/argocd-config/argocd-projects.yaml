@@ -128,6 +128,9 @@ spec:
     # Trivy Operator のコンプライアンスレポート（クラスタ単位）。
     - group: aquasecurity.github.io
       kind: "*"
+    # Tetragon の TracingPolicy（infrastructure/security/tetragon）。
+    - group: cilium.io
+      kind: TracingPolicy
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject

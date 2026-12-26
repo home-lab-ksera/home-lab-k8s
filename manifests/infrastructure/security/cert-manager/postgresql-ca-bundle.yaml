@@ -1,0 +1,23 @@
+# 共通 PostgreSQL の CA（cert-manager/postgresql-ca の ca.crt）を、DB を使う namespace の Secret に配る。
+# 各 namespace に Certificate を写す代わりに、trust-manager の Bundle 1 つで配る。
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: postgresql-ca
+spec:
+  sources:
+    - secret:
+        name: postgresql-ca
+        key: ca.crt
+  target:
+    secret:
+      key: ca.crt
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            - database
+            - harbor
+            - observability
+            - sandbox

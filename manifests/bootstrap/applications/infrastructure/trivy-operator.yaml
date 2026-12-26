@@ -33,6 +33,10 @@ spec:
           sbomGenerationEnabled: false
           # ワークロードの imagePullSecrets（sandbox の harbor-registry）を operator が読んで使う。
           accessGlobalSecretsAndServiceAccount: true
+          # 同じ Pod の複数コンテナを同時にスキャンすると、共有の /tmp で Trivy のキャッシュが
+          # 競合して cache may be in use by another process で落ちる（home-camera など）。
+          # クラスタ内の Trivy サーバーに DB を持たせ、スキャン Job はクライアントにする。
+          builtInTrivyServer: true
           scanJobPodTemplateContainerSecurityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -53,6 +57,17 @@ spec:
           severity: HIGH,CRITICAL
           ignoreUnfixed: true
           slow: true
+          storageClassEnabled: true
+          storageClassName: local-path
+          storageSize: 2Gi
+          server:
+            resources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                cpu: 500m
+                memory: 512Mi
           resources:
             requests:
               cpu: 100m

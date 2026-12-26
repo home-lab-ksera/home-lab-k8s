@@ -21,6 +21,13 @@ spec:
       toPorts:
         - ports:
             - {port: "8080", protocol: TCP}
+    # スキャン Job が同じ namespace の Trivy サーバー（4954）に問い合わせる。
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: trivy-system
+      toPorts:
+        - ports:
+            - {port: "4954", protocol: TCP}
   egress:
     - toEndpoints:
         - matchLabels:
@@ -33,6 +40,14 @@ spec:
             dns:
               - matchPattern: "*"
     - toEntities: [kube-apiserver]
+    # スキャン Job が Trivy サーバーに問い合わせる。
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: trivy-system
+            k8s:app.kubernetes.io/name: trivy-server
+      toPorts:
+        - ports:
+            - {port: "4954", protocol: TCP}
     - toFQDNs:
         - matchName: harbor.internal.qroksera.com
         - matchName: mirror.gcr.io

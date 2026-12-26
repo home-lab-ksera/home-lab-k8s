@@ -1,7 +1,7 @@
 # GitOps
 
 クラスタ内のリソースは、このリポジトリの `main` を ArgoCD が同期して作ります。
-[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 74 個の child Application を作り、各 Application が実際のリソースを管理します。
+[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 76 個の child Application を作り、各 Application が実際のリソースを管理します。
 
 ## マニフェストの配置
 
@@ -92,6 +92,7 @@ wave は root が Application を作る順番です。別の Application の中�
 | 7 | cert-manager-config | infrastructure | `infrastructure/security/cert-manager` | cert-manager |
 | 7 | policy-controller | infrastructure | Helm `policy-controller`（Sigstore） | policy-controller |
 | 7 | tetragon | infrastructure | Helm `tetragon`（eBPF の実行監視） | tetragon |
+| 8 | tetragon-config | infrastructure | `infrastructure/security/tetragon`（TracingPolicy） | tetragon |
 | 7 | external-secrets-operator | platform | Helm `external-secrets` | external-secrets-system |
 | 7 | cloudnative-pg | platform | Helm `cloudnative-pg` | cnpg-system |
 | 8 | policy-controller-config | infrastructure | `infrastructure/security/policy-controller` | policy-controller |
@@ -111,6 +112,7 @@ wave は root が Application を作る順番です。別の Application の中�
 | 11 | tailscale-connector | infrastructure | `infrastructure/networking/tailscale-operator` | tailscale |
 | 12 | api-hub、blog、cooklog、dashboard、hitomi、hitomi-pdf、home-camera、market-collector、nature-remo、portfolio、rsshub | apps | `apps/<app>` | sandbox |
 | 12 | trivy-operator | infrastructure | Helm `trivy-operator`（sandbox のイメージの定期スキャン） | trivy-system |
+| 12 | vpa-config | platform | `platform/vpa`（sandbox の Deployment の requests 推奨値を出す VPA） | sandbox |
 | 13 | platform-access | access | `access/platform`（argocd / harbor / observability / rustfs の経路） | nginx-gateway |
 | 14 | dns-core | access | `access/dns/core` | kube-system |
 | 14 | dns-tailscale | access | `access/dns/tailscale` | tailscale |
