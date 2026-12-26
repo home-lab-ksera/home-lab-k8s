@@ -20,9 +20,10 @@ spec:
         targetNamespaces: sandbox
         operator:
           replicas: 1
-          scanJobsConcurrentLimit: 2
+          # 完了した Job も TTL まで数に含まれるため、少なめの TTL で消して次の束を流す。
+          scanJobsConcurrentLimit: 4
           scanJobTimeout: 10m
-          scanJobTTL: 1h
+          scanJobTTL: 2m
           # レポートが消えると次のスキャンが走る（既定 24h）。
           scannerReportTTL: 24h
           vulnerabilityScannerEnabled: true
