@@ -7,4 +7,4 @@ images:
   - name: harbor.internal.qroksera.com/sandbox/home-camera
     newTag: latest
     newName: harbor.internal.qroksera.com/sandbox/home-camera
-    digest: sha256:a3bcd7dc24992c5a6f37e5a4ffaa65cbaec96462e55ff7a6639ac93d0897f37e
+    digest: sha256:16d51e26a90ecb63b7553e66d44cdb4a07d12d5f7ff01911d268c07b2bc171bf
