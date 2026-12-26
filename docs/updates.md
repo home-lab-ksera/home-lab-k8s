@@ -138,6 +138,7 @@ flowchart LR
 
 [auto-upgrade.sh](../automation/scripts/upgrade/auto-upgrade.sh) が日曜 09:15〜12:15 の毎時に、root 所有の clone（`/opt/home-lab-k8s-auto`）を main に合わせてから判定します。
 この clone と systemd の unit は、timer が動くたびに [sync-host-auto.sh](../automation/host-setup/sync-host-auto.sh) が main に合わせるので、マージ後に設置し直す必要はありません。
+main のスクリプトをそのまま次回の実行に使うため、壊れたスクリプトを入れると次の timer でそのまま動きます。手で `/opt/home-lab-k8s-auto` を編集しても次の timer で main に戻ります。
 
 | 状態 | 動き |
 |---|---|
@@ -168,7 +169,7 @@ git clone https://github.com/home-lab-ksera/home-lab-k8s.git ~/home-lab-k8s-auto
 ```
 
 設置スクリプトは `/opt/home-lab-k8s-auto` に root 所有の clone を作り、`settings.toml` を用意し（なければ）、
-timer と起動後の確認の service を有効にします。`~/home-lab-k8s-auto` は設置のときだけ使います（もう使いません）。
+timer と起動後の確認の service を有効にします。`~/home-lab-k8s-auto` は設置のときだけ使います（もう使いません。消して構いません）。
 止めるときは `sudo systemctl disable --now k8s-auto-upgrade.timer` です。
 
 ### 手で上げるとき

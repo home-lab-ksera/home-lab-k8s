@@ -111,6 +111,8 @@ systemctl list-timers k8s-auto-reboot.timer
 
 ホストの自動化は root 所有の clone `/opt/home-lab-k8s-auto` で動きます。main にマージすると、次の timer 実行時に
 [sync-host-auto.sh](../automation/host-setup/sync-host-auto.sh) が clone と unit を main に合わせるので、設置し直しは要りません。
+同期に失敗しても（ネットワークや GitHub に届かないとき）、自動再起動と起動後の確認は手元の clone のまま続きます。
+`/opt/home-lab-k8s-auto` を手で編集しても次の timer で main に戻るので、変更は PR で main に入れます。
 止めるときは `sudo /usr/bin/systemctl disable --now k8s-auto-reboot.timer` です。
 
 ## Pod の偏りを戻す
