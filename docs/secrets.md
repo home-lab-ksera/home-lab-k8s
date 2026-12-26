@@ -118,3 +118,4 @@ Harbor の chart は、放っておくと描画のたびに内部の鍵を乱数
 |---|---|---|
 | `TS_OAUTH_CLIENT_ID`、`TS_AUDIENCE`、`HARBOR_USERNAME`、`HARBOR_PASSWORD` | Organization（private のリポジトリは個別） | アプリの CI が Tailscale 経由で Harbor に push する（[アプリ配布](app-delivery.md#ci-の認証情報)） |
 | `TS_POLICY_CLIENT_ID`、`TS_POLICY_CLIENT_SECRET` | このリポジトリ | Tailnet の ACL の適用（[アクセス経路](access.md#tailnet)） |
+| `UPSTREAM_MANIFESTS_DEPLOY_KEY` | このリポジトリ | [upstream-manifests.yml](../.github/workflows/upstream-manifests.yml) が更新 PR のブランチを push して CI を起動する（Deploy Key `upstream-manifests` の秘密鍵。write） |
