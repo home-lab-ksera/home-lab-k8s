@@ -58,6 +58,7 @@ minor・patch の PR は、Renovate が GitHub の auto-merge を有効にして
 
 [upstream-manifests.yml](../.github/workflows/upstream-manifests.yml) が月曜 06:00 JST に、
 [update-upstream-manifests.sh](../automation/scripts/ci/update-upstream-manifests.sh) で次の最新リリースを取り込み、PR を作ります。自動マージはしません。
+PR の作成には、GitHub の Org の設定で GitHub Actions に PR の作成を許可しておく必要があります（`default_workflow_permissions` は `read` のままでよい）。
 
 - Gateway API の CRD（[gateway-api/](../manifests/infrastructure/networking/nginx-gateway-fabric/gateway-api/)）: NGINX Gateway Fabric が対応している版か確かめてからマージします。
 - system-upgrade-controller の配布物（[system-upgrade/](../manifests/oci/platform/system-upgrade/)）: 同じ版の `crd.yaml` と `system-upgrade-controller.yaml` を置き換えます。OCI の system-upgrade-controller はマージ後すぐに新しい版になります。
