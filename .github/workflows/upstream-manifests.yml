@@ -15,7 +15,6 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  actions: write
 
 concurrency:
   group: upstream-manifests-${{ github.ref }}
@@ -35,18 +34,26 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          DEPLOY_KEY: ${{ secrets.UPSTREAM_MANIFESTS_DEPLOY_KEY }}
         run: |
           if [[ -z "$(git status --porcelain)" ]]; then
             echo "更新はありません"
             exit 0
           fi
+          # GITHUB_TOKEN の push では CI が起動しないため、Deploy Key で push する。
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null
+          git remote add ssh git@github.com:home-lab-ksera/home-lab-k8s.git
           branch="chore/upstream-manifests"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
           git add -A
           git commit -m "chore: upstream の Gateway API と system-upgrade-controller を更新する"
-          git push --force origin "$branch"
+          git push --force ssh "$branch"
+          created=false
           if gh pr list --head "$branch" --state open --json number --jq '.[0].number' | grep -q .; then
             echo "既存の PR を更新しました"
           elif ! gh pr create --base main --head "$branch" \
@@ -54,6 +61,11 @@ jobs:
               --body "$(printf '%s\n' '## 概要' '同梱している upstream の配布物を最新のリリースに更新しました。' '' 'Gateway API の CRD を上げたときは、NGINX Gateway Fabric が対応している版か確かめてからマージします（docs/updates.md）。' '' '## 検証' '- この PR の CI' '' '🤖 Generated with [Claude Code](https://claude.com/claude-code)')"; then
             echo "PR を作れませんでした。Org の設定で GitHub Actions に PR の作成を許可してください（docs/updates.md）。" >&2
             exit 1
+          else
+            created=true
           fi
-          # GITHUB_TOKEN が作った push では CI が起動しないので、validate を明示的に起動する。
-          gh workflow run ci-deploy-validate.yml --ref "$branch"
+          # PR を開いた直後は pull_request のイベントが起きないので、空コミットで CI を起動する。
+          if [[ "$created" == true ]]; then
+            git commit --allow-empty -m "ci: trigger checks"
+            git push ssh "$branch"
+          fi
