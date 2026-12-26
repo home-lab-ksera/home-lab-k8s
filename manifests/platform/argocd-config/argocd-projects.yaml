@@ -53,6 +53,8 @@ spec:
     - https://postfinance.github.io/kubelet-csr-approver
     - https://kubernetes-sigs.github.io/descheduler/
     - https://sigstore.github.io/helm-charts
+    - https://kubernetes.github.io/autoscaler
+    - https://aquasecurity.github.io/helm-charts/
   destinations:
     - server: https://kubernetes.default.svc
       namespace: cert-manager
@@ -82,6 +84,10 @@ spec:
       namespace: sandbox
     - server: https://kubernetes.default.svc
       namespace: policy-controller
+    - server: https://kubernetes.default.svc
+      namespace: tetragon
+    - server: https://kubernetes.default.svc
+      namespace: trivy-system
   # 基盤の chart が作る cluster-scoped のリソースだけを許す（*/* にしない）。
   clusterResourceWhitelist:
     - group: ""
@@ -116,6 +122,12 @@ spec:
       kind: ClusterImagePolicy
     - group: policy.sigstore.dev
       kind: TrustRoot
+    # trust-manager が配る CA バンドル（docs/secrets.md）。
+    - group: trust.cert-manager.io
+      kind: Bundle
+    # Trivy Operator のコンプライアンスレポート（クラスタ単位）。
+    - group: aquasecurity.github.io
+      kind: "*"
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
@@ -160,6 +172,8 @@ spec:
       namespace: observability
     - server: https://kubernetes.default.svc
       namespace: node-logs
+    - server: https://kubernetes.default.svc
+      namespace: argo-rollouts
   # 基盤の chart が作る cluster-scoped のリソースだけを許す（*/* にしない）。
   clusterResourceWhitelist:
     - group: apiextensions.k8s.io

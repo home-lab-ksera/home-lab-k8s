@@ -21,6 +21,9 @@ discovery.kubernetes "pods" {
       "metallb-system",
       "tailscale",
       "kube-system",
+      "tetragon",
+      "trivy-system",
+      "argo-rollouts",
     ]
   }
 }
@@ -51,6 +54,29 @@ discovery.relabel "pod_logs" {
 
 loki.source.kubernetes "pods" {
   targets = discovery.relabel.pod_logs.output
+  forward_to = [loki.process.retention.receiver]
+}
+
+// Kubernetes のイベント（Warning など）も Loki へ送る。Pod のログと同じ保持の処理を通す。
+loki.source.kubernetes_events "events" {
+  job_name = "kubernetes-events"
+  namespaces = [
+    "sandbox",
+    "argocd",
+    "cert-manager",
+    "external-secrets-system",
+    "harbor",
+    "observability",
+    "database",
+    "rustfs",
+    "nginx-gateway",
+    "metallb-system",
+    "tailscale",
+    "kube-system",
+    "tetragon",
+    "trivy-system",
+    "argo-rollouts",
+  ]
   forward_to = [loki.process.retention.receiver]
 }
 

@@ -1,0 +1,31 @@
+# 共通 PostgreSQL の PgBouncer。接続数をアプリごとに計算せずに済むよう、transaction pooling で束ねる。
+# サーバー証明書は cert-manager の postgresql-ca で署名したものを使い、クライアントの verify-full を変えない。
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: postgresql-pooler
+  namespace: database
+spec:
+  cluster:
+    name: postgresql-cnpg
+  instances: 1
+  type: rw
+  pgbouncer:
+    poolMode: transaction
+    # PgBouncer 1.21 以降の prepared statement 対応。sqlx の statement cache を transaction pooling で使う。
+    parameters:
+      max_client_conn: "200"
+      default_pool_size: "20"
+      max_prepared_statements: "200"
+  template:
+    spec:
+      priorityClassName: homelab-platform
+      containers:
+        - name: pgbouncer
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi

@@ -63,7 +63,7 @@
 <body>
 <main>
   <h1>ホームラボの構成（自宅と OCI）</h1>
-  <p class="lead">自宅と OCI の 2 つのクラスタを、自宅の ArgoCD が 1 つのリポジトリから管理し、Tailscale（tailnet）でつないでいます。2026-12-24 時点。</p>
+  <p class="lead">自宅と OCI の 2 つのクラスタを、自宅の ArgoCD が 1 つのリポジトリから管理し、Tailscale（tailnet）でつないでいます。2026-12-27 時点。</p>
 
   <div class="figure">
   <svg viewBox="0 0 1400 830" role="img" aria-label="自宅と OCI の 2 つのクラスタ、利用者、外部サービス、その間のつながりの図">
@@ -113,8 +113,8 @@
     <rect x="335" y="200" width="275" height="118" rx="10" class="grp"/>
     <text x="353" y="228" class="g-home">基盤</text>
     <text x="353" y="256" font-size="14.5">ArgoCD（両方を管理）</text>
-    <text x="353" y="280" font-size="14.5">ESO・cert-manager</text>
-    <text x="353" y="304" font-size="14.5">Tailscale・policy-controller</text>
+    <text x="353" y="280" font-size="14.5">ESO・cert-manager・trust-manager</text>
+    <text x="353" y="304" font-size="14.5">Tailscale・policy-controller・Tetragon</text>
 
     <rect x="50" y="340" width="560" height="150" rx="10" class="grp"/>
     <text x="68" y="368" class="g-home">アプリ</text>
@@ -265,6 +265,7 @@
         <li>OCI のノードは security list と host firewall で受信を絞る（Internet からは Cloudflare の 443 だけ）</li>
         <li>公開の入口は Cloudflare のクライアント証明書（mTLS）がない接続を断る</li>
         <li>Pod Security は baseline。自宅は admission で外への公開と <code>:latest</code> を拒否</li>
+        <li>自宅は Tetragon（実行監視）、Trivy Operator（イメージの定期スキャン）、kube-bench（週次）、node-problem-detector で見張る</li>
         <li>ArgoCD は GitHub ログインだけ。Secret は Pulumi ESC から配る</li>
       </ul>
     </section>

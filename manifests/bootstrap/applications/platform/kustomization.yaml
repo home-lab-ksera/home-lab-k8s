@@ -14,3 +14,4 @@ resources:
   - reloader.yaml
   - shared-postgresql.yaml
   - image-updater.yaml
+  - argo-rollouts.yaml

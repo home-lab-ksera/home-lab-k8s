@@ -140,3 +140,35 @@ tests:
         severity: critical
       exp_annotations:
         summary: PVC apps/critical のファイルシステム空き容量が 10% 未満です（NFS は共有容量）
+- name: node-problem-detector の Node condition
+  interval: 1m
+  input_series:
+  - series: kube_node_status_condition{node="worker-1",condition="ReadonlyFilesystem",status="true"}
+    values: 1+0x10
+  - series: kube_node_status_condition{node="worker-1",condition="KernelDeadlock",status="true"}
+    values: 1+0x10
+  alert_rule_test:
+  - eval_time: 4m
+    alertname: KubernetesNodeFilesystemReadOnly
+    exp_alerts: []
+  - eval_time: 5m
+    alertname: KubernetesNodeFilesystemReadOnly
+    exp_alerts:
+    - exp_labels:
+        node: worker-1
+        condition: ReadonlyFilesystem
+        status: 'true'
+        severity: critical
+      exp_annotations:
+        summary: Node worker-1 のファイルシステムが読み取り専用になりました
+  - eval_time: 5m
+    alertname: KubernetesNodeKernelDeadlock
+    exp_alerts:
+    - exp_labels:
+        node: worker-1
+        condition: KernelDeadlock
+        status: 'true'
+        severity: warning
+      exp_annotations:
+        summary: Node worker-1 のカーネルでタスクのハングを検知しました
+

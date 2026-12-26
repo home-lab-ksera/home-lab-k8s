@@ -1,7 +1,7 @@
 # GitOps
 
 クラスタ内のリソースは、このリポジトリの `main` を ArgoCD が同期して作ります。
-[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 67 個の child Application を作り、各 Application が実際のリソースを管理します。
+[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 74 個の child Application を作り、各 Application が実際のリソースを管理します。
 
 ## マニフェストの配置
 
@@ -82,15 +82,20 @@ wave は root が Application を作る順番です。別の Application の中�
 | 3 | kubelet-csr-approver | infrastructure | Helm `kubelet-csr-approver` | kube-system |
 | 3 | metrics-server | infrastructure | Helm `metrics-server` | kube-system |
 | 3 | descheduler | infrastructure | Helm `descheduler`（CronJob） | kube-system |
+| 3 | node-problem-detector | infrastructure | `infrastructure/node-health`（ノードの問題を Node condition にする） | kube-system |
+| 3 | kube-bench | infrastructure | `infrastructure/security/kube-bench`（CIS ベンチマークの週次 CronJob） | kube-system |
+| 3 | vpa | infrastructure | Helm `vertical-pod-autoscaler`（recommender だけ。requests の推奨値） | kube-system |
 | 4 | metallb-config | infrastructure | `infrastructure/networking/metallb` | metallb-system |
 | 5 | gateway-api | infrastructure | `infrastructure/networking/nginx-gateway-fabric/gateway-api` | nginx-gateway |
 | 6 | nginx-gateway-fabric | infrastructure | Helm（OCI）`nginx-gateway-fabric` | nginx-gateway |
 | 7 | cert-manager | infrastructure | Helm `cert-manager` | cert-manager |
 | 7 | cert-manager-config | infrastructure | `infrastructure/security/cert-manager` | cert-manager |
 | 7 | policy-controller | infrastructure | Helm `policy-controller`（Sigstore） | policy-controller |
+| 7 | tetragon | infrastructure | Helm `tetragon`（eBPF の実行監視） | tetragon |
 | 7 | external-secrets-operator | platform | Helm `external-secrets` | external-secrets-system |
 | 7 | cloudnative-pg | platform | Helm `cloudnative-pg` | cnpg-system |
 | 8 | policy-controller-config | infrastructure | `infrastructure/security/policy-controller` | policy-controller |
+| 8 | trust-manager | infrastructure | Helm `trust-manager`（CA バンドルの配布） | cert-manager |
 | 8 | gateway-shared | access | `access/gateway` | nginx-gateway |
 | 8 | plugin-barman-cloud | platform | Helm `plugin-barman-cloud` | cnpg-system |
 | 9 | config-secrets | platform | `platform/secrets/external-secrets` | external-secrets-system |
@@ -100,10 +105,12 @@ wave は root が Application を作る順番です。別の Application の中�
 | 10 | tailscale-operator | infrastructure | Helm `tailscale-operator` | tailscale |
 | 11 | harbor | platform | `platform/harbor` | harbor |
 | 11 | image-updater | platform | Helm `argocd-image-updater` + `platform/ci-cd/image-updater` | argocd |
+| 11 | argo-rollouts | platform | Helm `argo-rollouts`（段階リリースの controller。dashboard なし） | argo-rollouts |
 | 11 | observability | platform | `platform/observability` | observability |
 | 11 | sandbox-config | platform | `platform/shared-config/sandbox` | sandbox |
 | 11 | tailscale-connector | infrastructure | `infrastructure/networking/tailscale-operator` | tailscale |
 | 12 | api-hub、blog、cooklog、dashboard、hitomi、hitomi-pdf、home-camera、market-collector、nature-remo、portfolio、rsshub | apps | `apps/<app>` | sandbox |
+| 12 | trivy-operator | infrastructure | Helm `trivy-operator`（sandbox のイメージの定期スキャン） | trivy-system |
 | 13 | platform-access | access | `access/platform`（argocd / harbor / observability / rustfs の経路） | nginx-gateway |
 | 14 | dns-core | access | `access/dns/core` | kube-system |
 | 14 | dns-tailscale | access | `access/dns/tailscale` | tailscale |

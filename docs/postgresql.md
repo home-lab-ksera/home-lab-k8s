@@ -43,6 +43,15 @@ sandbox のアプリは次を使います（既存のアプリのマニフェス
 
 Harbor の rollout 中は新旧の Pod が同時に接続します。replica や Job を足すときは、合計が 80 に収まるか確認します。
 
+### PgBouncer（Pooler）
+
+[postgresql-pooler.yaml](../manifests/platform/shared-postgresql/postgresql-pooler.yaml) が CloudNativePG の `Pooler` で PgBouncer を 1 つ動かします。
+接続先は `postgresql-pooler.database.svc:5432` です。`poolMode: transaction` で、`max_prepared_statements` を有効にしているので sqlx の prepared statement も通ります。
+
+- サーバー証明書は Cluster の `postgresql-server-tls` を使い回すため、`postgresql-pooler.database.svc` を証明書の DNS 名に含めています（[証明書](#証明書)）。
+- 受信は [postgresql-pooler-networkpolicy.yaml](../manifests/platform/shared-postgresql/postgresql-pooler-networkpolicy.yaml) で、PostgreSQL に接続できる相手（sandbox のラベル付き Pod、Harbor、Grafana、CloudNativePG の operator）に絞っています。
+- `default_pool_size` は PostgreSQL 側への接続数の上限です。アプリごとの `PGPOOL_MAX` は Pooler を通る接続には効きませんが、Pooler 自身の `max_client_conn` と合わせて調整します。
+
 ### 管理端末から
 
 ```bash

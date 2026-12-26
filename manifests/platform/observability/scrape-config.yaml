@@ -141,6 +141,12 @@ data:
           - source_labels: [__meta_kubernetes_pod_node_name]
             target_label: node
 
+      # Trivy Operator の検出結果（trivy_image_vulnerabilities など）。
+      - job_name: trivy-operator
+        static_configs:
+          - targets:
+              - trivy-operator.trivy-system.svc.cluster.local:80
+
       - job_name: kubernetes-pods-annotated
         kubernetes_sd_configs:
           - role: pod
