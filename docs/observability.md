@@ -19,7 +19,7 @@
 | 自宅 | vmagent | 自宅の収集（[scrape-config.yaml](../manifests/platform/observability/scrape-config.yaml)）。`site="home"` を付けて OCI に送る | 送れない間は emptyDir に 1Gi まで |
 | 自宅 | Alloy | 自宅のクラスタの Pod ログ・Kubernetes イベントの収集と転送、外形監視（`site="home"`） | local-path（送信待ち） |
 | 自宅 | metrics-server | `kubectl top` | なし |
-| 自宅 | Tetragon | eBPF の実行監視（exec・ファイル・通信）。イベントは Pod のログに出て Loki へ、`tetragon_events_total` は vmagent が読む | なし |
+| 自宅 | Tetragon | eBPF の実行監視（exec・exit）。イベントは Pod のログに出て Loki へ、`tetragon_events_total` は vmagent が読む | なし |
 | 自宅 | Trivy Operator | sandbox のイメージを 24 時間ごとに再スキャンし、`VulnerabilityReport` などの CRD に残す | CRD（TTL 24 時間） |
 | 自宅 | node-problem-detector | カーネルのハング・読み取り専用ファイルシステムを Node condition とイベントにする | なし |
 | 自宅 | kube-bench | 週 1 回 CIS Kubernetes Benchmark を control-plane で実行。ログは Loki へ | なし |
@@ -98,7 +98,7 @@ Kubernetes のイベント（Warning など）も、Alloy の `loki.source.kuber
 
 ### セキュリティの監視
 
-- **Tetragon**: 自宅の全ノードで動き、`sandbox` の exec・ファイル・通信のイベントを JSON で Pod のログに出します。
+- **Tetragon**: 自宅の全ノードで動き、`sandbox` の exec・exit のイベントを JSON で Pod のログに出します。
   ログは `{namespace="tetragon", container="export-stdout"}` で見ます。`kube-system` と `cilium` のイベントは出しません。
   最初は観測だけ（`observe`）で、kill はしません。
 - **Trivy Operator**: `sandbox` の Pod が使うイメージを 24 時間ごとに再スキャンし、`VulnerabilityReport`（HIGH / CRITICAL、修正済みのみ）を作ります。
