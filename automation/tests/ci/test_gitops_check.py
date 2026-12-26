@@ -55,9 +55,9 @@ class GitOpsTests(unittest.TestCase):
         self.app["spec"]["sources"] = [source]
         self.check_error("targetRevision must be HEAD")
 
-    def test_prune_false_only_for_argocd(self):
+    def test_prune_false_is_rejected(self):
         self.app["spec"]["syncPolicy"] = {"automated": {"prune": False}}
-        self.check_error("prune: false is only for")
+        self.check_error("Application must use prune: true")
 
     def test_external_secret_placement(self):
         self.write("manifests/apps/demo/secret.yaml", {"apiVersion": "external-secrets.io/v1", "kind": "ExternalSecret",

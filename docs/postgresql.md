@@ -96,7 +96,7 @@ DB を足すときは、[postgresql-cnpg-databases.yaml](../manifests/platform/s
 
 1. ESC の `postgresql.password`（`app`）または `postgresql.admin_password`（`postgres`）を新しい値にする。
 2. ExternalSecret を [force-sync](secrets.md#値を変える) する（`postgresql-cnpg-app`、`postgresql-cnpg-superuser`、`application-postgresql`、`harbor-database-secret`、`grafana-postgresql`）。
-3. CNPG が Secret の変更を読んで DB のパスワードを更新します（数十秒）。sandbox のアプリと Grafana は Reloader が再起動する。Harbor は手で再起動する。
+3. CNPG が Secret の変更を読んで DB のパスワードを更新します（数十秒）。sandbox のアプリ、Grafana、Harbor は Reloader が再起動する（Harbor は DB の待機 init container が反映を待つ）。
 
 1 から 3 の間は、アプリが DB に接続できないことがあります。
 

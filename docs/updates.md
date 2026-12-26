@@ -4,15 +4,15 @@
 |---|---|
 | 公開イメージ、外部の Helm chart（Harbor、RustFS を含む）、ArgoCD、GitHub Actions | Renovate の PR。minor・patch は自動マージ、major は手でマージ（下記） |
 | PostgreSQL | minor は Renovate の自動マージ、major は手作業（バックアップと pg_upgrade） |
-| Gateway API の CRD | 手作業 |
+| Gateway API の CRD | [upstream-manifests.yml](../.github/workflows/upstream-manifests.yml) が最新のリリースを取り込んで PR を作る。互換性を確かめて手でマージ（下記） |
 | 自作アプリのイメージ | 自動（[アプリ配布](app-delivery.md)） |
 | アプリのリポジトリの依存 | 各リポジトリの Renovate の PR。major 以外は CI が通れば自動マージ（下記） |
 | Kubernetes | Renovate の PR が自動でマージされ、ホストの timer が自動で適用（下記） |
 | OCI の k3s | Renovate が [plans.yaml](../manifests/oci/platform/system-upgrade/plans.yaml) の版の PR を作り（minor は 1 つずつ、日曜のメンテナンスの時間に自動マージ）、system-upgrade-controller が server、agent の順に上げる |
-| OCI の system-upgrade-controller | 手作業。同じ版の配布物（`crd.yaml`、`system-upgrade-controller.yaml`）を [system-upgrade/](../manifests/oci/platform/system-upgrade/) に取り直す |
+| OCI の system-upgrade-controller | [upstream-manifests.yml](../.github/workflows/upstream-manifests.yml) が最新のリリースの配布物（`crd.yaml`、`system-upgrade-controller.yaml`）を取り込んで PR を作る。手でマージ（下記） |
 | OCI のノードの OS | unattended-upgrades がセキュリティ更新を入れ、再起動が要るときは kured（`oci-kured`）が**日曜 04:00〜06:00 JST** に 1 台ずつ drain して再起動する。Slack に知らせる |
 | containerd | スクリプト（下記） |
-| ホストの OS | unattended-upgrades。再起動は毎週日曜 13:30 に自動（[日常運用](operations.md#ホストの自動再起動)） |
+| ホストの OS | unattended-upgrades。再起動は日曜 13:30・15:30・17:30 に自動（[日常運用](operations.md#ホストの自動再起動)） |
 
 major 以外（minor・patch）は CI が通ると自動でマージされます。データを持つもの、ArgoCD、Kubernetes も同じです。major だけは手で確かめてマージします。
 
@@ -38,7 +38,7 @@ minor・patch の PR は、Renovate が GitHub の auto-merge を有効にして
 公開から 3 日待つ設定は自動マージにも効きます。major は Dependency Dashboard で承認してから PR が作られ、手でマージします。
 
 データを持つもの（PostgreSQL、Loki、VictoriaMetrics、Grafana、Harbor、RustFS）、ArgoCD、Kubernetes も、minor・patch は自動でマージされます。
-止まる更新（Kubernetes、PostgreSQL、Harbor、RustFS）は、日曜 09:00〜10:59 にだけ PR が作られて自動マージされます（[メンテナンスの時間](operations.md#メンテナンスの時間)）。Kubernetes はその日の 12:15 までにクラスタの更新が始まり（API サーバーの短い停止と worker の drain）、ArgoCD は `argocd-core` が `prune: false` なので、不要になったリソースを後で手で消します。
+止まる更新（Kubernetes、PostgreSQL、Harbor、RustFS）は、日曜 09:00〜10:59 にだけ PR が作られて自動マージされます（[メンテナンスの時間](operations.md#メンテナンスの時間)）。Kubernetes はその日の 12:15 までにクラスタの更新が始まります（API サーバーの短い停止と worker の drain）。ArgoCD は `argocd-core` も prune するので、新しい版で不要になったリソースも自動で消えます（CRD は `Prune=false` で残ります）。
 
 自動マージを止めたいときは、Dependency Dashboard の issue か PR で auto-merge を外すか、該当のパッケージに `"automerge": false` の packageRule を足します。
 自動でマージされた更新も、壊れていれば Slack のアラートで分かります。戻すときは、その commit を revert する PR を作ります。
@@ -53,6 +53,14 @@ minor・patch の PR は、Renovate が GitHub の auto-merge を有効にして
 **NGINX Gateway Fabric** を上げるときは、対応する Gateway API の CRD の版を確かめます。CRD が先です
 （[gateway-api/](../manifests/infrastructure/networking/nginx-gateway-fabric/gateway-api/) のファイルを差し替えて反映を確認してから、chart を上げる）。
 反映後に Gateway と Route の状態、Harbor への push（本文サイズの制限解除）、nature-remo の送信元制限を確かめます。
+
+### 同梱している upstream の配布物
+
+[upstream-manifests.yml](../.github/workflows/upstream-manifests.yml) が月曜 06:00 JST に、
+[update-upstream-manifests.sh](../automation/scripts/ci/update-upstream-manifests.sh) で次の最新リリースを取り込み、PR を作ります。自動マージはしません。
+
+- Gateway API の CRD（[gateway-api/](../manifests/infrastructure/networking/nginx-gateway-fabric/gateway-api/)）: NGINX Gateway Fabric が対応している版か確かめてからマージします。
+- system-upgrade-controller の配布物（[system-upgrade/](../manifests/oci/platform/system-upgrade/)）: 同じ版の `crd.yaml` と `system-upgrade-controller.yaml` を置き換えます。OCI の system-upgrade-controller はマージ後すぐに新しい版になります。
 
 ## PostgreSQL
 
@@ -90,7 +98,7 @@ Renovate が [upstream/kustomization.yaml](../manifests/platform/argocd-config/u
 ArgoCD が自分自身を更新するので、bootstrap の再実行は要りません。
 [platform-deploy.sh](../automation/platform/platform-deploy.sh) は同じファイルから版を読むため、別に直すところはありません。
 
-`argocd-core` は `prune: false` です。新しい版で不要になったリソースは残るので、リリースノートを見て手で消します。
+`argocd-core` も `prune: true` です。新しい版で不要になったリソースは自動で消えます。CRD（Application、ApplicationSet、AppProject）は `argocd.argoproj.io/sync-options: Prune=false` を付けて残します。upstream が CRD を足したときは、消えないよう CI（gitops-check.py）が止めるので、同じ annotation を足します。
 
 ## アプリのリポジトリ
 

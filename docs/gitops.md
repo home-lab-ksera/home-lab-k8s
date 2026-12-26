@@ -139,7 +139,7 @@ API には egress の Service `argocd/oci-k8s-api`（Tailscale）を通って届
 
 Source の列は `manifests/` からの相対パスです。定義は [bootstrap/applications/](../manifests/bootstrap/applications/) にあり、Helm chart の版もそこに書いてあります。
 
-- `argocd-projects` と `argocd-core` だけ `prune: false` です。upstream から消えたリソースは手で消します。
+- すべての Application が `prune: true` です。upstream から消えたリソースは自動で消えます。`argocd-core` の CRD は消すと全 Application が消えるため、`argocd.argoproj.io/sync-options: Prune=false` を付けて残します。
 - `argocd-projects` と `argocd-core` は同じディレクトリを見ます。前者は AppProject のファイルだけを、後者は Kustomize で本体と設定を描画します。
 - `platform-access` は基盤の HTTPRoute のほかに、ノードの `/etc/hosts` を直す DaemonSet を持ちます（[Harbor とノードの名前解決](access.md#harbor-とノードの名前解決)）。
 

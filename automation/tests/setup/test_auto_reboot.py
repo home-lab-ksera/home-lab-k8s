@@ -92,6 +92,17 @@ esac''')
         self.assertIn('API に届かない', result.stdout)
         self.assertNotIn('systemctl reboot', trace)
 
+    def test_postponed_notification_is_sent_once_per_reboot_required(self):
+        self.reboot_required.write_text('')
+        result, trace = self.run_script(JOBS='sandbox hitomi-monitor-1 1 CronJob\\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('curl', trace)
+        self.trace.write_text('')
+        result, trace = self.run_script(JOBS='sandbox hitomi-monitor-1 1 CronJob\\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('見送りの通知は送信済み', result.stdout)
+        self.assertNotIn('curl', trace)
+
     def test_dry_run_neither_notifies_nor_reboots(self):
         self.reboot_required.write_text('')
         result, trace = self.run_script('--dry-run')

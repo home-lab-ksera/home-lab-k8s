@@ -77,6 +77,9 @@ fi
 log_section "GitOps references and registration"
 python3 "$ROOT_DIR/automation/scripts/ci/gitops-check.py"
 
+log_section "Markdown links and anchors"
+python3 "$ROOT_DIR/automation/scripts/ci/check-markdown-links.py"
+
 log_section "Kubeconform"
 require_command kubeconform
 require_command helm

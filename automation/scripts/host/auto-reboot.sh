@@ -4,10 +4,11 @@
 #
 #   auto-reboot.sh             再起動が要り、止めてよい状態なら、通知して再起動する
 #   auto-reboot.sh --dry-run   判定だけ表示する（通知も再起動もしない）
-#   auto-reboot.sh --after-boot 再起動のあとに 1 回だけ実行する。復旧を待って結果を通知する
+#   auto-reboot.sh --after-boot 起動のあとに 1 回だけ実行する。復旧を待って結果を通知する
 #
 # 見送る条件: Kubernetes の自動更新が動いている、API に届かない、CronJob の Job が待っても終わらない。
-# 見送ったら次の timer（翌週）で再判定する。HostRebootRequired（7 日）が知らせる。
+# 日曜の 13:30・15:30・17:30 に再判定する。見送りの通知は、同じ再起動待ちの間は最初の 1 回だけ送る。
+# それでも再起動できなければ HostRebootRequired（7 日）が知らせる。
 set -euo pipefail
 
 ENV_FILE="${K8S_AUTO_REBOOT_ENV:-/etc/k8s-auto-reboot.env}"
@@ -25,6 +26,7 @@ JOB_CHECK_INTERVAL_SECONDS="${JOB_CHECK_INTERVAL_SECONDS:-300}"
 RECOVER_WAIT_SECONDS="${RECOVER_WAIT_SECONDS:-900}"
 export KUBECONFIG="${KUBECONFIG:-/home/${RUN_USER}/.kube/config}"
 marker="$STATE_DIR/rebooted-at"
+skip_marker="$STATE_DIR/skip-notified"
 
 mode="run"
 case "${1:-}" in
@@ -52,6 +54,25 @@ notify() {
     || log "Slack への通知に失敗しました"
 }
 
+skip_fingerprint() {
+  { cat "$REBOOT_REQUIRED_FILE" 2>/dev/null || true; cat "${REBOOT_REQUIRED_FILE}.pkgs" 2>/dev/null || true; } | tr '\n' ' '
+}
+
+# 同じ再起動待ちの間は、見送りの通知を 1 回だけ送る。
+notify_skip() {
+  local message="$1" current
+  current="$(skip_fingerprint)"
+  if [[ -f "$skip_marker" ]] && [[ "$(cat "$skip_marker" 2>/dev/null || true)" == "$current" ]]; then
+    log "見送りの通知は送信済みです: $message"
+    return 0
+  fi
+  if [[ "$mode" != "dry-run" ]]; then
+    mkdir -p "$STATE_DIR"
+    printf '%s' "$current" >"$skip_marker"
+  fi
+  notify "$message"
+}
+
 # 中断するとやり直しや二重の通知が起きる、CronJob の Job だけを待つ。単独の Job（再試行を続けるものなど）は待たない。
 active_cronjob_jobs() {
   kubectl get jobs -A --no-headers \
@@ -60,10 +81,11 @@ active_cronjob_jobs() {
 }
 
 after_boot() {
-  local started problems=()
+  local started problems=() automatic=0
   started="$(cat "$marker" 2>/dev/null || true)"
-  rm -f "$marker"
-  log "再起動のあとの確認を始めます（再起動の開始: ${started:-不明}）"
+  [[ -n "$started" ]] && automatic=1
+  rm -f "$marker" "$skip_marker"
+  log "起動のあとの確認を始めます（再起動の開始: ${started:-不明}）"
   if ! runuser -u "$RUN_USER" -- env HOME="/home/${RUN_USER}" KUBECONFIG="$KUBECONFIG" \
       RECOVER_MAX_WAIT_SECONDS="$RECOVER_WAIT_SECONDS" "$REPO_DIR/automation/scripts/recover-after-reboot.sh"; then
     problems+=("recover-after-reboot.sh が失敗しました")
@@ -84,11 +106,15 @@ after_boot() {
   [[ -z "$not_ready" ]] || problems+=("Ready でない Node: $(tr '\n' ' ' <<<"$not_ready")")
   [[ -z "$unhealthy" ]] || problems+=("Healthy でない Application: $(tr '\n' ' ' <<<"$unhealthy")")
   if ((${#problems[@]})); then
-    notify "再起動のあと、戻っていないものがあります:
+    notify "起動のあと、戻っていないものがあります:
 $(printf -- '- %s\n' "${problems[@]}")手順: docs/operations.md の「ホストを再起動したあと」"
     return 1
   fi
-  notify "再起動のあと、Node と全 Application が戻りました"
+  if (( automatic )); then
+    notify "再起動のあと、Node と全 Application が戻りました"
+  else
+    log "起動のあとの確認が完了しました（手動の起動なので成功は通知しません）"
+  fi
 }
 
 if [[ "$mode" == "after-boot" ]]; then
@@ -97,6 +123,7 @@ if [[ "$mode" == "after-boot" ]]; then
 fi
 
 if [[ ! -f "$REBOOT_REQUIRED_FILE" ]]; then
+  rm -f "$skip_marker"
   log "再起動は要りません"
   exit 0
 fi
@@ -104,23 +131,23 @@ packages="$(sort -u "${REBOOT_REQUIRED_FILE}.pkgs" 2>/dev/null | tr '\n' ' ' || 
 log "再起動が要ります（${packages:-パッケージ不明}）"
 
 if systemctl is-active --quiet k8s-auto-upgrade.service; then
-  notify "Kubernetes の自動更新が動いているため、再起動を見送りました。次の timer で再判定します"
+  notify_skip "Kubernetes の自動更新が動いているため、再起動を見送りました。次の timer で再判定します"
   exit 0
 fi
 if ! kubectl get nodes >/dev/null 2>&1; then
-  notify "Kubernetes の API に届かないため、再起動を見送りました。クラスタの状態を確かめてください"
+  notify_skip "Kubernetes の API に届かないため、再起動を見送りました。クラスタの状態を確かめてください"
   exit 1
 fi
 
 deadline=$((SECONDS + JOB_WAIT_SECONDS))
 while true; do
   if ! jobs="$(active_cronjob_jobs)"; then
-    notify "Job の一覧を取れないため、再起動を見送りました。クラスタの状態を確かめてください"
+    notify_skip "Job の一覧を取れないため、再起動を見送りました。クラスタの状態を確かめてください"
     exit 1
   fi
   [[ -n "$jobs" ]] || break
   if (( SECONDS >= deadline )); then
-    notify "CronJob の Job が終わらないため、再起動を見送りました: $(tr '\n' ' ' <<<"$jobs")"
+    notify_skip "CronJob の Job が終わらないため、再起動を見送りました: $(tr '\n' ' ' <<<"$jobs")"
     exit 0
   fi
   log "Job の終了を待ちます: $(tr '\n' ' ' <<<"$jobs")"

@@ -77,10 +77,10 @@ OCI の k3s で動きます。hitomi-monitor のブラウザーは arm64 にも�
 | CronJob `hitomi-pdf-monitor` | JST 00:50 と 07:50。`--plan` で取得する項目を DB に登録 |
 | Deployment `media-worker` | `--worker`。登録された項目を取得し、api-hub 経由で S3 に置く |
 | Deployment `media-api` | `--serve`。カタログの API と PDF・動画のアップロード。dashboard が使う |
-| CronJob `media-reconcile` | 毎時 20 分。期限切れや古い未完了の整理（S3 には接続しない） |
+| CronJob `media-reconcile` | 毎時 20 分。failed の自動再試行、期限切れや古い未完了の整理（S3 には接続しない） |
 | CronJob `media-verify-objects` | 毎日 04:40 JST。カタログにあるオブジェクトが S3 に実在するか確認 |
 
-- 取得は 1 項目ずつ、lease と再試行（最大 8 回）で管理します。失敗を一括で取り直すことはしません。
+- 取得は 1 項目ずつ、lease と再試行（最大 8 回）で管理します。失敗を一括で取り直すことはしません。8 回失敗した項目は、`media-reconcile` が 1 日 1 回、3 回まで自動で再試行します。
 - worker の一時領域はノードのディスク上の emptyDir（6GiB）です。1 ファイルの上限は 5GiB で、ノードの空きを 4GiB 残せないときは中断して再試行に回します。
   worker は replica 1 / Recreate を保ちます（一時領域を共有しないため）。
 - PDF と動画は、ブラウザーが署名付き URL で S3 から直接取得します。URL は api-hub が発行します。

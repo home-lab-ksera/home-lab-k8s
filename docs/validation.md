@@ -23,7 +23,8 @@ validate.sh が順に実行するもの:
 | actionlint | `.github/workflows/` の構文 |
 | 回帰テスト | [automation/tests/](../automation/tests/) の unittest（構築スクリプト、NetworkPolicy、CI スクリプト、DB 初期化）と、アラートルールの `promtool test rules` |
 | shellcheck / yamllint | `automation/` の shell、`manifests/` と `automation/infrastructure/` の YAML |
-| [gitops-check.py](../automation/scripts/ci/gitops-check.py) | Application の `HEAD`、source のパス（重複を含む）、アプリと bootstrap Kustomization の登録漏れ、ExternalSecret の置き場所、`prune: false`、同じリソースを 2 つの Application が持っていないか |
+| [gitops-check.py](../automation/scripts/ci/gitops-check.py) | Application の `HEAD`、source のパス（重複を含む）、アプリと bootstrap Kustomization の登録漏れ、ExternalSecret の置き場所、`prune: false`、argocd-core の CRD の `Prune=false`、同じリソースを 2 つの Application が持っていないか |
+| [check-markdown-links.py](../automation/scripts/ci/check-markdown-links.py) | Markdown の相対リンクと見出しアンカーの切れ |
 | kustomize + kubeconform | すべての `kustomization.yaml` を `--enable-helm` で描画して schema を検証。CRD のスキーマは、bootstrap の Application が指す Helm chart をその版で描画して取り出す（[chart-crd-schemas.py](../automation/scripts/ci/chart-crd-schemas.py)）。chart に無い CRD は datree のカタログを使う |
 | [admission-check.sh](../automation/scripts/ci/admission-check.sh) | 描画結果に、クラスタと同じ ValidatingAdmissionPolicy を kyverno CLI で当てる（下記） |
 
@@ -38,7 +39,7 @@ OCI では tailnet への公開に `loadBalancerClass: tailscale` の LoadBalanc
 |---|---|
 | `homelab-no-external-service`、`homelab-no-ingress` | `NodePort` / `LoadBalancer` / `externalIPs` の Service と、tailscale 以外の Ingress。許可は `nginx-gateway`（Gateway から作られる Service）と `tailscale/tailscale-split-dns` |
 | `homelab-first-party-latest-*` | sandbox 以外での、自作イメージ（`harbor.internal.qroksera.com/`）の `:latest` |
-| `homelab-application-prune` | `argocd-projects` と `argocd-core` 以外の Application の `prune: false` |
+| `homelab-application-prune` | Application の `prune: false`（消したくないリソースには `Prune=false` を付ける） |
 
 Binding は `validationActions: [Deny, Audit]` で、違反する作成・変更を拒否し、監査ログにも残します（2026-12-06 から。それまで 1 週間 `[Warn, Audit]` で違反が無いことを確かめた）。
 拒否は kubectl や ArgoCD の同期の応答に出ます。規則で正当なものが止まったら、規則か許可リストを直します。
@@ -58,7 +59,6 @@ sudo sh -c "grep -h 'validation.policy.admission.k8s.io' /var/log/kubernetes/aud
 - 外部 Helm chart の Application が実際に同期できるか、admission を通るか。
 - Secret の実際の値、URL の疎通、データの復元。
 - operator が後から作る Service や Pod（NGINX Gateway、Tailscale）。これらは描画結果に現れません。
-- Markdown のリンク切れ。文書を動かしたら相対リンクを手で確認します。
 
 ## ローカルの toolchain
 
@@ -95,6 +95,7 @@ promtool test rules automation/tests/observability/*.test.yaml
 | [ci-deploy-validate.yml](../.github/workflows/ci-deploy-validate.yml) | push、PR、手動 | `validate`（validate.sh）、`setup-behavior`（構築スクリプトの回帰テスト）、`platform-configs`（Loki / Alloy / Alertmanager / Renovate の設定を実際のイメージで検証。Alertmanager は通知の経路も確かめる） |
 | [rebuild-drill.yml](../.github/workflows/rebuild-drill.yml) | 日曜 05:00 JST、手動、構築スクリプトを変える PR | 0 からの再構築訓練（[構築と再構築](bootstrap.md#再構築訓練)）。必須チェックではない |
 | [tailscale-policy.yml](../.github/workflows/tailscale-policy.yml) | `tailscale/` の変更、手動 | Tailnet の ACL を PR で検証し、`main` で適用（[アクセス経路](access.md#tailnet)） |
+| [upstream-manifests.yml](../.github/workflows/upstream-manifests.yml) | 月曜 06:00 JST、手動 | 同梱している Gateway API の CRD と system-upgrade-controller の最新リリースを取り込み、PR を作る（[更新](updates.md#同梱している-upstream-の配布物)） |
 | [publish-harbor.yml](../.github/workflows/publish-harbor.yml) | アプリリポジトリから呼ぶ | イメージの build と Harbor への push（[アプリ配布](app-delivery.md)） |
 | [rust-verify.yml](../.github/workflows/rust-verify.yml) | アプリリポジトリから呼ぶ | fmt、clippy、cargo-audit |
 

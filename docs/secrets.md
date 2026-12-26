@@ -75,19 +75,19 @@ kubectl -n <namespace> describe externalsecret <name>
 ## Reloader
 
 [Reloader](../manifests/platform/reloader/manifest.yaml) は、Secret や ConfigMap が変わったときに、annotation を付けた workload を再起動します。
-見ているのは **`sandbox`・`observability`・`database` だけ** で、Job と CronJob は対象外です。
+見ているのは **`sandbox`・`observability`・`database`・`harbor`** で、Job と CronJob は対象外です。
 
 | 対象 | 再起動のきっかけ |
 |---|---|
 | api-hub、cooklog、media-api、media-worker、home-camera | 参照しているすべての Secret / ConfigMap（`reloader.stakater.com/auto`） |
 | Alertmanager | `alertmanager-slack`、`alertmanager-heartbeat` |
 | Grafana | `grafana-postgresql` |
+| harbor-core、harbor-jobservice | `harbor-database-secret`（DB の待機 init container が CNPG の反映を待つ） |
 
-`harbor` は Reloader の対象外です。Harbor のマニフェストにも annotation はありますが、効きません。
-Harbor の Secret を変えたら、手で再起動します。
+Harbor の DB 以外の Secret（`harbor-internal-secret`、`harbor-admin-secret`、`harbor-registry`）を変えたときは、手で再起動します。
 
 ```bash
-kubectl -n harbor rollout restart deployment harbor-core harbor-jobservice
+kubectl -n harbor rollout restart deployment harbor-core harbor-jobservice harbor-registry
 ```
 
 PostgreSQL のサーバー証明書の更新は Reloader ではなく CloudNativePG が読み込みます（再起動しません。[証明書](postgresql.md#証明書)）。
