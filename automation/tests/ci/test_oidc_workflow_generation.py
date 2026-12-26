@@ -189,8 +189,8 @@ class OidcWorkflowGenerationTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(self.workflow_path().exists())
 
-    def test_legacy_arguments_and_owner_override(self):
-        result = self.run_generator("Test.Repo", "0", "9", "latest", GITHUB_USERNAME="example")
+    def test_owner_override(self):
+        result = self.run_generator("Test.Repo", GITHUB_USERNAME="example")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls()[0]["args"], ["api", "repos/example/Test.Repo"])
         self.check_workflow("main")

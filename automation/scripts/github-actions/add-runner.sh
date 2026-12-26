@@ -42,11 +42,6 @@ done
 case ${#POSITIONAL[@]} in
     0) STRATEGY=latest ;;
     1) STRATEGY="${POSITIONAL[0]}" ;;
-    3)
-        [[ "${POSITIONAL[0]}" =~ ^[0-9]+$ && "${POSITIONAL[1]}" =~ ^[0-9]+$ ]] || exit 1
-        STRATEGY="${POSITIONAL[2]}"
-        log_warning "旧 min/max は使用しません。GitHub-hosted runner を使用します。"
-        ;;
     *) usage >&2; exit 1 ;;
 esac
 [[ "$STRATEGY" == latest ]] || { log_error "strategy は latest のみ指定可能です"; exit 1; }

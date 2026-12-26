@@ -1,4 +1,4 @@
-"""ノードの既存 hosts を壊さずに Harbor の外部経路を除去する回帰テスト。"""
+"""ノードの既存 hosts を壊さずに Harbor の内部 Gateway の名前解決を保つ回帰テスト。"""
 import os
 from pathlib import Path
 import subprocess
@@ -39,11 +39,11 @@ class HarborNodeHostsTests(unittest.TestCase):
             subprocess.run(["sh", str(SCRIPT)], env=env, check=True, capture_output=True)
             actual = path.read_text()
             self.assertIn("127.0.0.1 localhost\n", actual)
-            self.assertIn("104.21.48.44 another-host # keep this alias\n", actual)
+            self.assertIn("104.21.48.44 harbor.qroksera.com another-host # keep this alias\n", actual)
             self.assertIn("192.168.122.20 unrelated-harbor.qroksera.com\n", actual)
+            self.assertIn("192.168.122.99 harbor.qroksera.com\n", actual)
             self.assertIn("# harbor.qroksera.com is managed separately\n", actual)
             self.assertNotIn("::1", actual)
-            self.assertNotIn("192.168.122.99", actual)
             self.assertEqual(actual.splitlines()[-1], EXPECTED)
             self.assertEqual(path.stat().st_ino, inode)
             result = subprocess.run(["sh", str(SCRIPT)], env=env, check=True, capture_output=True)
