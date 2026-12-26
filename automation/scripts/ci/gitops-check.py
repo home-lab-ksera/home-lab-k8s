@@ -38,7 +38,7 @@ def applications(base):
 
 def yaml_docs(root):
     for path in sorted((root / "manifests").rglob("*.yaml")):
-        if "/charts/" in path.as_posix():
+        if "/charts/" in path.as_posix() or "/vendor-charts/" in path.as_posix():
             continue
         for doc in yaml.safe_load_all(path.read_text()):
             if isinstance(doc, dict):
