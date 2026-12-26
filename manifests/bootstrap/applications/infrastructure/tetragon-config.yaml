@@ -16,7 +16,7 @@ spec:
     path: manifests/infrastructure/security/tetragon
   destination:
     server: https://kubernetes.default.svc
-    namespace: tetragon
+    namespace: sandbox
   syncPolicy:
     automated:
       prune: true

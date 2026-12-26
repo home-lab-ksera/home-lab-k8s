@@ -101,7 +101,7 @@ Kubernetes のイベント（Warning など）も、Alloy の `loki.source.kuber
 - **Tetragon**: 自宅の全ノードで動き、`sandbox` の exec・ファイル・通信のイベントを JSON で Pod のログに出します。
   ログは `{namespace="tetragon", container="export-stdout"}` で見ます。`kube-system` と `cilium` のイベントは出しません。
   最初は観測だけ（`observe`）で、kill はしません。`sandbox` が ServiceAccount の token を開くと
-  `PROCESS_KPROBE` のイベント（`TracingPolicy observe-sandbox-token-read`）が出ます。
+  `PROCESS_KPROBE` のイベント（`TracingPolicyNamespaced observe-sandbox-token-read`）が出ます。
 - **Trivy Operator**: `sandbox` の Pod が使うイメージを 24 時間ごとに再スキャンし、`VulnerabilityReport`（HIGH / CRITICAL、修正済みのみ）を作ります。
   DB は `trivy-system` の Trivy サーバー（`trivy-service`、local-path 2Gi）が持ち、スキャン Job はクライアントとして問い合わせます。
   複数コンテナの Pod を同時にスキャンしてもキャッシュが競合しません。`kubectl -n sandbox get vulnerabilityreports` か、
