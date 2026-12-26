@@ -1,0 +1,55 @@
+name: Upstream Manifests
+
+# 同梱している Gateway API の CRD と system-upgrade-controller の配布物を最新にし、PR を作る。
+# 互換性は自動で判定できないため、自動マージはしない（docs/updates.md）。
+on:
+  schedule:
+    # 月曜 06:00 JST
+    - cron: "0 21 * * 0"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/upstream-manifests.yml
+      - automation/scripts/ci/update-upstream-manifests.sh
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: upstream-manifests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Check upstream releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash automation/scripts/ci/update-upstream-manifests.sh
+      - name: Open or update pull request
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ -z "$(git status --porcelain)" ]]; then
+            echo "更新はありません"
+            exit 0
+          fi
+          branch="chore/upstream-manifests"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A
+          git commit -m "chore: upstream の Gateway API と system-upgrade-controller を更新する"
+          git push --force origin "$branch"
+          if gh pr list --head "$branch" --state open --json number --jq '.[0].number' | grep -q .; then
+            echo "既存の PR を更新しました"
+          else
+            gh pr create --base main --head "$branch" \
+              --title "chore: upstream の Gateway API と system-upgrade-controller を更新する" \
+              --body "$(printf '%s\n' '## 概要' '同梱している upstream の配布物を最新のリリースに更新しました。' '' 'Gateway API の CRD を上げたときは、NGINX Gateway Fabric が対応している版か確かめてからマージします（docs/updates.md）。' '' '## 検証' '- この PR の CI' '' '🤖 Generated with [Claude Code](https://claude.com/claude-code)')"
+          fi

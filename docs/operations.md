@@ -34,7 +34,7 @@ worker の drain や再起動が録画中に起きると、書きかけのファ
 |---|---|
 | 日曜 09:00〜10:59 | Renovate が止まる更新（Kubernetes、PostgreSQL、Harbor、RustFS）の PR を作り、CI が通れば自動マージする（[更新](updates.md#自動マージ)） |
 | 日曜 09:15〜12:15 の毎時 | Kubernetes の自動更新（worker の drain を含む。[更新](updates.md#自動更新ホスト)） |
-| 日曜 13:30 | ホストの自動再起動（[下記](#ホストの自動再起動)） |
+| 日曜 13:30・15:30・17:30 | ホストの自動再起動（見送ったときは同じ日の次の時刻に再判定。[下記](#ホストの自動再起動)） |
 | 毎日 14:00 | descheduler が、drain で control-plane に寄った Pod を worker へ戻す（[下記](#pod-の偏りを戻す)） |
 
 Kubernetes の PR を手でマージしても、適用は次の日曜のこの時間です。急ぐときは `make upgrade-safe` を昼に手で実行します。
@@ -85,14 +85,15 @@ kubectl -n <namespace> create job "<name>-manual-$(date +%s)" --from=cronjob/<cr
 
 ## ホストの自動再起動
 
-unattended-upgrades がカーネルなどを入れて再起動が要るようになると、ホストの `k8s-auto-reboot.timer` が**毎週日曜 13:30** に再起動します。
+unattended-upgrades がカーネルなどを入れて再起動が要るようになると、ホストの `k8s-auto-reboot.timer` が**日曜 13:30・15:30・17:30** に判定し、止めてよい状態なら再起動します。
 本体は [auto-reboot.sh](../automation/scripts/host/auto-reboot.sh) です。
 
 - 再起動が要らなければ何もしません。
-- Kubernetes の自動更新が動いている、API に届かない、CronJob の Job が 1 時間待っても終わらない、のどれかなら見送り、翌週に再判定します。
-  単独の Job（CronJob から作られていないもの）は待ちません。
+- Kubernetes の自動更新が動いている、API に届かない、CronJob の Job が 1 時間待っても終わらない、のどれかなら見送り、同じ日の次の時刻に再判定します。
+  見送りの通知は、同じ再起動待ちの間は最初の 1 回だけ送ります。単独の Job（CronJob から作られていないもの）は待ちません。
 - 再起動の前と、起動後の確認の結果を Slack（`[k8s-auto-reboot]`）に送ります。起動後は `k8s-auto-reboot-check.service` が
   `make recover` と同じ復旧を待ち、NFS の export、Node の Ready、全 Application の Healthy を確かめます。
+  この service は起動のたびに動きます。手動の再起動や電源断からの起動では、失敗したときだけ通知します。
 - ホストは Wi-Fi だけなので、起動後にネットワークが戻らないとホストに入れません。そのときはデッドマンスイッチが知らせます。
 
 ```bash
@@ -129,14 +130,16 @@ kubectl describe node | grep -A8 'Allocated resources'
 
 ## ホストを再起動したあと
 
-VM は libvirt の autostart で自動的に起動し、クラスタは放っておいても戻ります。戻りを待って確認するには、ホストで次を実行します。
+VM は libvirt の autostart で自動的に起動し、クラスタは放っておいても戻ります。
+起動すると `k8s-auto-reboot-check.service` が [recover-after-reboot.sh](../automation/scripts/recover-after-reboot.sh) を動かし、
+`k8s-` で始まる VM のうち止まっているものを起動して、API の応答と Node の Ready を待ちます。手動の再起動でも同じで、戻らないものがあれば Slack に知らせます。
+VM を作り直すことはありません。
+
+手で確認したいときは、ホストで次を実行します。待ち時間は環境変数で延ばせます。
 
 ```bash
 make recover
 ```
-
-[recover-after-reboot.sh](../automation/scripts/recover-after-reboot.sh) は、`k8s-` で始まる VM のうち止まっているものを起動し、API の応答と Node の Ready を待ちます。
-VM を作り直すことはありません。待ち時間は環境変数で延ばせます。
 
 ```bash
 RECOVER_MAX_WAIT_SECONDS=600 RECOVER_CHECK_INTERVAL_SECONDS=15 make recover

@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parents[3]
 REPO_URL = "https://github.com/home-lab-ksera/home-lab-k8s.git"
 # 同じディレクトリを見てよい Application（argocd-projects は AppProject のファイルだけを include する）。
 SHARED_SOURCE_PATHS = {"manifests/platform/argocd-config"}
-# Application の prune: false。manifests/core/admission/application-prune.yaml と同じ一覧（CI の kyverno は CRD を扱えない）。
-PRUNE_FALSE_ALLOWED = {"argocd-projects", "argocd-core"}
+# 消したくないリソースは Application の prune: false ではなく、リソースに Prune=false を付ける。
+ARGOCD_CRD_PRUNE_ANNOTATION = "argocd.argoproj.io/sync-options"
+ARGOCD_CRD_PRUNE_VALUE = "Prune=false"
 CLUSTER_SCOPED_KINDS = {
     "Namespace", "ClusterRole", "ClusterRoleBinding", "CustomResourceDefinition", "StorageClass", "PriorityClass",
     "ClusterSecretStore", "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding",
@@ -95,9 +96,8 @@ def check(root, collisions=True):
             issues.append(f"{path.relative_to(root)}: ExternalSecret must live under {EXTERNAL_SECRETS_DIR}")
     for path, app in declared:
         label = f"{path.relative_to(root)}: {app['metadata']['name']}"
-        if ((app.get("spec", {}).get("syncPolicy") or {}).get("automated") or {}).get("prune") is False \
-                and app["metadata"]["name"] not in PRUNE_FALSE_ALLOWED:
-            issues.append(f"{label}: prune: false is only for {', '.join(sorted(PRUNE_FALSE_ALLOWED))}")
+        if ((app.get("spec", {}).get("syncPolicy") or {}).get("automated") or {}).get("prune") is False:
+            issues.append(f"{label}: Application must use prune: true (protect resources with Prune=false instead)")
         spec = app.get("spec", {})
         sources = spec.get("sources") or [spec.get("source", {})]
         for source in sources:
@@ -160,7 +160,31 @@ def check(root, collisions=True):
             issues.append(f"{path.relative_to(root)}: Application is not included in bootstrap kustomization")
     if collisions:
         check_collisions(root, declared, issues)
+    check_argocd_crds(root, declared, issues)
     return issues
+
+
+def check_argocd_crds(root, declared, issues):
+    """argocd-core が持つ CRD は、消えると全 Application が消えるので Prune=false が付いているか確認する。"""
+    for _, app in declared:
+        if app["metadata"]["name"] != "argocd-core":
+            continue
+        source_path = (app.get("spec", {}).get("source") or {}).get("path")
+        if not isinstance(source_path, str) or not (root / source_path / "kustomization.yaml").is_file():
+            continue
+        code, stdout, stderr = render(root / source_path)
+        if code:
+            issues.append(f"argocd-core: failed to render {source_path}: {stderr}")
+            return
+        for doc in yaml.safe_load_all(stdout):
+            if not isinstance(doc, dict) or doc.get("kind") != "CustomResourceDefinition":
+                continue
+            annotations = (doc.get("metadata") or {}).get("annotations") or {}
+            if annotations.get(ARGOCD_CRD_PRUNE_ANNOTATION) != ARGOCD_CRD_PRUNE_VALUE:
+                issues.append(
+                    f"argocd-core: CustomResourceDefinition/{doc['metadata']['name']} must set "
+                    f"{ARGOCD_CRD_PRUNE_ANNOTATION}: {ARGOCD_CRD_PRUNE_VALUE}"
+                )
 
 
 def main():

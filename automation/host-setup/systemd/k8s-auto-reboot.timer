@@ -1,9 +1,12 @@
 [Unit]
-Description=ホストの再起動の判定（毎週日曜 13:30）
+Description=ホストの再起動の判定（日曜 13:30・15:30・17:30）
 
 [Timer]
 # 録画（19:00〜09:00）の外で、Kubernetes の自動更新（日曜 09:15〜12:15）のあと（docs/operations.md）。
+# 見送ったときは同じ日の 15:30・17:30 に再判定する。
 OnCalendar=Sun *-*-* 13:30:00 Asia/Tokyo
+OnCalendar=Sun *-*-* 15:30:00 Asia/Tokyo
+OnCalendar=Sun *-*-* 17:30:00 Asia/Tokyo
 Persistent=false
 
 [Install]

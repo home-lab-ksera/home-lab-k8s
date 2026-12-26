@@ -1,4 +1,4 @@
-# ArgoCD の Application は prune する。prune: false は ArgoCD 自身（消すと自分が止まる）だけ（R-006）。
+# ArgoCD の Application は prune する。消したくないリソースには argocd.argoproj.io/sync-options: Prune=false を付ける。
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -14,10 +14,9 @@ spec:
   validations:
     - expression: >-
         object.kind != 'Application'
-        || object.metadata.name in ['argocd-projects', 'argocd-core']
         || !has(object.spec.syncPolicy) || !has(object.spec.syncPolicy.automated)
         || !has(object.spec.syncPolicy.automated.prune) || object.spec.syncPolicy.automated.prune
-      message: "Application の prune: false は argocd-projects と argocd-core だけです（R-006）"
+      message: "Application は prune: true にします。消したくないリソースには Prune=false を付けます"
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
