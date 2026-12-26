@@ -147,3 +147,6 @@ known_hosts.old
 manifests/**/charts/
 __pycache__/
 *.pyc
+
+# Harbor の同梱 chart は upstream のテンプレートをそのまま置く（*-secret.yaml などの除外より優先する）
+!manifests/platform/harbor/vendor-charts/**
