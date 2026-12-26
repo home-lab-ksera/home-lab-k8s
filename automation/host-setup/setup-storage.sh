@@ -235,7 +235,7 @@ sudo -n apt install -y nfs-kernel-server
 
 # Configure NFS exports
 log_status "Configuring NFS exports..."
-NFS_EXPORT="$MOUNT_BASE/nfs-share *(rw,sync,no_subtree_check,no_root_squash)"
+NFS_EXPORT="$MOUNT_BASE/nfs-share 192.168.122.0/24(rw,sync,no_subtree_check,no_root_squash)"
 
 # Backup exports file
 sudo -n cp /etc/exports /etc/exports.backup.$(date +%Y%m%d_%H%M%S) 2>/dev/null || true

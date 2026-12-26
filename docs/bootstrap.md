@@ -9,7 +9,7 @@
 
 | コマンド | 実体 | 内容 |
 |---|---|---|
-| `make phase1` | [setup-host.sh](../automation/host-setup/setup-host.sh) | ホストに KVM / libvirt / Docker / Terraform / kubectl を入れ、グループとサービスを設定 |
+| `make phase1` | [setup-host.sh](../automation/host-setup/setup-host.sh) | ホストに KVM / libvirt / Docker / Terraform / kubectl、node_exporter、unattended-upgrades、ufw、Tailscale を入れ、グループとサービスを設定 |
 | `make phase2` | [clean-and-deploy.sh](../automation/infrastructure/clean-and-deploy.sh) | 名前に `k8s` を含む VM・イメージ・Terraform 状態を削除し、VM、kubeadm クラスタ（kube-proxy なし）、Cilium を構築 |
 | `make bootstrap` | [platform-deploy.sh](../automation/platform/platform-deploy.sh) | ArgoCD の初期導入、ESC の token、root Application の適用、kubelet 証明書の確認 |
 | `make phase5` | [verify.sh](../automation/scripts/verify.sh) | kubeconfig を取得し、[cluster-check.sh](../automation/scripts/cluster-check.sh) で Node・Pod・ArgoCD の状態を確認 |
@@ -29,7 +29,7 @@
 | GitHub の webhook（このリポジトリ、`push`） | ArgoCD をすぐ同期させる。secret は `argocd-secret` の `webhook.github.secret`（[GitOps](gitops.md#webhook)） |
 | GitHub App（Org、Self-hosted runners の読み書き） | OCI の arm64 の runner の登録。秘密鍵は ESC（[アプリ配布](app-delivery.md#arm64-のビルド)） |
 | Cloudflare の Authenticated Origin Pulls のクライアント証明書 | 公開の入口の mTLS（[アクセス経路](access.md#cloudflare-以外からの接続を断るauthenticated-origin-pulls)） |
-| NFS の共有 | ホストの `/mnt/k8s-storage/nfs-share`。標準のフェーズは作らない（[setup-storage.sh](../automation/host-setup/setup-storage.sh) はディスクを操作するため、対象を確認して手で実行する） |
+| NFS の共有 | ホストの `/mnt/k8s-storage/nfs-share`。標準のフェーズは作らない（[setup-storage.sh](../automation/host-setup/setup-storage.sh) はディスクを操作するため、対象を確認して手で実行する。export も `192.168.122.0/24` に絞ってこのスクリプトが設定する） |
 
 ESC に入れるキーは [Secret 管理](secrets.md#一覧) を参照してください。
 
