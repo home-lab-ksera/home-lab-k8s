@@ -16,6 +16,12 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: postgresql
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: database
+          podSelector:
+            matchLabels:
+              cnpg.io/poolerName: postgresql-pooler
       ports:
         - protocol: TCP
           port: 5432

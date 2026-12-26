@@ -3,6 +3,8 @@ kind: Kustomization
 resources:
   - application-config.yaml
   - postgresql.yaml
+  - postgresql-pooler.yaml
+  - postgresql-pooler-networkpolicy.yaml
   - postgresql-cnpg-backup.yaml
   - postgresql-cnpg.yaml
   - postgresql-cnpg-databases.yaml

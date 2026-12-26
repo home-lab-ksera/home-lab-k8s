@@ -55,7 +55,8 @@ Internet に公開している経路はありません。利用者は LAN また
 | レジストリ | Harbor（自作イメージの保管。Trivy は無効） |
 | データ | RustFS（S3 互換）、PostgreSQL（CloudNativePG の 2 インスタンス） |
 | 監視 | 送り手だけ（vmagent、Alloy、kube-state-metrics、metrics-server）。保存・通知・画面（VictoriaMetrics、vmalert、Alertmanager、Loki、Grafana）は OCI（[監視](observability.md)） |
-| 補助 | Reloader（Secret / ConfigMap の変更で Pod を再起動）、kubelet-csr-approver（kubelet の serving 証明書の CSR を承認）、descheduler（drain で偏った Pod を戻す） |
+| セキュリティ | policy-controller（イメージ署名）、Tetragon（eBPF の実行監視）、Trivy Operator（sandbox のイメージの定期スキャン）、kube-bench（週次の CIS ベンチマーク）、node-problem-detector（ノードの問題） |
+| 補助 | Reloader（Secret / ConfigMap の変更で Pod を再起動）、kubelet-csr-approver、descheduler（drain で偏った Pod を戻す）、trust-manager（CA バンドルの配布）、VPA recommender（requests の推奨値）、Argo Rollouts（段階リリース） |
 
 アプリは api-hub、blog、cooklog、dashboard、hitomi、hitomi-pdf、home-camera、market-collector、nature-remo、portfolio、rsshub の 11 個で、
 すべて `sandbox` namespace に置きます。役割は [アプリ一覧](apps.md) を参照してください。
@@ -66,9 +67,9 @@ Internet に公開している経路はありません。利用者は LAN また
 |---|---|---|
 | `argocd` | ArgoCD、Image Updater | baseline |
 | `cert-manager` / `external-secrets-system` | 証明書、Secret 同期 | baseline |
-| `nginx-gateway` / `metallb-system` / `tailscale` / `kube-system` / `node-logs` | Gateway、LB、subnet router と Split DNS、システム、ノードの journald を読む `alloy-node` | privileged |
+| `nginx-gateway` / `metallb-system` / `tailscale` / `kube-system` / `node-logs` / `tetragon` | Gateway、LB、subnet router と Split DNS、システム、ノードの journald を読む `alloy-node`、eBPF の実行監視（`tetragon`） | privileged |
 | `nfs-storage` / `local-path-storage` | ストレージ provisioner | baseline（local-path は定義なし） |
-| `harbor` / `rustfs` / `database` / `observability` | 基盤サービス | baseline |
+| `harbor` / `rustfs` / `database` / `observability` / `trivy-system` / `argo-rollouts` | 基盤サービス、イメージの定期スキャン、段階リリースの controller | baseline |
 | `cnpg-system` | CloudNativePG の operator と Barman Cloud Plugin（PostgreSQL の管理） | baseline |
 | `sandbox` | 全アプリ | restricted |
 

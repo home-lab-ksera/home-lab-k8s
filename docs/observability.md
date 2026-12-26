@@ -17,8 +17,12 @@
 | OCI | blackbox exporter | 外からの外形監視（下記） | なし |
 | 両方 | kube-state-metrics | Kubernetes、ArgoCD、ESO、Gateway、Certificate の状態 | なし |
 | 自宅 | vmagent | 自宅の収集（[scrape-config.yaml](../manifests/platform/observability/scrape-config.yaml)）。`site="home"` を付けて OCI に送る | 送れない間は emptyDir に 1Gi まで |
-| 自宅 | Alloy | 自宅のクラスタの Pod ログの収集と転送、外形監視（`site="home"`） | local-path（送信待ち） |
+| 自宅 | Alloy | 自宅のクラスタの Pod ログ・Kubernetes イベントの収集と転送、外形監視（`site="home"`） | local-path（送信待ち） |
 | 自宅 | metrics-server | `kubectl top` | なし |
+| 自宅 | Tetragon | eBPF の実行監視（exec・ファイル・通信）。イベントは Pod のログに出て Loki へ、`tetragon_events_total` は vmagent が読む | なし |
+| 自宅 | Trivy Operator | sandbox のイメージを 24 時間ごとに再スキャンし、`VulnerabilityReport` などの CRD に残す | CRD（TTL 24 時間） |
+| 自宅 | node-problem-detector | カーネルのハング・読み取り専用ファイルシステムを Node condition とイベントにする | なし |
+| 自宅 | kube-bench | 週 1 回 CIS Kubernetes Benchmark を control-plane で実行。ログは Loki へ | なし |
 
 自宅から OCI へは Tailscale の egress（[oci-egress.yaml](../manifests/platform/observability/oci-egress.yaml)、`tag:k8s-egress`）で送り、
 OCI 側は VictoriaMetrics・Loki・Grafana を tailnet に出しています（`tag:oci-svc`）。
@@ -67,8 +71,9 @@ kubectl -n observability port-forward svc/vmalert 8880:8880          # http://lo
 | `kubelet-node-filesystem` | 各ノードのルートディスクの容量と使用量だけ（60 秒間隔） |
 | `kubelet-cadvisor-throttling` | 各ノードの CPU limit による throttling（CFS の periods と throttled periods、60 秒間隔） |
 | `host-node` | ホストの node_exporter（`192.168.122.1:9100`） |
-| `kubernetes-pods-annotated` | `prometheus.io/scrape` の annotation を付けた Pod |
+| `kubernetes-pods-annotated` | `prometheus.io/scrape` の annotation を付けた Pod（Tetragon の agent など） |
 | `hubble` | 各ノードの Cilium の Hubble（拒否・ポリシーの判定・DNS の問い合わせ。`source` / `destination` は namespace/ワークロード名） |
+| `trivy-operator` | Trivy Operator の検出結果（`trivy_image_vulnerabilities` など） |
 
 - kubelet には ServiceAccount の token で接続し、クラスタ CA で証明書を検証します（[serving 証明書](nodes.md#kubelet-の-serving-証明書) が前提）。
   権限は `nodes/metrics` の `get` だけで、`nodes/proxy` は与えていません。
@@ -85,7 +90,23 @@ Loki に送ります（自宅は [config.alloy](../manifests/platform/observabil
 {cluster="home-lab", namespace="sandbox", container="api-hub"}
 {cluster="home-lab", namespace="argocd"}
 {cluster="oci-k3s", namespace="sandbox"}
+{job="kubernetes-events", cluster="home-lab", namespace="sandbox"}
 ```
+
+Kubernetes のイベント（Warning など）も、Alloy の `loki.source.kubernetes_events` が集めて `job="kubernetes-events"` で Loki に送ります。
+イベントは API サーバーに 1 時間ほどしか残らないので、履歴は Loki で見ます。
+
+### セキュリティの監視
+
+- **Tetragon**: 自宅の全ノードで動き、`sandbox` の exec・ファイル・通信のイベントを JSON で Pod のログに出します。
+  ログは `{namespace="tetragon", container="export-stdout"}` で見ます。`kube-system` と `cilium` のイベントは出しません。
+  最初は観測だけ（`observe`）で、kill はしません。
+- **Trivy Operator**: `sandbox` の Pod が使うイメージを 24 時間ごとに再スキャンし、`VulnerabilityReport`（HIGH / CRITICAL、修正済みのみ）を作ります。
+  `kubectl -n sandbox get vulnerabilityreports` か、Grafana の `trivy_image_vulnerabilities` で見ます。ビルド時の Trivy と同じ基準です。
+- **node-problem-detector**: `KernelDeadlock` と `ReadonlyFilesystem` の Node condition を付けます。True になると
+  `KubernetesNodeFilesystemReadOnly`（critical）か `KubernetesNodeKernelDeadlock`（warning）が通知します。
+- **kube-bench**: 日曜 03:00 に control-plane で CIS ベンチマークを実行し、FAIL が 1 件以上なら Job が失敗します（`KubernetesCronJobFailed`）。
+  レポートは `{namespace="kube-system", pod=~"kube-bench-.*"}` で見ます。FAIL のうち、kubeadm の構成上許容するものは確認してから対処します。
 
 ノードの journald と API サーバーの監査ログは、DaemonSet の `alloy-node`（[node-logs.alloy](../manifests/platform/observability/config/node-logs.alloy)）が各ノードのファイルから直接集めます。
 自宅と OCI のノードで動き、`cluster` は自宅が `home-lab`、OCI が `oci-k3s` です。
@@ -151,6 +172,7 @@ Notifications のトピック `always-free-notifications` に送ります。通�
 | 分類 | アラート | 条件の概要 |
 |---|---|---|
 | クラスタ | `KubernetesNodeNotReady`、`KubernetesPodNotReady`、`KubernetesPodRestarting` | NotReady、15 分間に 3 回以上の再起動 |
+| | `KubernetesNodeFilesystemReadOnly`、`KubernetesNodeKernelDeadlock` | node-problem-detector の Node condition が True（5 分続く） |
 | | `KubernetesDeploymentUnavailable`、`KubernetesDaemonSetUnavailable`、`KubernetesStatefulSetUnavailable` | Deployment・DaemonSet・StatefulSet の必要 replica / Pod が足りない（10 分。Pod が作られない admission 拒否も含む） |
 | | `KubernetesCronJobFailed` | 直近 6 時間に始まった Job が失敗（即時通知） |
 | | `KubernetesPVCNotBound`、`KubernetesVolumeSpaceLow` / `Critical` | PVC が Pending、空き 20% / 10% 未満 |

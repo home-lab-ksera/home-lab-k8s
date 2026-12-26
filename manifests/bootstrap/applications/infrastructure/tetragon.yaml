@@ -1,0 +1,66 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tetragon
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    # eBPF で実行（exec・ファイル・通信）を監視する。最初は通知だけで、kill はしない（docs/observability.md）。
+    argocd.argoproj.io/sync-wave: "7"
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://helm.cilium.io
+    targetRevision: 1.8.0
+    chart: tetragon
+    helm:
+      values: |
+        priorityClassName: homelab-platform
+        # イベントは stdout の export-stdout が JSON で出し、Alloy が Loki へ送る。
+        # tetragon は hostNetwork なので、Pod の annotation で vmagent に 2112 を読ませる。
+        podAnnotations:
+          prometheus.io/scrape: "true"
+          prometheus.io/port: "2112"
+        tetragon:
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 512Mi
+        export:
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+        tetragonOperator:
+          replicas: 1
+          priorityClassName: homelab-platform
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: tetragon
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

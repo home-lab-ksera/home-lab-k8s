@@ -37,6 +37,12 @@ loki.source.kubernetes "pods" {
   forward_to = [loki.process.retention.receiver]
 }
 
+// Kubernetes のイベント（Warning など）も Loki へ送る。Pod のログと同じ保持の処理を通す。
+loki.source.kubernetes_events "events" {
+  job_name   = "kubernetes-events"
+  forward_to = [loki.process.retention.receiver]
+}
+
 // Loki の168時間制限に対し、転送遅延分の余裕を確保する。
 loki.process "retention" {
   forward_to = [loki.write.local.receiver]

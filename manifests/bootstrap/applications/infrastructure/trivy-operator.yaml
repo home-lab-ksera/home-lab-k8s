@@ -1,0 +1,78 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: trivy-operator
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    # sandbox のイメージを 24 時間ごとに再スキャンし、VulnerabilityReport を残す（docs/app-delivery.md）。
+    argocd.argoproj.io/sync-wave: "12"
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://aquasecurity.github.io/helm-charts/
+    targetRevision: 0.39.0
+    chart: trivy-operator
+    helm:
+      values: |
+        # 自作イメージがある sandbox だけを対象にする。基盤のイメージは Renovate で版を上げる。
+        targetNamespaces: sandbox
+        operator:
+          replicas: 1
+          scanJobsConcurrentLimit: 2
+          scanJobTimeout: 10m
+          scanJobTTL: 1h
+          # レポートが消えると次のスキャンが走る（既定 24h）。
+          scannerReportTTL: 24h
+          vulnerabilityScannerEnabled: true
+          configAuditScannerEnabled: true
+          exposedSecretScannerEnabled: true
+          rbacAssessmentScannerEnabled: false
+          infraAssessmentScannerEnabled: false
+          sbomGenerationEnabled: false
+          # ワークロードの imagePullSecrets（sandbox の harbor-registry）を operator が読んで使う。
+          accessGlobalSecretsAndServiceAccount: true
+          scanJobPodTemplateContainerSecurityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+        trivy:
+          # 修正済みの HIGH / CRITICAL だけを報告する（CI のビルド時のスキャンと同じ基準）。
+          severity: HIGH,CRITICAL
+          ignoreUnfixed: true
+          slow: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: trivy-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

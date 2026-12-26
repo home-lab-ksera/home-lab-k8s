@@ -55,6 +55,7 @@ Kubernetes の PR を手でマージしても、適用は次の日曜のこの�
 | sandbox / `market-collector-sp500` | 火〜土 07:30 | S&P500 の構成銘柄と日足 |
 | sandbox / `market-collector-nikkei225` | 月〜金 17:30 | 日経225 の構成銘柄と日足 |
 | kube-system / `descheduler` | 毎日 14:00 | Pod の偏りを戻す |
+| kube-system / `kube-bench` | 日曜 03:00 | CIS Kubernetes Benchmark を control-plane で実行（FAIL で通知。[監視](observability.md#セキュリティの監視)） |
 
 このほか、Harbor の保持ルール（03:00）と GC（03:30）が Harbor の中で動きます。
 
@@ -82,6 +83,8 @@ kubectl -n <namespace> create job "<name>-manual-$(date +%s)" --from=cronjob/<cr
 | `HostRebootRequired`（自動再起動が見送られ続けたとき） | Slack の `[k8s-auto-reboot]` の理由を見て、ホストを再起動する（下記） |
 | Renovate の major の PR（自動マージの対象外） | 確認してマージする（[更新](updates.md#自動マージ)） |
 | 朝のまとめに `ContainerMemoryNearLimit`、`ContainerOOMKilled`、`NodeRequestsHigh`、`*DiskFillingUp` | [容量の考え方](nodes.md#容量の考え方)、[リソースを見直す](#リソースを見直す) |
+| `KubernetesCronJobFailed` の `kube-bench` | レポートを Loki で見て、FAIL の項目を確かめる（[監視](observability.md#セキュリティの監視)） |
+| `trivy_image_vulnerabilities` や `VulnerabilityReport` に HIGH / CRITICAL | 依存を上げるか、ベースイメージを更新する（[監視](observability.md#セキュリティの監視)） |
 
 ## ホストの自動再起動
 

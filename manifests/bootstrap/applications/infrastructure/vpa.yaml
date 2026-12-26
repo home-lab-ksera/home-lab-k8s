@@ -1,0 +1,52 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vpa
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    # requests の推奨値だけを出す（updater と admission controller は無効。docs/nodes.md）。
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://kubernetes.github.io/autoscaler
+    targetRevision: 0.18.0
+    chart: vertical-pod-autoscaler
+    helm:
+      values: |
+        # 推奨値を見るだけで、Pod の resources は自動で書き換えない。
+        admissionController:
+          enabled: false
+        updater:
+          enabled: false
+        recommender:
+          enabled: true
+          replicas: 1
+          priorityClassName: homelab-platform
+          # replica 1 で minAvailable: 1 の PDB を置くと、worker の drain が進まなくなる。
+          podDisruptionBudget:
+            enabled: false
+          resources:
+            requests:
+              cpu: 20m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

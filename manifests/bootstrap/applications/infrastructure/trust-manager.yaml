@@ -1,0 +1,62 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: trust-manager
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    # cert-manager（wave 7）の webhook 証明書を使う。Bundle は次の PR で足す。
+    argocd.argoproj.io/sync-wave: "8"
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://charts.jetstack.io
+    targetRevision: v0.26.0
+    chart: trust-manager
+    helm:
+      values: |
+        replicaCount: 1
+        priorityClassName: homelab-platform
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 128Mi
+        # CA バンドルを Secret として配る（postgresql-ca）。書き込む Secret と namespace を絞る。
+        secretTargets:
+          enabled: true
+          authorizedSecrets:
+            - postgresql-ca
+        app:
+          trust:
+            namespace: cert-manager
+          targetNamespaces:
+            - database
+            - harbor
+            - observability
+            - sandbox
+  ignoreDifferences:
+    # cert-manager の cainjector が caBundle を書き込む。
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      jsonPointers:
+        - /webhooks
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

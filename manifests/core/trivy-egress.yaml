@@ -1,0 +1,41 @@
+# Trivy Operator（trivy-system）の外向きを、スキャンに必要な宛先だけに絞る（docs/network-policy.md）。
+# スキャン Job は Harbor からイメージを、mirror.gcr.io から Trivy の DB を取る。API は operator が使う。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: trivy-system-egress
+  namespace: trivy-system
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  endpointSelector: {}
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  ingress:
+    # vmagent が metrics（8080）を読む。
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            k8s:app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - {port: "8080", protocol: TCP}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toEntities: [kube-apiserver]
+    - toFQDNs:
+        - matchName: harbor.internal.qroksera.com
+        - matchName: mirror.gcr.io
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}

@@ -54,6 +54,10 @@ spec:
     - postgresql.database.svc
     - postgresql.database.svc.cluster.local
     - postgresql.database
+    # PgBouncer の Pooler は Cluster の証明書をそのまま使う。
+    - postgresql-pooler.database.svc
+    - postgresql-pooler.database.svc.cluster.local
+    - postgresql-pooler.database
   usages:
     - digital signature
     - key encipherment
