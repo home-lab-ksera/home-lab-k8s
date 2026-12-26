@@ -38,6 +38,15 @@ spec:
                 - kube-bench
                 - --exit-code
                 - "1"
+                # kubeadm の既定と、Kubernetes で廃止された項目を除く（2026-12-27 に確認した 8 件）。
+                # 1.1.12 etcd の data-dir の所有者（kubeadm は root 所有）
+                # 1.2.6 --kubelet-certificate-authority（kubelet の serving 証明書は kubelet-csr-approver が承認）
+                # 1.2.16 PodSecurityPolicy（1.25 で廃止。Pod Security Admission と admission policy を使う）
+                # 1.2.19 --insecure-port（廃止）
+                # 1.2.21・1.3.2・1.4.1 --profiling=false（kubeadm の既定は true）
+                # 4.2.6 --protect-kernel-defaults（kubelet の既定は false）
+                - --skip
+                - 1.1.12,1.2.6,1.2.16,1.2.19,1.2.21,1.3.2,1.4.1,4.2.6
               resources:
                 requests:
                   cpu: 50m

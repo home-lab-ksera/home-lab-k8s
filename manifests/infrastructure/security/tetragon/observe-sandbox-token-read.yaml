@@ -1,13 +1,11 @@
 # sandbox の Pod が ServiceAccount の token を開いたときに PROCESS_KPROBE イベントを出す（観測だけ）。
 # イベントは Tetragon の export-stdout が JSON で Pod のログに出し、Alloy が Loki へ送る。
 apiVersion: cilium.io/v1alpha1
-kind: TracingPolicy
+kind: TracingPolicyNamespaced
 metadata:
   name: observe-sandbox-token-read
+  namespace: sandbox
 spec:
-  podSelector:
-    matchLabels:
-      k8s:io.kubernetes.pod.namespace: sandbox
   kprobes:
     - call: "security_file_open"
       syscall: false

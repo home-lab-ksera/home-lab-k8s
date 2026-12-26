@@ -8,7 +8,7 @@
 
 | 項目 | 値 |
 |---|---|
-| 接続先 | `postgresql.database.svc:5432` |
+| 接続先 | sandbox のアプリは `postgresql-pooler.database.svc:5432`（PgBouncer）、Harbor・Grafana・OCI のアプリは `postgresql.database.svc:5432` |
 | DB | `registry`（Harbor）、`api_hub`、`hitomi`、`media`、`market`、`cooklog`（レシピ）、`portfolio`（資産） |
 | role | アプリ共用の `app`（接続上限 80）、管理用の `postgres` |
 | TLS | 必須。クライアントは `verify-full` で接続する |
@@ -42,6 +42,7 @@ sandbox のアプリは次を使います（既存のアプリのマニフェス
 | Grafana（registry / market） | 5 / 2 |
 
 Harbor の rollout 中は新旧の Pod が同時に接続します。replica や Job を足すときは、合計が 80 に収まるか確認します。
+sandbox のアプリは Pooler を通るので、PostgreSQL 側の接続数は `default_pool_size`（20）に抑えられます。`PGPOOL_MAX` は Pooler へのクライアント接続数の上限です。
 
 ### PgBouncer（Pooler）
 
@@ -50,7 +51,8 @@ Harbor の rollout 中は新旧の Pod が同時に接続します。replica や
 
 - サーバー証明書は Cluster の `postgresql-server-tls` を使い回すため、`postgresql-pooler.database.svc` を証明書の DNS 名に含めています（[証明書](#証明書)）。
 - 受信は [postgresql-pooler-networkpolicy.yaml](../manifests/platform/shared-postgresql/postgresql-pooler-networkpolicy.yaml) で、PostgreSQL に接続できる相手（sandbox のラベル付き Pod、Harbor、Grafana、CloudNativePG の operator）に絞っています。
-- `default_pool_size` は PostgreSQL 側への接続数の上限です。アプリごとの `PGPOOL_MAX` は Pooler を通る接続には効きませんが、Pooler 自身の `max_client_conn` と合わせて調整します。
+- sandbox のアプリは ConfigMap `application-postgresql` の `PGHOST` で Pooler に接続します。
+- `default_pool_size` は PostgreSQL 側への接続数の上限です。Pooler の `max_client_conn` は 200 で、各アプリの `PGPOOL_MAX` と合わせて調整します。
 
 ### 管理端末から
 

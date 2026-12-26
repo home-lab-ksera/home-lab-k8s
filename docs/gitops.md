@@ -92,7 +92,7 @@ wave は root が Application を作る順番です。別の Application の中�
 | 7 | cert-manager-config | infrastructure | `infrastructure/security/cert-manager` | cert-manager |
 | 7 | policy-controller | infrastructure | Helm `policy-controller`（Sigstore） | policy-controller |
 | 7 | tetragon | infrastructure | Helm `tetragon`（eBPF の実行監視） | tetragon |
-| 8 | tetragon-config | infrastructure | `infrastructure/security/tetragon`（TracingPolicy） | tetragon |
+| 8 | tetragon-config | infrastructure | `infrastructure/security/tetragon`（TracingPolicyNamespaced） | sandbox |
 | 7 | external-secrets-operator | platform | Helm `external-secrets` | external-secrets-system |
 | 7 | cloudnative-pg | platform | Helm `cloudnative-pg` | cnpg-system |
 | 8 | policy-controller-config | infrastructure | `infrastructure/security/policy-controller` | policy-controller |

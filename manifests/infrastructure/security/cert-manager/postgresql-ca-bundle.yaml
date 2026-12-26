@@ -1,4 +1,4 @@
-# 共通 PostgreSQL の CA（cert-manager/postgresql-ca の ca.crt）を、DB を使う namespace の Secret に配る。
+# 共通 PostgreSQL の CA（cert-manager/postgresql-ca の証明書）を、DB を使う namespace の Secret の ca.crt に配る。
 # 各 namespace に Certificate を写す代わりに、trust-manager の Bundle 1 つで配る。
 apiVersion: trust.cert-manager.io/v1alpha1
 kind: Bundle
@@ -6,9 +6,11 @@ metadata:
   name: postgresql-ca
 spec:
   sources:
+    # CA の Certificate の Secret は postgresql-ca で、Bundle 名と target の Secret 名も postgresql-ca になる。
+    # trust-manager は同じ名前・同じキーの source と target を拒否するため、中身が同じ CA 証明書の tls.crt を読む。
     - secret:
         name: postgresql-ca
-        key: ca.crt
+        key: tls.crt
   target:
     secret:
       key: ca.crt
