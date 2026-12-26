@@ -28,6 +28,4 @@ done
 
 if (( changed )); then
   systemctl daemon-reload
-  systemctl enable --quiet k8s-auto-upgrade.timer k8s-auto-reboot.timer k8s-auto-reboot-check.service
-  systemctl start --quiet k8s-auto-upgrade.timer k8s-auto-reboot.timer
 fi
