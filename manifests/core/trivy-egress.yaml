@@ -40,6 +40,11 @@ spec:
             dns:
               - matchPattern: "*"
     - toEntities: [kube-apiserver]
+    # Harbor は共有 Gateway（MetalLB の VIP）が受ける。toFQDNs では届かなかったため IP で許可する。
+    - toCIDR: [192.168.122.100/32]
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
     # スキャン Job が Trivy サーバーに問い合わせる。
     - toEndpoints:
         - matchLabels:
