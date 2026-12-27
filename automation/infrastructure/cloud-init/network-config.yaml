@@ -1,7 +1,9 @@
-# 修正版ネットワーク設定（実際のインターフェース名とモダンな設定を使用）
+# Talos の NoCloud が読む network-config（version 2）。NIC は MAC アドレスで選ぶ。
 version: 2
 ethernets:
-  ens3:
+  nic:
+    match:
+      macaddress: "${mac_address}"
     addresses:
       - ${ip_address}/24
     routes:

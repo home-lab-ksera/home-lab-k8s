@@ -1,4 +1,4 @@
-"""recover-after-reboot.sh の VM 起動を、virsh / ssh を stub にして検証する。"""
+"""recover-after-reboot.sh の VM 起動を、virsh / kubectl を stub にして検証する。"""
 from pathlib import Path
 import shutil
 import subprocess
@@ -21,7 +21,7 @@ class RecoverAfterRebootTests(unittest.TestCase):
             self.assertIsNotNone(source, command)
             (self.bin / command).symlink_to(source)
         self.stub('sleep', 'exit 0')
-        self.stub('ssh', 'printf "k8s-control-plane Ready control-plane 1d v1\\n"')
+        self.stub('kubectl', 'printf "k8s-control-plane Ready control-plane 1d v1\\nk8s-worker2 Ready worker 1d v1\\n"')
 
     def stub(self, name, body):
         path = self.bin / name

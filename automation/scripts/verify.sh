@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 5: control-plane の admin.conf を手元の kubeconfig に写し、ArgoCD を再読込させてからクラスタの健全性を確かめる。
+# Phase 5: Talos から kubeconfig を取得して手元の kubeconfig に写し、ArgoCD を再読込させてからクラスタの健全性を確かめる。
 # CI（または VERIFY_SKIP_SSH=true）ではクラスタに接続しない。
 set -euo pipefail
 
@@ -12,18 +12,16 @@ if [[ "${CI:-}" == "true" || "${CI:-}" == "1" || "${VERIFY_SKIP_SSH:-}" == "true
   exit 0
 fi
 
-kubeconfig="${KUBECONFIG:-$HOME/.kube/config}"
-kubeconfig="${kubeconfig%%:*}"
-cp_ssh=()
-k8s_ssh cp_ssh "$(control_plane_ip)"
+kubeconfig="$(kubeconfig_path)"
+export KUBECONFIG="$kubeconfig"
 
 log_status "kubeconfig を同期中: ${kubeconfig}"
 mkdir -p "$(dirname "$kubeconfig")"
 if [[ -f "$kubeconfig" ]]; then
   cp "$kubeconfig" "${kubeconfig}.bak-$(date +%Y%m%d_%H%M%S)"
 fi
-admin_conf="$("${cp_ssh[@]}" "sudo cat /etc/kubernetes/admin.conf")"
-printf '%s\n' "$admin_conf" >"$kubeconfig"
+talosctl --talosconfig "$(talosconfig_path)" --endpoints "$(control_plane_ip)" --nodes "$(control_plane_ip)" \
+  kubeconfig "$kubeconfig" --force --merge=false
 chmod 600 "$kubeconfig"
 
 log_status "ArgoCD の root Application を再読込中..."

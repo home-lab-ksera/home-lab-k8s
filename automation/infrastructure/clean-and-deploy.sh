@@ -1,9 +1,11 @@
 #!/bin/bash
-# Phase 2: 名前に k8s を含む VM・イメージ・Terraform の状態を消し、Terraform で VM と kubeadm クラスタを作り直す。
-# Terraform が VM の作成から kubeadm init / join と Cilium の導入までを行う。上書きしたい変数は terraform.tfvars に書く。
+# Phase 2: 名前に k8s を含む VM・イメージ・Terraform の状態を消し、Terraform で Talos の VM を作り直して
+# クラスタを初期化する（bootstrap と Cilium の導入は talos-bootstrap.sh）。上書きしたい変数は terraform.tfvars に書く。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+TALOS_DIR="$SCRIPT_DIR/.talos"
 cd "$SCRIPT_DIR"
 # shellcheck source=automation/scripts/common.sh
 source "$SCRIPT_DIR/../scripts/common.sh"
@@ -16,7 +18,7 @@ for vm in $(sudo -n virsh list --all --name); do
     fi
 done
 sudo -n rm -f /etc/libvirt/qemu/k8s-*.xml /var/lib/libvirt/images/k8s-* /var/lib/libvirt/images/*-init-*.iso \
-    /var/lib/libvirt/images/ubuntu-base-*.img /var/lib/libvirt/boot/k8s-*
+    /var/lib/libvirt/images/talos-base-*.qcow2 /var/lib/libvirt/images/ubuntu-base-*.img /var/lib/libvirt/boot/k8s-*
 rm -rf .terraform/ terraform.tfstate* tfplan
 
 log_status "libvirt のストレージプールとネットワークを準備中..."
@@ -49,17 +51,53 @@ if ! sudo -n virsh net-list | grep -q "default.*active"; then
     sudo -n virsh net-autostart default
 fi
 
-if [[ ! -f ~/.ssh/id_rsa ]]; then
-    log_status "SSH 鍵を生成中..."
-    ssh-keygen -t rsa -b 4096 -f ~/.ssh/id_rsa -N ""
+talos_version="$(tr -d '[:space:]' < "$ROOT_DIR/talos-version.txt")"
+kubernetes_version="$(tr -d '[:space:]' < "$ROOT_DIR/kubernetes-version.txt")"
+talosctl_bin="$(command -v talosctl || true)"
+if [[ -z "$talosctl_bin" ]] || ! "$talosctl_bin" version --client --short 2>/dev/null | grep -q "$talos_version"; then
+    log_status "talosctl ${talos_version} を取得中..."
+    mkdir -p "$TALOS_DIR/bin"
+    curl -fsSL -o "$TALOS_DIR/bin/talosctl" \
+        "https://github.com/siderolabs/talos/releases/download/${talos_version}/talosctl-linux-amd64"
+    chmod 0755 "$TALOS_DIR/bin/talosctl"
+    talosctl_bin="$TALOS_DIR/bin/talosctl"
 fi
-TF_VAR_ssh_public_key="$(<~/.ssh/id_rsa.pub)"
-export TF_VAR_ssh_public_key
 
-log_status "=== Terraform で VM と kubeadm クラスタを構築 ==="
+log_status "Terraform を初期化中..."
 terraform init
+
+# ノード名は worker ごとに machine config の HostnameConfig へ入れる（meta-data の hostname は既定の自動名に負けることがある）。
+worker_names="$(echo 'jsonencode(keys(var.workers))' | terraform console | jq -r 'fromjson | .[]')"
+
+log_status "Talos machine config を生成中（${talos_version} / Kubernetes ${kubernetes_version}）..."
+rm -f "$TALOS_DIR"/controlplane*.yaml "$TALOS_DIR"/worker*.yaml "$TALOS_DIR"/hostname-*.yaml "$TALOS_DIR/talosconfig"
+"$talosctl_bin" gen config homelab "https://$(control_plane_ip):6443" \
+    --kubernetes-version "${kubernetes_version#v}" \
+    --talos-version "$talos_version" \
+    --with-docs=false --with-examples=false --with-cluster-discovery=false \
+    --install-disk /dev/vda \
+    --config-patch "@$SCRIPT_DIR/talos/patches/common.yaml" \
+    --config-patch-control-plane "@$SCRIPT_DIR/talos/patches/controlplane.yaml" \
+    --output-types controlplane,worker,talosconfig \
+    -o "$TALOS_DIR"
+mv "$TALOS_DIR/controlplane.yaml" "$TALOS_DIR/controlplane-k8s-control-plane.yaml"
+while IFS= read -r worker_name; do
+    [[ -n "$worker_name" ]] || continue
+    cat >"$TALOS_DIR/hostname-${worker_name}.yaml" <<EOF
+apiVersion: v1alpha1
+kind: HostnameConfig
+hostname: ${worker_name}
+auto: off
+EOF
+    "$talosctl_bin" machineconfig patch "$TALOS_DIR/worker.yaml" \
+        --patch @"$TALOS_DIR/hostname-${worker_name}.yaml" -o "$TALOS_DIR/worker-${worker_name}.yaml"
+done <<<"$worker_names"
+
+log_status "=== Terraform で Talos の VM を構築 ==="
 terraform plan -out=tfplan
 terraform apply tfplan
+
+TALOSCTL="$talosctl_bin" bash "$SCRIPT_DIR/talos-bootstrap.sh"
 
 sudo -n virsh list --all
 cp_kubectl get nodes -o wide

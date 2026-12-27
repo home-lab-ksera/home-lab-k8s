@@ -11,22 +11,26 @@ if [[ $# -gt 0 ]]; then
   echo 'Usage: kubelet-serving-certificates.sh' >&2
   exit 1
 fi
-cp_ssh=()
-k8s_ssh cp_ssh "$(control_plane_ip)"
 wait_seconds="${KUBELET_CERT_WAIT_SECONDS:-1200}"
 [[ "$wait_seconds" =~ ^[0-9]+$ ]] || { echo 'KUBELET_CERT_WAIT_SECONDS は秒数で指定します' >&2; exit 1; }
 
-# control-plane で、クラスタ CA（/etc/kubernetes/pki/ca.crt。秘密鍵ではない）を使って各ノードの 10250 番を検証する。
-"${cp_ssh[@]}" "WAIT_SECONDS=$wait_seconds bash -s" <<'REMOTE'
-set -euo pipefail
-deadline=$((SECONDS + WAIT_SECONDS))
+export KUBECONFIG="${KUBECONFIG:-$(kubeconfig_path)}"
+ca_file="$(mktemp)"
+trap 'rm -f "$ca_file"' EXIT
+# クラスタ CA（秘密鍵ではない）。kubeconfig になければ kube-root-ca.crt の ConfigMap から取る。
+kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' 2>/dev/null | base64 -d >"$ca_file" 2>/dev/null || true
+if [[ ! -s "$ca_file" ]]; then
+  kubectl -n kube-system get configmap kube-root-ca.crt -o jsonpath='{.data.ca\.crt}' >"$ca_file"
+fi
+[[ -s "$ca_file" ]] || { echo 'クラスタ CA を取得できません' >&2; exit 1; }
+
 check() {
   local name ip pem
   kubectl --request-timeout=15s wait --for=condition=Ready nodes --all --timeout=10s >/dev/null || { echo 'Ready でない Node がある'; return 1; }
   while read -r name ip; do
     [[ -n "$ip" ]] || { echo "${name}: InternalIP がない"; return 1; }
     # -verify_ip で IP の SAN を、-verify_return_error で CA の署名を確かめる。
-    if ! pem="$(openssl s_client -connect "${ip}:10250" -CAfile /etc/kubernetes/pki/ca.crt \
+    if ! pem="$(openssl s_client -connect "${ip}:10250" -CAfile "$ca_file" \
         -verify_ip "$ip" -verify_return_error </dev/null 2>/dev/null | openssl x509 2>/dev/null)"; then
       echo "${name}: クラスタ CA の署名と ${ip} の SAN を持つ証明書を出していない（CSR が未承認の可能性）"
       return 1
@@ -35,6 +39,8 @@ check() {
   done < <(kubectl --request-timeout=15s get nodes \
     -o jsonpath='{range .items[*]}{.metadata.name} {.status.addresses[?(@.type=="InternalIP")].address}{"\n"}{end}')
 }
+
+deadline=$((SECONDS + wait_seconds))
 while ! reason="$(check)"; do
   if (( SECONDS >= deadline )); then
     echo "kubelet serving 証明書の検証に失敗しました: ${reason}" >&2
@@ -45,4 +51,3 @@ while ! reason="$(check)"; do
   sleep 10
 done
 echo '全ノードの Ready・クラスタ CA の署名・InternalIP の SAN・有効期限を確認しました'
-REMOTE

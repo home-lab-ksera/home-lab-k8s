@@ -1,11 +1,34 @@
 # Cilium（CNI、kube-proxy の置き換え、NetworkPolicy）の Helm values。
-# ArgoCD の Application cilium と、初回構築の Terraform（automation/infrastructure/main.tf）が同じファイルを使う。
-# 版は Application の targetRevision が正（Terraform もそこから読む）。
+# ArgoCD の Application cilium と、初回構築の talos-bootstrap.sh が同じファイルを使う。
+# 版は Application の targetRevision が正（talos-bootstrap.sh もそこから読む）。
 
-# kube-proxy を置かないので、API サーバーへは Service ではなく直接つなぐ。
-k8sServiceHost: 192.168.122.10
-k8sServicePort: 6443
+# kube-proxy を置かないので、API サーバーへは Service ではなく KubePrism（各ノードの 7445 番）へ直接つなぐ（Talos の手順）。
+k8sServiceHost: localhost
+k8sServicePort: 7445
 kubeProxyReplacement: true
+# Talos は cgroupv2 と bpffs のマウントを用意している。Cilium にマウントさせず、SYS_MODULE も落とす（Talos はワークロードのカーネルモジュール読み込みを許さない）。
+securityContext:
+  capabilities:
+    ciliumAgent:
+      - CHOWN
+      - KILL
+      - NET_ADMIN
+      - NET_RAW
+      - IPC_LOCK
+      - SYS_ADMIN
+      - SYS_RESOURCE
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    cleanCiliumState:
+      - NET_ADMIN
+      - SYS_ADMIN
+      - SYS_RESOURCE
+cgroup:
+  autoMount:
+    enabled: false
+  hostRoot: /sys/fs/cgroup
 # Pod の中のソケットでは宛先の書き換えをせず、Pod から出るパケットごとに書き換える。
 # Tailscale の subnet router は、ソケットを開かずに tailnet からのパケットを VIP へ転送するので、
 # ソケットでの書き換えだけだと VIP のまま外に出て届かない。
@@ -18,7 +41,7 @@ rollOutCiliumPods: true
 routingMode: native
 autoDirectNodeRoutes: true
 ipv4NativeRoutingCIDR: 10.244.0.0/16
-# Pod の IP は kubeadm が各ノードに割り当てた podCIDR（10.244.0.0/16 の /24）から取る。
+# Pod の IP は Kubernetes のコントローラーが各ノードに割り当てた podCIDR（10.244.0.0/16 の /24）から取る。
 ipam:
   mode: kubernetes
 bpf:

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Phase 1: Ubuntu のホストに、VM と Kubernetes の構築に要るものを入れる。
-#   QEMU/KVM と libvirt、Terraform（VM の構築）、Docker（検証の toolchain）、kubectl（kubernetes-version.txt の minor）、
+#   QEMU/KVM と libvirt、Terraform（VM の構築）、talosctl（talos-version.txt）、
+#   Docker（検証の toolchain）、kubectl（kubernetes-version.txt の minor）、
 #   監視（node_exporter）・自動更新（unattended-upgrades）・ufw・Tailscale
 set -euo pipefail
 
@@ -9,6 +10,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../scripts/common.sh"
 # shellcheck source=automation/scripts/upgrade/kubernetes-version.sh
 source "$SCRIPT_DIR/../scripts/upgrade/kubernetes-version.sh"
+# shellcheck source=automation/scripts/upgrade/talos-version.sh
+source "$SCRIPT_DIR/../scripts/upgrade/talos-version.sh"
 
 if [[ $EUID -eq 0 ]]; then
     log_error "root ではなく、sudo できる一般ユーザーで実行します"
@@ -49,6 +52,15 @@ sudo apt-get install -y \
     terraform docker-ce docker-ce-cli containerd.io docker-buildx-plugin kubectl \
     prometheus-node-exporter prometheus-node-exporter-collectors nvme-cli smartmontools \
     unattended-upgrades ufw tailscale
+
+log_status "talosctl を導入中..."
+talos_version="$(read_talos_version)"
+talos_tmp="$(mktemp -d)"
+trap 'rm -rf "$talos_tmp"' EXIT
+curl -fsSL -o "$talos_tmp/talosctl" "https://github.com/siderolabs/talos/releases/download/${talos_version}/talosctl-linux-amd64"
+curl -fsSL -o "$talos_tmp/sha256sum.txt" "https://github.com/siderolabs/talos/releases/download/${talos_version}/sha256sum.txt"
+(cd "$talos_tmp" && grep ' talosctl-linux-amd64$' sha256sum.txt | sed 's/talosctl-linux-amd64/talosctl/' | sha256sum -c - >/dev/null)
+sudo install -m 0755 "$talos_tmp/talosctl" /usr/local/bin/talosctl
 
 log_status "グループとサービスを設定中..."
 sudo usermod -aG libvirt,kvm,docker "$USER"

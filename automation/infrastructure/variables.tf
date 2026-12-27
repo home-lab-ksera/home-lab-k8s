@@ -1,16 +1,4 @@
-# Phase 2: 改善された変数定義
-
-variable "vm_user" {
-  description = "VM内で使用するユーザー名"
-  type        = string
-  default     = "k8suser"
-}
-
-variable "ssh_public_key" {
-  description = "VM接続用のSSH公開鍵"
-  type        = string
-  default     = ""
-}
+# Phase 2: VM の変数定義。Kubernetes と Talos の版は repo 直下のファイルから読む。
 
 variable "control_plane_ip" {
   description = "Control PlaneのIPアドレス"
@@ -51,41 +39,4 @@ variable "control_plane_vcpu" {
   description = "Control PlaneのvCPU数"
   type        = number
   default     = 2
-}
-
-# Kubernetesクラスター設定
-variable "kubernetes_version" {
-  description = "Kubernetesバージョン。null なら repo 直下の kubernetes-version.txt（稼働中のクラスタの版）を使う"
-  type        = string
-  default     = null
-}
-
-variable "pod_network_cidr" {
-  description = "Pod ネットワークCIDR（Cilium の ipv4NativeRoutingCIDR と同じにする）"
-  type        = string
-  default     = "10.244.0.0/16"
-}
-
-variable "service_network_cidr" {
-  description = "Service ネットワークCIDR"
-  type        = string
-  default     = "10.96.0.0/12"
-}
-
-variable "ssh_private_key_path" {
-  description = "SSH秘密鍵のパス"
-  type        = string
-  default     = "~/.ssh/id_rsa"
-}
-
-variable "enable_nfs_mount" {
-  description = "ホスト上のNFS共有をマウントする（使い捨てCIでは無効）"
-  type        = bool
-  default     = true
-}
-
-variable "containerd_package" {
-  description = "ノードに入れる containerd.io（Docker の APT）の版。稼働中のノードの版に合わせる（docs/updates.md の containerd）"
-  type        = string
-  default     = "2.2.3-1~ubuntu.24.04~noble"
 }

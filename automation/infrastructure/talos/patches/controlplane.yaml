@@ -1,0 +1,84 @@
+# control-plane の Talos machine config パッチ。
+# kube-proxy は control-plane のドキュメントにしか置けない（v1.15）のでここで無効にする。
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+enabled: false
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+hostname: k8s-control-plane
+auto: off
+---
+# 既定の KubeNodeConfig は control-plane に taint と exclude-from-external-load-balancers を付ける。
+# 2 VM 構成では control-plane にも workload を置き、MetalLB が control-plane からも IP を広告する。
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+$patch: delete
+---
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+nodeIP: {}
+labels:
+  node-role.kubernetes.io/control-plane: ""
+---
+# control-plane は workload も載せるため、静的 Pod 用の予約と eviction 閾値を足す。
+# evictionHard は既定値を丸ごと置き換えるため、既定の項目も並べる。
+apiVersion: v1alpha1
+kind: KubeletConfig
+config:
+  systemReserved:
+    cpu: 200m
+    memory: 512Mi
+  evictionHard:
+    memory.available: 300Mi
+    nodefs.available: 10%
+    nodefs.inodesFree: 5%
+    imagefs.available: 15%
+    imagefs.inodesFree: 5%
+---
+# API サーバーの監査ポリシー。先に一致した rule が使われる。変更（create / update / patch / delete）と、
+# 人の操作、Secret へのアクセスはすべて Metadata で残す。機械的な読み取りだけを除外し、本文・レスポンスは保存しない。
+# 監査ログは Talos が /var/log/audit/kube/kube-apiserver.log に書く（docs/observability.md）。
+apiVersion: v1alpha1
+kind: KubeAuditPolicyConfig
+configuration:
+  apiVersion: audit.k8s.io/v1
+  kind: Policy
+  omitStages:
+    - RequestReceived
+  rules:
+    - level: None
+      nonResourceURLs:
+        - /healthz*
+        - /livez*
+        - /readyz*
+        - /version
+        - /metrics
+    - level: None
+      resources:
+        - group: coordination.k8s.io
+          resources:
+            - leases
+    - level: Metadata
+      resources:
+        - group: ""
+          resources:
+            - secrets
+    - level: None
+      verbs:
+        - get
+        - list
+        - watch
+      userGroups:
+        - system:serviceaccounts
+        - system:nodes
+    - level: None
+      verbs:
+        - get
+        - list
+        - watch
+      users:
+        - system:kube-controller-manager
+        - system:kube-scheduler
+        - system:apiserver
+    - level: Metadata

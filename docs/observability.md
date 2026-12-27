@@ -12,7 +12,7 @@
 | OCI | vmalert | 30 秒ごとにルールを評価 | 状態は VictoriaMetrics に保存 |
 | OCI | Alertmanager | 通知の集約と送信 | local-path（silence を保存） |
 | OCI | Grafana | ダッシュボード、探索 | local-path（内部 DB、SQLite） |
-| OCI | Loki | 自宅・OCI の全 namespace の Pod ログと、ノードの journald・監査ログ | local-path、7 日 |
+| OCI | Loki | 自宅・OCI の全 namespace の Pod ログと、ノードのログ（自宅は Talos のサービス・カーネルログ）・監査ログ | local-path、7 日 |
 | OCI | Alloy | OCI のクラスタの Pod ログの収集 | local-path（送信待ち） |
 | OCI | blackbox exporter | 外からの外形監視（下記） | なし |
 | 両方 | kube-state-metrics | Kubernetes、ArgoCD、ESO、Gateway、Certificate の状態 | なし |
@@ -107,23 +107,25 @@ Kubernetes のイベント（Warning など）も、Alloy の `loki.source.kuber
   Grafana の `trivy_image_vulnerabilities` で見ます。ビルド時の Trivy と同じ基準です。
 - **node-problem-detector**: `KernelDeadlock` と `ReadonlyFilesystem` の Node condition を付けます。True になると
   `KubernetesNodeFilesystemReadOnly`（critical）か `KubernetesNodeKernelDeadlock`（warning）が通知します。
-- **kube-bench**: 日曜 03:00 に control-plane で CIS ベンチマークを実行し、FAIL が 1 件以上なら Job が失敗します（`KubernetesCronJobFailed`）。
+- **kube-bench**: 日曜 03:00 に control-plane で CIS ベンチマーク（`cis-1.10`）を実行し、FAIL が 1 件以上なら Job が失敗します（`KubernetesCronJobFailed`）。
   レポートは `{namespace="kube-system", pod=~"kube-bench-.*"}` で見ます。
-  kubeadm の既定と廃止された項目（1.1.12・1.2.6・1.2.16・1.2.19・1.2.21・1.3.2・1.4.1・4.2.6）は CronJob の `--skip` で除外しています。
+  Talos では static Pod の定義ファイル等がないため、Talos のドキュメントの expected false positives を CronJob の `--skip` で除外しています。
   新しい FAIL が出たときだけ通知します。
 
-ノードの journald と API サーバーの監査ログは、DaemonSet の `alloy-node`（[node-logs.alloy](../manifests/platform/observability/config/node-logs.alloy)）が各ノードのファイルから直接集めます。
-自宅と OCI のノードで動き、`cluster` は自宅が `home-lab`、OCI が `oci-k3s` です。
-hostPath でノードのファイルを読むため、`node-logs` namespace（enforce: privileged）に置きます。
+ノードのログと API サーバーの監査ログは、DaemonSet の `alloy-node`（[node-logs.alloy](../manifests/platform/observability/config/node-logs.alloy)）が集めます。
+自宅は Talos の machine config がノードのサービスログを `127.0.0.1:5140`、カーネルログを `127.0.0.1:5141` へ JSON lines で送り、hostNetwork の `alloy-node` が受けます。
+OCI は k3s のノードの journald を読みます。`cluster` は自宅が `home-lab`、OCI が `oci-k3s` です。
+hostPath と hostNetwork を使うため、`node-logs` namespace（enforce: privileged）に置きます。
 
 ```logql
-{job="journal", cluster="home-lab", node="k8s-control-plane"}
-{job="journal", cluster="home-lab", node="k8s-control-plane", unit="kubelet.service"}
+{job="talos", cluster="home-lab", node="k8s-control-plane"}
+{job="talos", cluster="home-lab", node="k8s-control-plane", service="kubelet"}
+{job="talos", cluster="home-lab", node="k8s-control-plane", kernel="true"}
 {job="apiserver-audit", cluster="home-lab"}
 ```
 
-- journald は `node`・`unit`・`priority` のラベルが付きます。起動時に読むのは直近 1 時間で、それより前は Loki の保持で消えます。
-- 監査ログは自宅の control-plane の `/var/log/kubernetes/audit/*.log` だけです（[Secret の暗号化と監査ログ](nodes.md#secret-の暗号化と監査ログ)）。
+- 自宅の Talos ログは `node`・`service`・`level` のラベルが付き、カーネルログは `kernel="true"` です。
+- 監査ログは自宅の control-plane の `/var/log/audit/kube/*.log` だけです（[Secret の暗号化と監査ログ](nodes.md#secret-の暗号化と監査ログ)）。
   2 日以上更新のない回転済みのファイルは読みません。OCI の k3s は監査ログをファイルに出していないので、journald だけです。
 - 自宅の Alloy が集めるのは、`sandbox` と基盤の namespace（`argocd`、`harbor`、`database`、`observability`、`kube-system` など）です。
   一覧は `config.alloy` の `discovery.kubernetes` が正本です。
@@ -186,7 +188,7 @@ Notifications のトピック `always-free-notifications` に送ります。通�
 | | `ExternalSecretNotReady`、`GatewayNotProgrammed`、`HTTPRouteNotReady`、`CertificateNotReady` | Ready・Programmed・Accepted・ResolvedRefs でない |
 | | `CiliumAgentUnavailable`、`CiliumOperatorUnavailable` | Cilium の agent・operator の停止 |
 | | `NetworkPolicyDrops` | NetworkPolicy で拒否された通信が 15 分続く（許可の不足か想定外の通信。相手は Hubble で見る） |
-| 証明書 | `EndpointCertificateExpiring`（14 日未満）、`ControlPlaneCertificateExpiring`（45 日未満）、`KubeletServingCSRPending` | [対処](nodes.md#kubelet-の-serving-証明書) |
+| 証明書 | `EndpointCertificateExpiring`（14 日未満）、`KubeletServingCSRPending` | [対処](nodes.md#kubelet-の-serving-証明書) |
 | 外形 | `EndpointProbeFailed`、`EndpointProbeMissing` | 応答や名前解決の失敗が 5 分、結果の欠損が 15 分 |
 | | `OutsideProbeFailed`、`OutsideProbeMissing` | 外から（OCI）の失敗が 5 分、結果の欠損が 15 分 |
 | ホスト | `HostMetricsUnavailable`、`HostMemoryLow`、`HostSwapThrashing`、`HostCPUPressure`、`HostDiskSpaceLow` | [容量の考え方](nodes.md#容量の考え方) |

@@ -110,20 +110,9 @@ class SetupTests(unittest.TestCase):
     def prepare_bootstrap(self):
         gate = self.root / "automation/scripts/kubelet-serving-certificates.sh"
         gate.write_text('echo certificate-gate >> "$TRACE"\nexit "${CERTIFICATE_STATUS:-0}"\n')
-        self.stub('ssh', r'''
-command="${!#}"
-if [[ "$command" == 'kubectl get nodes' ]]; then
-    echo connect >> "$TRACE"
-    exit "${CONNECT_STATUS:-0}"
-elif [[ "$command" == *' bash -s' || "$command" == 'kubectl '* ]]; then
-    # リモートのコマンドと heredoc も実際の Bash で評価する。kubectl は下の stub のみ。
-    exec bash -c "$command"
-fi
-echo "unexpected ssh: $command" >&2
-exit 99
-''')
         self.stub('kubectl', r'''
 echo "kubectl $*" >> "$TRACE"
+if [[ "$*" == "get nodes" && "${CONNECT_STATUS:-0}" != 0 ]]; then exit "$CONNECT_STATUS"; fi
 if [[ -n "${FAIL_COMMAND:-}" && "$*" == *"$FAIL_COMMAND"* ]]; then exit 43; fi
 # パイプ入力を消費する（実 API への適用はしない）。
 if [[ "$*" == *'-f -'* ]]; then
@@ -131,6 +120,7 @@ if [[ "$*" == *'-f -'* ]]; then
     while IFS= read -r line; do [[ "$line" != *'name: bootstrap-root'* ]] || root=true; done
     if [[ "$root" == true ]]; then echo apply-root >> "$TRACE"; fi
 fi
+if [[ "$*" == *'app-of-apps.yaml'* ]]; then echo apply-root >> "$TRACE"; fi
 ''')
 
     def test_bootstrap_remote_bodies_and_order(self):
@@ -182,7 +172,7 @@ fi
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue(any('/v9.8.7/manifests/install.yaml' in event for event in self.events()))
 
-    def test_bootstrap_rejects_unpinned_version_before_ssh(self):
+    def test_bootstrap_rejects_unpinned_version_before_connect(self):
         upstream = self.root / 'manifests/platform/argocd-config/upstream/kustomization.yaml'
         upstream.write_text('resources:\n  - https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml\n')
         result = self.run_script('automation/scripts/run.sh', 'bootstrap', PULUMI_ACCESS_TOKEN='fake')
@@ -190,7 +180,8 @@ fi
         self.assertEqual(self.events(), [])
 
     def test_verify_ci_skip_never_connects(self):
-        self.stub('ssh', 'echo unexpected-ssh >> "$TRACE"\nexit 99')
+        self.stub('kubectl', 'echo unexpected-kubectl >> "$TRACE"\nexit 99')
+        self.stub('talosctl', 'echo unexpected-talosctl >> "$TRACE"\nexit 99')
         for env in ({'CI': 'true'}, {'CI': '1'}, {'VERIFY_SKIP_SSH': 'true'}):
             result = self.run_script('automation/scripts/verify.sh', **env)
             self.assertEqual(result.returncode, 0, result.stderr)

@@ -15,12 +15,12 @@ kubectl get pods -A | grep -vE 'Running|Completed'
 | 症状 | 調べる順 |
 |---|---|
 | 何も届かない（Slack に healthchecks.io の通知） | ホストに SSH できるか → `virsh list --all` → [ホストを再起動したあと](operations.md#ホストを再起動したあと) |
-| `kubectl` がつながらない | kubeconfig の context → VM が動いているか → control-plane の kubelet / containerd → API サーバー |
-| Node が NotReady | `kubectl describe node` → kubelet → containerd → Cilium（`kubectl -n kube-system exec ds/cilium -- cilium-dbg status`） |
+| `kubectl` がつながらない | kubeconfig の context → VM が動いているか → `talosctl --nodes 192.168.122.10 health` → kubelet → API サーバー |
+| Node が NotReady | `kubectl describe node` → `talosctl --nodes <ip> logs kubelet` → Cilium（`kubectl -n kube-system exec ds/cilium -- cilium-dbg status`） |
 | 多くの Pod が ContainerCreating のまま | NFS（[下記](#ストレージ)） |
 | `HostStorageUnavailable` / `HostStorageReadOnly` | [HDD が外れた](#hdd-が外れた) |
 | Pod が Pending | Pod の Events → requests とノードの空き → PVC |
-| ImagePullBackOff | イメージ名と digest → Harbor が動いているか → ノードの `/etc/hosts` → pull Secret（[下記](#harbor)） |
+| ImagePullBackOff | イメージ名と digest → Harbor が動いているか → ノードの `/etc/hosts`（Talos の machine config）→ pull Secret（[下記](#harbor)） |
 | CrashLoopBackOff | `--previous` のログ → 設定と Secret → 依存先（DB、api-hub） |
 | Application が OutOfSync / Degraded | `kubectl -n argocd describe application` → 描画できるか → CRD があるか（[下記](#argocd)） |
 | アプリの更新が終わらない（Rollout が Progressing / Degraded） | [Argo Rollouts](#argo-rollouts) |
@@ -35,14 +35,16 @@ kubectl get pods -A | grep -vE 'Running|Completed'
 
 ```bash
 kubectl describe node <node>
-ssh k8suser@<node-ip> 'sudo systemctl status kubelet containerd --no-pager'
-ssh k8suser@<node-ip> 'sudo journalctl -u kubelet -n 200 --no-pager'
+talosctl --nodes <node-ip> health
+talosctl --nodes <node-ip> services
+talosctl --nodes <node-ip> logs kubelet --tail 200
+talosctl --nodes <node-ip> logs containerd --tail 200
 kubectl -n <namespace> describe pod <pod>
 kubectl -n <namespace> logs <pod> -c <container> --tail=100
 kubectl -n <namespace> logs <pod> -c <container> --previous --tail=100
 ```
 
-VM にはホストから入ります（`192.168.122.10` が control-plane、`.12` が worker）。
+VM にはホストから `talosctl` で入ります（`192.168.122.10` が control-plane、`.12` が worker。SSH はありません）。
 消えた Pod のログは、`sandbox` のものなら Loki に 7 日残っています。
 
 ## ストレージ
@@ -113,8 +115,8 @@ kubectl -n tailscale get pods
 ```bash
 kubectl -n harbor get pods
 kubectl -n harbor logs deployment/harbor-core --all-containers --tail=100
-kubectl -n kube-system logs daemonset/harbor-node-hosts --since=10m
-ssh k8suser@192.168.122.12 'grep harbor /etc/hosts; sudo crictl pull harbor.internal.qroksera.com/sandbox/blog:latest'
+talosctl --nodes 192.168.122.12 read /etc/hosts | grep harbor
+talosctl --nodes 192.168.122.12 image pull harbor.internal.qroksera.com/sandbox/blog:latest
 ```
 
 - core が `Waiting for PostgreSQL credentials, TLS, and verified Harbor restore` で止まっているなら、DB に接続できないか、
@@ -218,7 +220,7 @@ kubectl -n kube-system get pods -l app.kubernetes.io/name=vertical-pod-autoscale
 kubectl -n sandbox describe vpa <name>
 ```
 
-- kube-bench の FAIL は、まずどのチェックかを見て、kubeadm の既定・廃止済みなら `manifests/infrastructure/security/kube-bench/cronjob.yaml` の `--skip` に理由を添えて足します。
+- kube-bench の FAIL は、まずどのチェックかを見て、Talos の構成上当てはまらない項目（Talos のドキュメントの expected false positives）なら `manifests/infrastructure/security/kube-bench/cronjob.yaml` の `--skip` に理由を添えて足します。
 - Tetragon のイベントが出ないときは、`tetragon` の DaemonSet が全ノードで Ready か、`tetragon` のログに `Loaded sensor successfully` が出ているかを見ます（ファイル open の kprobe はこの環境でイベントが出ないため、既定の exec / exit だけです）。
 - node-problem-detector の Node condition が True なら、`KubernetesNodeFilesystemReadOnly` / `KubernetesNodeKernelDeadlock` が通知します。ノードのディスクとカーネルログ（`journalctl -k`）を見ます。
 - VPA の `Recommendation` が出ないときは、metrics-server と recommender のログを見ます。対象の Rollout が動いている必要があります。

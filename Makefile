@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 
 .PHONY: help all phase1 vm phase2 k8s bootstrap phase5 verify validate validate-local recover kubelet-certificates
-.PHONY: upgrade-safe auto-upgrade-plan auto-upgrade-install containerd add-runner
+.PHONY: upgrade-safe auto-upgrade-plan auto-upgrade-install add-runner
 
 help:
 	@echo "home-lab-k8s task runner"
@@ -11,16 +11,15 @@ help:
 	@echo "構築:"
 	@echo "  make all                  - phase1 -> phase2 -> bootstrap -> phase5 を順番に実行"
 	@echo "  make phase1 / make vm     - ホストの準備"
-	@echo "  make phase2 / make k8s    - VM と kubeadm クラスタの構築"
+	@echo "  make phase2 / make k8s    - VM と Talos クラスタの構築"
 	@echo "  make bootstrap            - GitOps bootstrap（ArgoCD + root Application）"
 	@echo "  make phase5 / make verify - kubeconfig の同期とクラスタの健全性の確認"
 	@echo "  make kubelet-certificates - 全ノードの kubelet serving 証明書を検証"
 	@echo ""
 	@echo "保守:"
-	@echo "  make recover              - Ubuntu 再起動後の k8s 復旧"
-	@echo "  make upgrade-safe         - 健全性ゲート付きで kubernetes-version.txt の版へ更新"
+	@echo "  make recover              - ホスト再起動後の k8s 復旧"
+	@echo "  make upgrade-safe         - 健全性ゲート付きで Talos と Kubernetes を目標の版へ更新"
 	@echo "  make auto-upgrade-plan    - 自動更新が次に何をするか表示"
-	@echo "  make containerd NODE=<node> VERSION=<containerd.io の版> - 1 ノードの containerd を更新/戻す"
 	@echo ""
 	@echo "検証:"
 	@echo "  make validate             - Docker 内の mise toolchain で CI 相当の検証"
@@ -50,9 +49,6 @@ auto-upgrade-plan:
 
 auto-upgrade-install:
 	@./automation/host-setup/install-host-auto.sh
-
-containerd:
-	@./automation/scripts/upgrade/containerd-upgrade.sh "$(NODE)" "$(VERSION)"
 
 add-runner:
 	@if [ -z "$(REPO)" ]; then \

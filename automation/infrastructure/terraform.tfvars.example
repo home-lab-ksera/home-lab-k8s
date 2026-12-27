@@ -1,5 +1,5 @@
 # Phase 2 の変数を既定から変えるときだけ、terraform.tfvars にコピーして書く（既定は variables.tf）。
-# ssh_public_key は clean-and-deploy.sh が ~/.ssh/id_rsa.pub から渡す。
+# Talos と Kubernetes の版は repo 直下の talos-version.txt と kubernetes-version.txt で決まる。
 
 # control_plane_memory = 5120
 # control_plane_vcpu   = 2

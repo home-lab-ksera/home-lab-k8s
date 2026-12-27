@@ -3,18 +3,12 @@
 # settings.toml は Git 管理外です。secret 本文はコミットしないでください。
 # 同じ名前の環境変数（[section] の key なら SECTION_KEY）があれば、そちらが優先されます。
 
-[kubernetes]
-# SSH 接続ユーザー
-user = "k8suser"
-# SSH 秘密鍵パス。未指定時は ssh の既定設定を使います。
-ssh_key_path = ""
-
 [network]
 # control-plane の IP。worker はクラスタのノード一覧から求めます。
 control_plane_ip = "192.168.122.10"
 
 [upgrade]
-# Kubernetes の目標の版は repo 直下の kubernetes-version.txt で決まります。
+# Talos と Kubernetes の目標の版は repo 直下の talos-version.txt と kubernetes-version.txt で決まります。
 # upgrade-safe の健全性ゲートの再試行。事前は一時的な失敗を待つ。
 gate_retries = 3
 gate_retry_wait_seconds = 30

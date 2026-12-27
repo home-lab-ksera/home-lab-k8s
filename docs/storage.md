@@ -4,7 +4,7 @@
 
 | StorageClass | 実体 | 削除時 | 使い道 |
 |---|---|---|---|
-| `local-path` | ノードのディスクの `/mnt/k8s-storage`（VM の中） | 実データも消える | 速さが要るもの、消えても作り直せるもの |
+| `local-path` | ノードのディスクの `/var/mnt/k8s-storage`（VM の中） | 実データも消える | 速さが要るもの、消えても作り直せるもの |
 | `nfs-external` | ホストの HDD（NFS） | `archived-` を付けたディレクトリとして残る | 容量が要るもの、VM を作り直しても残したいもの |
 | `nfs-postgresql` | 同じ NFS | PV ごと残る（Retain） | PostgreSQL の dump |
 

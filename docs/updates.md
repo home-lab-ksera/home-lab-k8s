@@ -9,11 +9,10 @@
 | Harbor の chart | [upstream-manifests.yml](../.github/workflows/upstream-manifests.yml) が最新の chart を同梱（`vendor-charts`）に取り込んで PR を作る。DB のバックアップを取って手でマージ（下記） |
 | 自作アプリのイメージ | 自動（[アプリ配布](app-delivery.md)） |
 | アプリのリポジトリの依存 | 各リポジトリの Renovate の PR。major 以外は CI が通れば自動マージ（下記） |
-| Kubernetes | Renovate の PR が自動でマージされ、ホストの timer が自動で適用（下記） |
+| Talos と Kubernetes | Renovate の PR が自動でマージされ、ホストの timer が Talos → Kubernetes の順に自動で適用（下記） |
 | OCI の k3s | Renovate が [plans.yaml](../manifests/oci/platform/system-upgrade/plans.yaml) の版の PR を作り（minor は 1 つずつ、日曜のメンテナンスの時間に自動マージ）、system-upgrade-controller が server、agent の順に上げる |
 | OCI の system-upgrade-controller | [upstream-manifests.yml](../.github/workflows/upstream-manifests.yml) が最新のリリースの配布物（`crd.yaml`、`system-upgrade-controller.yaml`）を取り込んで PR を作る。手でマージ（下記） |
 | OCI のノードの OS | unattended-upgrades がセキュリティ更新を入れ、再起動が要るときは kured（`oci-kured`）が**日曜 04:00〜06:00 JST** に 1 台ずつ drain して再起動する。Slack に知らせる |
-| containerd | スクリプト（下記） |
 | ホストの OS | unattended-upgrades。再起動は日曜 13:30・15:30・17:30 に自動（[日常運用](operations.md#ホストの自動再起動)） |
 
 major 以外（minor・patch）は CI が通ると自動でマージされます。データを持つもの、ArgoCD、Kubernetes も同じです。major だけは手で確かめてマージします。
@@ -23,13 +22,13 @@ major 以外（minor・patch）は CI が通ると自動でマージされます
 Mend Renovate の GitHub App（アプリのリポジトリと同じ）が、[renovate.json](../renovate.json) の設定で PR を作ります。
 PR は普通の PR として CI（`validate`、`platform-configs`、`setup-behavior`）を起動します。
 
-- 対象は `manifests/` のコンテナイメージ、bootstrap の Application が指す Helm chart、RustFS の chart（`helmCharts`）、ArgoCD 本体、`.github/` の GitHub Actions です。
+- 対象は `manifests/` のコンテナイメージ、bootstrap の Application が指す Helm chart、RustFS の chart（`helmCharts`）、ArgoCD 本体、`.github/` の GitHub Actions、`talos-version.txt`、`kubernetes-version.txt` です。
 - 公開から 3 日待ちます。同時に開く PR は 3 件までです。
 - major の更新は、Dependency Dashboard（issue）でチェックを入れてから PR が作られます。
 - Loki と Alloy、VictoriaMetrics と vmalert、PostgreSQL は、それぞれ 1 つの PR にまとまります。
   CloudNativePG の operator と Barman Cloud Plugin の chart は、それぞれ別の PR になります。
 - Argo Rollouts の chart は、自宅（`platform/argo-rollouts.yaml`）と OCI（`oci/argo-rollouts.yaml`）の 2 つの Application を 1 つの PR にまとめます。
-- [kubernetes-version.txt](../kubernetes-version.txt)（Kubernetes の版）も対象です。minor は 1 つずつ PR になり、公開から 7 日待ちます。
+- [talos-version.txt](../talos-version.txt)（Talos の版）と [kubernetes-version.txt](../kubernetes-version.txt)（Kubernetes の版）も対象です。minor はそれぞれ 1 つずつ PR になり、公開から 7 日待ちます。
 - `targetRevision: HEAD`、自作イメージの `latest`、Gateway API の CRD、Harbor の chart（同梱）、共通 workflow（`@main`）、`automation/` は対象外です。
 
 App の動きは [Renovate の画面](https://developer.mend.io/github/home-lab-ksera/home-lab-k8s) と Dependency Dashboard（issue）で見ます。
@@ -40,8 +39,8 @@ App の動きは [Renovate の画面](https://developer.mend.io/github/home-lab-
 minor・patch の PR は、Renovate が GitHub の auto-merge を有効にして作り、必須チェック（`validate`、`platform-configs`、`setup-behavior`）が通るとそのままマージされます。
 公開から 3 日待つ設定は自動マージにも効きます。major は Dependency Dashboard で承認してから PR が作られ、手でマージします。
 
-データを持つもの（PostgreSQL、Loki、VictoriaMetrics、Grafana、Harbor、RustFS）、ArgoCD、Kubernetes も、minor・patch は自動でマージされます。
-止まる更新（Kubernetes、PostgreSQL、Harbor、RustFS）は、日曜 09:00〜10:59 にだけ PR が作られて自動マージされます（[メンテナンスの時間](operations.md#メンテナンスの時間)）。Kubernetes はその日の 12:15 までにクラスタの更新が始まります（API サーバーの短い停止と worker の drain）。ArgoCD は `argocd-core` も prune するので、新しい版で不要になったリソースも自動で消えます（CRD は `Prune=false` で残ります）。
+データを持つもの（PostgreSQL、Loki、VictoriaMetrics、Grafana、Harbor、RustFS）、ArgoCD、Talos、Kubernetes も、minor・patch は自動でマージされます。
+止まる更新（Talos、Kubernetes、PostgreSQL、Harbor、RustFS）は、日曜 09:00〜10:59 にだけ PR が作られて自動マージされます（[メンテナンスの時間](operations.md#メンテナンスの時間)）。Talos と Kubernetes はその日の 12:15 までにクラスタの更新が始まります（ノードが 1 台ずつ drain・再起動し、API サーバーが短く止まります）。ArgoCD は `argocd-core` も prune するので、新しい版で不要になったリソースも自動で消えます（CRD は `Prune=false` で残ります）。
 
 自動マージを止めたいときは、Dependency Dashboard の issue か PR で auto-merge を外すか、該当のパッケージに `"automerge": false` の packageRule を足します。
 自動でマージされた更新も、壊れていれば Slack のアラートで分かります。戻すときは、その commit を revert する PR を作ります。
@@ -143,24 +142,25 @@ private のリポジトリは必須チェックを設定できず、GitHub の a
 共通の publish workflow（`@main`）と Harbor の自作イメージは対象から外しています。
 マージすると、通常の配布の流れでクラスタに出ます。
 
-## Kubernetes
+## Talos と Kubernetes
 
-版は [kubernetes-version.txt](../kubernetes-version.txt) の 1 行だけで決まります。
-更新スクリプト、自動更新、作り直し（[variables.tf](../automation/infrastructure/variables.tf) は既定でこのファイルを読む）が同じ値を使います。
+版は [talos-version.txt](../talos-version.txt) と [kubernetes-version.txt](../kubernetes-version.txt) の 1 行ずつで決まります。
+machine config の生成（`make phase2`）、自動更新、手動の更新が同じ値を使います。
 
 ```mermaid
 flowchart LR
-  R[Renovate の PR<br/>kubernetes-version.txt] -->|マージ| M[main]
+  R[Renovate の PR<br/>talos-version.txt / kubernetes-version.txt] -->|マージ| M[main]
   M -->|日曜 09:15〜12:15 の毎時に取得| T[ホストの<br/>k8s-auto-upgrade.timer]
-  T -->|版がずれていたら| U[make upgrade-safe と同じ処理]
+  T -->|版がずれていたら| U[Talos → Kubernetes の順に更新]
   T --> S[Slack]
 ```
 
 ### マージの前に見ること
 
-- [CHANGELOG](https://github.com/kubernetes/kubernetes/tree/master/CHANGELOG) の Urgent Upgrade Notes と、削除される API。
+- Talos のリリースノートで非互換な変更と、対応する Kubernetes の版を確かめます。
+- Kubernetes は [CHANGELOG](https://github.com/kubernetes/kubernetes/tree/master/CHANGELOG) の Urgent Upgrade Notes と、削除される API を見ます。
 - Cilium、NGINX Gateway Fabric、ArgoCD、metrics-server、kube-state-metrics が新しい版に対応しているか。
-- minor・patch の PR は日曜の昼に作られ、CI が通ると自動でマージされて、その日のうちに始まります。API サーバーは短く止まり、worker の Pod は drain で止まります。時刻を選びたいときは PR の auto-merge を外します。
+- minor・patch の PR は日曜の昼に作られ、CI が通ると自動でマージされて、その日のうちに始まります。ノードは 1 台ずつ drain・再起動します。時刻を選びたいときは PR の auto-merge を外します。
 
 ### 自動更新（ホスト）
 
@@ -170,10 +170,10 @@ main のスクリプトをそのまま次回の実行に使うため、壊れた
 
 | 状態 | 動き |
 |---|---|
-| クラスタが目標の版 | 何もしない |
-| pkgs.k8s.io にまだパッケージがない、API につながらない | 何もしない（次の回に再判定） |
-| 事前ゲート（Node、Pod、ArgoCD）が通らない | Slack に 1 回知らせて待つ。通ったら始める |
-| patch、または minor 1 つ上 | Slack に開始を知らせて `upgrade-safe` を実行し、結果を知らせる |
+| 版が揃っている | 何もしない |
+| API に届かない、Talos の版が読めない | 何もしない（次の回に再判定） |
+| 事前ゲート（Node、Pod、ArgoCD）が通らない | 版ごとに 1 回だけ Slack に知らせて待つ。通ったら始める |
+| Talos か Kubernetes が目標と違う | Slack に開始を知らせて `upgrade-safe` を実行し、結果を知らせる |
 | 失敗、版の後退、minor の飛び越し、ノード間で版が混在 | Slack に知らせて **停止**。解除するまで何もしない |
 
 通知先は Alertmanager と同じ Slack です（設置時に Secret `alertmanager-slack` から写します）。
@@ -186,7 +186,7 @@ systemctl list-timers k8s-auto-upgrade.timer
 ```
 
 **停止したとき**: ログ（`journalctl` と `~/.local/state/k8s-auto-upgrade/run.log`）で止まった段階を確かめます。
-worker の途中で止まった場合、そのノードは cordon されたままです。直したら、手で `make upgrade-safe` を最後まで通すか、
+Talos の更新は A/B 方式で、失敗したノードは `talosctl rollback` で戻せます。
 状態を戻してから `auto-upgrade.sh --clear-failure` で再開します。
 
 **設置**（1 回だけ。ホストで実行し、sudo のパスワードを聞かれます。自動再起動の timer も一緒に入ります）:
@@ -202,8 +202,8 @@ timer と起動後の確認の service を有効にします。`~/home-lab-k8s-a
 
 ### 手で上げるとき
 
-入口は `make upgrade-safe`、実体は [upgrade.sh](../automation/scripts/upgrade/upgrade.sh) です。版は kubernetes-version.txt から読みます。
-自動更新と同時に動かさないよう、先に timer を止めるか、kubernetes-version.txt の PR をマージしてから実行します。
+入口は `make upgrade-safe`、実体は [upgrade.sh](../automation/scripts/upgrade/upgrade.sh) です。版は `talos-version.txt` と `kubernetes-version.txt` から読みます。
+自動更新と同時に動かさないよう、先に timer を止めるか、PR をマージしてから実行します。
 
 ```bash
 kubectl get nodes -o wide
@@ -213,34 +213,21 @@ make upgrade-safe
 `upgrade-safe` の順序:
 
 1. 事前ゲート [cluster-check.sh](../automation/scripts/cluster-check.sh): Node の Ready、異常な Pod、ArgoCD の状態（失敗したら 30 秒おきに 3 回まで再試行）
-   - 終わらない Job など Progressing が平常の Application は、annotation `health-gate: allow-progressing` で通す（今は該当なし）
-   - 失敗して終わった Job の Pod は数えない（`KubernetesCronJobFailed` のアラートが知らせる）
-2. etcd の snapshot
-3. control-plane: kubeadm → `kubeadm upgrade plan` / `apply` → kubelet と kubectl
-4. worker を 1 台ずつ（control-plane のラベルがないノード）: drain（10 分で打ち切り）→ kubeadm → `kubeadm upgrade node` → kubelet と kubectl → uncordon
-5. apiserver と全ノードが目標の版かを確かめ、事後ゲート（60 秒おきに 10 回まで。worker は 1 台なので、drain で止まった Harbor と DB、それに頼る Pod の回復を待つ）
+2. etcd の snapshot を `~/.local/state/k8s-auto-upgrade/etcd-snapshots/` に取る（最新 3 つを残す）
+3. Talos の版が違えば、control-plane → worker の順に `talosctl upgrade --talos-version <版> --wait`（cordon・drain・A/B ロールバックは Talos が行う）
+4. Kubernetes の版が違えば `talosctl upgrade-k8s --to <版>`（control-plane のコンポーネントと全ノードの kubelet）
+5. apiserver と全ノードの kubelet・Talos が目標の版かを確かめ、事後ゲート（60 秒おきに 10 回まで。worker は 1 台なので、drain で止まった Harbor と DB、それに頼る Pod の回復を待つ）
 
-- etcd の snapshot は etcd の Pod の中（`/var/lib/etcd/etcd-snapshot-<時刻>.db`）に作ります。control-plane の外へは退避しません。
-- 更新中、API サーバーは短く止まります。worker の更新中は、そのノードの Pod が止まります。
-- kubeadm の upgrade は control-plane の証明書も更新します。
-- `kubeadm upgrade apply` は `/etc/kubernetes/tmp/kubeadm-backup-etcd-*` に etcd のバックアップを残します（1 回 0.5〜2.5GB）。
-  古いものはディスクを埋めるので、`upgrade.sh` が最新の 1 つだけ残して消します。
-- 更新後、`kubeadm`、`kubelet`、`kubectl` は `apt-mark hold` で固定されます。
+- Talos の更新中、ノードは 1 台ずつ再起動します。control-plane の再起動中は API サーバーが短く止まります。
+- Talos の更新は A/B のイメージを切り替えます。失敗したら `talosctl --nodes <ip> rollback` で前の版に戻せます。
 - 途中で止まったら、原因を直してから `make upgrade-safe` をもう一度実行します（済んだ段階は同じ版への再実行になります）。
 - 終わったら [日々の確認](operations.md#日々の確認) に加えて、URL、Harbor の pull、DB を使うアプリを確かめます。
 
-## containerd
-
-ノードの containerd は Docker の APT の `containerd.io` です。[containerd-upgrade.sh](../automation/scripts/upgrade/containerd-upgrade.sh) が **1 ノードずつ** 指定した版にします。
-戻すときも、戻し先の版を指定して同じように実行します。
+## Talos のノードを直接見る
 
 ```bash
-ssh k8suser@<node-ip> 'apt-cache madison containerd.io | head'     # 入れられる版
-make containerd NODE=k8s-worker2 VERSION=<版>                      # worker で試してから
-make containerd NODE=k8s-control-plane VERSION=<版>
+talosctl --nodes 192.168.122.10 health
+talosctl --nodes 192.168.122.10 logs kubelet --tail 100
+talosctl --nodes 192.168.122.10 services
+talosctl --nodes 192.168.122.10 dmesg | tail
 ```
-
-作り直したときに同じ版が入るよう、全ノードを上げたら [variables.tf](../automation/infrastructure/variables.tf) の `containerd_package` も同じ版にします。
-
-処理は、drain（emptyDir の中身は消える）→ パッケージの入れ替えと `apt-mark hold` → containerd と kubelet の再起動 → Ready の確認 → uncordon → [cluster-check.sh](../automation/scripts/cluster-check.sh) です。
-失敗しても、自動では戻りません。どの段階で止まったかを見て、必要なら戻します（戻すときも drain と再起動が起きます）。

@@ -36,10 +36,6 @@ if [[ ! -f "$settings" ]]; then
     fi
     cat >"$tmp/settings" <<SETTINGS
 # ホストの自動化用（install-host-auto.sh が生成）。Git 管理外。
-[kubernetes]
-user = "k8suser"
-ssh_key_path = ""
-
 [upgrade]
 gate_retries = 3
 gate_retry_wait_seconds = 30

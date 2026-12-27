@@ -1,5 +1,6 @@
-# Phase 2&3統合: VM構築+Kubernetesクラスター構築用Terraformコード
-# ランダムIDを使用してリソース重複を回避
+# Phase 2: libvirt の VM を作る。ゲスト OS は Talos Linux（nocloud イメージ）。
+# machine config は clean-and-deploy.sh が .talos/ に生成する（controlplane-k8s-control-plane.yaml と worker.yaml）。
+# クラスタの初期化（bootstrap）と Cilium の導入は talos-bootstrap.sh が行う。
 
 terraform {
   required_version = ">= 1.0"
@@ -12,27 +13,27 @@ terraform {
       source  = "hashicorp/random"
       version = "~> 3.1"
     }
-    null = {
-      source  = "hashicorp/null"
-      version = "~> 3.1"
-    }
   }
 }
 
 locals {
   # 作り直したときも稼働中と同じ版で立ち上げる（Renovate と k8s-auto-upgrade が同じファイルを使う）
-  kubernetes_version = coalesce(var.kubernetes_version, trimspace(file("${path.module}/../../kubernetes-version.txt")))
-  kubernetes_minor   = regex("^v[0-9]+\\.[0-9]+", local.kubernetes_version)
-  kubernetes_package = "${trimprefix(local.kubernetes_version, "v")}-1.1"
-  # Cilium は ArgoCD の Application と同じ版・values で入れる（以後は ArgoCD が管理する）。
-  cilium_version = regex("chart: cilium\\s+targetRevision: ([0-9.]+)", file("${path.module}/../../manifests/bootstrap/applications/infrastructure/cilium.yaml"))[0]
-  # 初回構築で Cilium の chart を描画するためだけに control-plane へ置く Helm。
-  helm_version = "v3.19.0"
-  # cloud-init を生成するノード。key はホスト名。
-  nodes = merge(
+  talos_version      = trimspace(file("${path.module}/../../talos-version.txt"))
+  kubernetes_version = trimspace(file("${path.module}/../../kubernetes-version.txt"))
+  # 公式の Image Factory の vanilla schematic（拡張なし）。installer と同じ ID を使う。
+  talos_schematic_id = "376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba"
+  talos_image_url    = "https://factory.talos.dev/image/${local.talos_schematic_id}/${local.talos_version}/nocloud-amd64.qcow2"
+
+  # key はホスト名。NoCloud の meta-data と network-config に使う。
+  node_ips = merge(
     { "k8s-control-plane" = var.control_plane_ip },
     { for name, worker in var.workers : name => worker.ip }
   )
+  # VM の NIC の MAC を IP の最後のオクテットから固定する。Talos の network-config は MAC で NIC を選ぶ。
+  node_macs = {
+    for name, ip in local.node_ips :
+    name => "52:54:00:12:22:${format("%02x", parseint(split(".", ip)[3], 10))}"
+  }
 }
 
 # ランダムIDでユニークなリソース名を生成
@@ -45,10 +46,10 @@ provider "libvirt" {
   uri = "qemu:///system"
 }
 
-# Ubuntu 24.04 LTS Server イメージ
-resource "libvirt_volume" "ubuntu_base" {
-  name   = "ubuntu-base-${random_id.cluster.hex}.img"
-  source = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
+# Talos Linux の nocloud イメージ（ディスクに Talos が入っている）
+resource "libvirt_volume" "talos_base" {
+  name   = "talos-base-${random_id.cluster.hex}.qcow2"
+  source = local.talos_image_url
   pool   = "default"
   format = "qcow2"
 }
@@ -56,7 +57,7 @@ resource "libvirt_volume" "ubuntu_base" {
 # Control Plane VM用ディスク
 resource "libvirt_volume" "control_plane_disk" {
   name           = "k8s-control-plane-${random_id.cluster.hex}.qcow2"
-  base_volume_id = libvirt_volume.ubuntu_base.id
+  base_volume_id = libvirt_volume.talos_base.id
   pool           = "default"
   size           = 53687091200 # 50GB
 }
@@ -65,48 +66,36 @@ resource "libvirt_volume" "control_plane_disk" {
 resource "libvirt_volume" "worker_disk" {
   for_each       = var.workers
   name           = "${each.key}-${random_id.cluster.hex}.qcow2"
-  base_volume_id = libvirt_volume.ubuntu_base.id
+  base_volume_id = libvirt_volume.talos_base.id
   pool           = "default"
   # 動画spool（最大5GiB + 空き4GiB）とpublish runnerの一時領域を確保する。
   size = 64424509440 # 60GiB。既存VMの拡張は docs/nodes.md を参照。
 }
 
-# 簡素化されたcloud-init設定
-data "template_file" "user_data" {
-  for_each = local.nodes
-  template = file("${path.module}/cloud-init/user-data.yaml")
-  vars = {
-    vm_hostname      = each.key
-    username         = var.vm_user
-    ssh_key          = var.ssh_public_key
-    enable_nfs_mount = var.enable_nfs_mount
-  }
-}
-
-data "template_file" "network_config" {
-  for_each = local.nodes
-  template = file("${path.module}/cloud-init/network-config.yaml")
-  vars = {
-    ip_address = each.value
-    gateway    = var.network_gateway
-  }
-}
-
-# Control Plane cloud-init
+# NoCloud の seed（cidata）に machine config と network-config を入れる。Talos が初回起動で読む。
 resource "libvirt_cloudinit_disk" "control_plane_init" {
   name           = "k8s-control-plane-init-${random_id.cluster.hex}.iso"
   pool           = "default"
-  user_data      = data.template_file.user_data["k8s-control-plane"].rendered
-  network_config = data.template_file.network_config["k8s-control-plane"].rendered
+  user_data      = file("${path.module}/.talos/controlplane-k8s-control-plane.yaml")
+  meta_data      = "local-hostname: k8s-control-plane\ninstance-id: k8s-control-plane-${random_id.cluster.hex}\n"
+  network_config = templatefile("${path.module}/cloud-init/network-config.yaml", {
+    ip_address  = var.control_plane_ip
+    gateway     = var.network_gateway
+    mac_address = local.node_macs["k8s-control-plane"]
+  })
 }
 
-# Worker Node cloud-init
 resource "libvirt_cloudinit_disk" "worker_init" {
   for_each       = var.workers
   name           = "${each.key}-init-${random_id.cluster.hex}.iso"
   pool           = "default"
-  user_data      = data.template_file.user_data[each.key].rendered
-  network_config = data.template_file.network_config[each.key].rendered
+  user_data      = file("${path.module}/.talos/worker-${each.key}.yaml")
+  meta_data      = "local-hostname: ${each.key}\ninstance-id: ${each.key}-${random_id.cluster.hex}\n"
+  network_config = templatefile("${path.module}/cloud-init/network-config.yaml", {
+    ip_address  = each.value.ip
+    gateway     = var.network_gateway
+    mac_address = local.node_macs[each.key]
+  })
 }
 
 # Control Plane VM
@@ -135,8 +124,8 @@ resource "libvirt_domain" "control_plane" {
 
   network_interface {
     network_name   = "default"
+    mac            = local.node_macs["k8s-control-plane"]
     wait_for_lease = false
-    # 静的IPはcloud-initで設定する。DHCP lease由来のaddressesには重複指定しない。
   }
 
   disk {
@@ -167,13 +156,10 @@ resource "libvirt_domain" "worker" {
     mode = "host-model"
   }
 
-  # libvirt は起動時に host-model を具体的な CPU モデルへ展開し、mode を custom として返す。
-  # 毎回の plan で差分にならないよう比較から外す。
   lifecycle {
     ignore_changes = [cpu]
   }
 
-  # provider が持たない libvirt 設定（memballoon の free page reporting）を補う。
   xml {
     xslt = file("${path.module}/libvirt-domain.xsl")
   }
@@ -182,8 +168,8 @@ resource "libvirt_domain" "worker" {
 
   network_interface {
     network_name   = "default"
+    mac            = local.node_macs[each.key]
     wait_for_lease = false
-    # 静的IPはcloud-initで設定する。DHCP lease由来のaddressesには重複指定しない。
   }
 
   disk {
@@ -200,297 +186,5 @@ resource "libvirt_domain" "worker" {
     type        = "spice"
     listen_type = "address"
     autoport    = true
-  }
-}
-
-# VMの起動完了を待つためのリソース
-resource "null_resource" "wait_for_vms" {
-  depends_on = [
-    libvirt_domain.control_plane,
-    libvirt_domain.worker
-  ]
-
-  provisioner "local-exec" {
-    command = "sleep 60" # VMの起動とcloud-init完了を待つ
-  }
-}
-
-# Kubernetes環境セットアップ（Control Plane）
-resource "null_resource" "k8s_control_plane_setup" {
-  depends_on = [null_resource.wait_for_vms]
-
-  connection {
-    type        = "ssh"
-    host        = var.control_plane_ip
-    user        = var.vm_user
-    private_key = file(var.ssh_private_key_path)
-  }
-
-  # cloud-init完了を待機
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      "sudo timeout 600 cloud-init status --wait"
-    ]
-  }
-
-  # containerd.io・kubelet・kubeadm・kubectl、カーネルの設定（全ノード共通）
-  provisioner "file" {
-    source      = "${path.module}/node-prepare.sh"
-    destination = "/tmp/node-prepare.sh"
-  }
-
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      "sudo bash /tmp/node-prepare.sh ${local.kubernetes_minor} ${local.kubernetes_package} ${var.containerd_package}"
-    ]
-  }
-
-  # 暗号鍵は VM 内で生成し、Terraform state / provisioner 出力へ渡さない。
-  provisioner "file" {
-    source      = "${path.module}/apiserver-security"
-    destination = "/tmp/apiserver-security"
-  }
-
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      "sudo bash /tmp/apiserver-security/prepare.sh /tmp/apiserver-security/audit-policy.yaml"
-    ]
-  }
-
-  # control-plane は workload も載せるため、静的 Pod 用の予約と eviction 閾値を drop-in で足す。
-  # drop-in の evictionHard は既定値を丸ごと置き換えるため、既定の項目も並べる。
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      <<-EOF
-        sudo tee /etc/kubernetes/kubelet.conf.d/50-control-plane-reserved.conf > /dev/null <<EOL
-apiVersion: kubelet.config.k8s.io/v1beta1
-kind: KubeletConfiguration
-systemReserved:
-  cpu: 200m
-  memory: 512Mi
-evictionHard:
-  memory.available: 300Mi
-  nodefs.available: 10%
-  nodefs.inodesFree: 5%
-  imagefs.available: 15%
-  imagefs.inodesFree: 5%
-EOL
-      EOF
-      ,
-      # worker と同じく、古い image を早めに回収する（既定の 85% だと KubernetesNodeDiskSpaceLow が先に鳴る）。
-      <<-EOF
-        sudo tee /etc/kubernetes/kubelet.conf.d/60-image-gc.conf > /dev/null <<EOL
-apiVersion: kubelet.config.k8s.io/v1beta1
-kind: KubeletConfiguration
-imageGCHighThresholdPercent: 70
-imageGCLowThresholdPercent: 60
-EOL
-      EOF
-    ]
-  }
-
-  # kubeadm設定ファイル作成
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      <<-EOF
-        sudo tee /tmp/kubeadm-config.yaml > /dev/null <<EOL
-apiVersion: kubeadm.k8s.io/v1beta4
-kind: InitConfiguration
-localAPIEndpoint:
-  advertiseAddress: ${var.control_plane_ip}
-  bindPort: 6443
-nodeRegistration:
-  # 2VM 構成では control-plane にも workload を置く。
-  taints: []
----
-apiVersion: kubeadm.k8s.io/v1beta4
-kind: ClusterConfiguration
-kubernetesVersion: ${local.kubernetes_version}
-controlPlaneEndpoint: "${var.control_plane_ip}:6443"
-networking:
-  podSubnet: "${var.pod_network_cidr}"
-  serviceSubnet: "${var.service_network_cidr}"
-# Service の転送は Cilium が行う（kubeProxyReplacement）。upgrade でも kube-proxy を入れ直させない。
-proxy:
-  disabled: true
-# 保存時暗号化と監査ログ。ファイルは apiserver-security/prepare.sh が置く（docs/nodes.md）。
-apiServer:
-  extraArgs:
-    - name: encryption-provider-config
-      value: /etc/kubernetes/security/encryption-config.yaml
-    - name: audit-policy-file
-      value: /etc/kubernetes/security/audit-policy.yaml
-    - name: audit-log-path
-      value: /var/log/kubernetes/audit/audit.log
-    - name: audit-log-maxage
-      value: "30"
-    - name: audit-log-maxbackup
-      value: "10"
-    - name: audit-log-maxsize
-      value: "100"
-  extraVolumes:
-    - name: apiserver-security
-      hostPath: /etc/kubernetes/security
-      mountPath: /etc/kubernetes/security
-      readOnly: true
-      pathType: Directory
-    - name: apiserver-audit
-      hostPath: /var/log/kubernetes/audit
-      mountPath: /var/log/kubernetes/audit
-      readOnly: false
-      pathType: Directory
----
-apiVersion: kubelet.config.k8s.io/v1beta1
-kind: KubeletConfiguration
-cgroupDriver: systemd
-# serving CSR は ArgoCD が入れる kubelet-csr-approver が初回・更新とも承認する。
-serverTLSBootstrap: true
-EOL
-      EOF
-    ]
-  }
-
-  # kubeadmクラスター初期化
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      "sudo kubeadm init --config=/tmp/kubeadm-config.yaml --upload-certs",
-      "mkdir -p /home/${var.vm_user}/.kube",
-      "sudo cp -i /etc/kubernetes/admin.conf /home/${var.vm_user}/.kube/config",
-      "sudo chown ${var.vm_user}:${var.vm_user} /home/${var.vm_user}/.kube/config",
-      # kubeadm が付けるこの label があると、MetalLB は control-plane から LoadBalancer IP を広告しない。
-      "kubectl label node k8s-control-plane node.kubernetes.io/exclude-from-external-load-balancers-",
-      "kubeadm token create --print-join-command > /tmp/worker-join-command.txt"
-    ]
-  }
-}
-
-# Worker Nodeセットアップ
-resource "null_resource" "k8s_worker_setup" {
-  for_each   = var.workers
-  depends_on = [null_resource.k8s_control_plane_setup]
-
-  connection {
-    type        = "ssh"
-    host        = each.value.ip
-    user        = var.vm_user
-    private_key = file(var.ssh_private_key_path)
-  }
-
-  # cloud-init完了を待機
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      "sudo timeout 600 cloud-init status --wait"
-    ]
-  }
-
-  # containerd.io・kubelet・kubeadm・kubectl、カーネルの設定（全ノード共通）
-  provisioner "file" {
-    source      = "${path.module}/node-prepare.sh"
-    destination = "/tmp/node-prepare.sh"
-  }
-
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      "sudo bash /tmp/node-prepare.sh ${local.kubernetes_minor} ${local.kubernetes_package} ${var.containerd_package}"
-    ]
-  }
-
-  # 古い image を早めに回収し、ルートディスクの逼迫を防ぐ（docs/nodes.md）。
-  # join 前に置き、kubelet の初回起動から読み込ませる。
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      <<-EOF
-        sudo tee /etc/kubernetes/kubelet.conf.d/60-image-gc.conf > /dev/null <<EOL
-apiVersion: kubelet.config.k8s.io/v1beta1
-kind: KubeletConfiguration
-imageGCHighThresholdPercent: 70
-imageGCLowThresholdPercent: 60
-EOL
-      EOF
-    ]
-  }
-}
-
-# joinコマンドを取得してWorker Nodeに配布
-resource "null_resource" "worker_join" {
-  for_each   = var.workers
-  depends_on = [null_resource.k8s_worker_setup]
-
-  # joinコマンドをControl Planeから取得してローカルに保存
-  provisioner "local-exec" {
-    command = "ssh -o StrictHostKeyChecking=no -i ${var.ssh_private_key_path} ${var.vm_user}@${var.control_plane_ip} 'cat /tmp/worker-join-command.txt' > /tmp/worker-join-${random_id.cluster.hex}-${each.key}.sh && chmod 600 /tmp/worker-join-${random_id.cluster.hex}-${each.key}.sh"
-  }
-
-  # joinコマンドをWorker Nodeにコピー
-  provisioner "file" {
-    connection {
-      type        = "ssh"
-      host        = each.value.ip
-      user        = var.vm_user
-      private_key = file(var.ssh_private_key_path)
-    }
-
-    source      = "/tmp/worker-join-${random_id.cluster.hex}-${each.key}.sh"
-    destination = "/tmp/worker-join-command.sh"
-  }
-
-  # Worker Nodeでjoin実行
-  provisioner "remote-exec" {
-    connection {
-      type        = "ssh"
-      host        = each.value.ip
-      user        = var.vm_user
-      private_key = file(var.ssh_private_key_path)
-    }
-
-    inline = [
-      "set -eu",
-      "chmod +x /tmp/worker-join-command.sh",
-      "sudo bash /tmp/worker-join-command.sh"
-    ]
-  }
-}
-
-# Cilium（CNI）。以後は ArgoCD の Application cilium が同じ版・values で管理する。
-# kube-proxy が無いので、Cilium が動くまで Service（CoreDNS など）は使えない。
-resource "null_resource" "cilium_install" {
-  depends_on = [null_resource.worker_join]
-
-  connection {
-    type        = "ssh"
-    host        = var.control_plane_ip
-    user        = var.vm_user
-    private_key = file(var.ssh_private_key_path)
-  }
-
-  provisioner "file" {
-    source      = "${path.module}/../../manifests/infrastructure/networking/cilium/values.yaml"
-    destination = "/tmp/cilium-values.yaml"
-  }
-
-  provisioner "remote-exec" {
-    inline = [
-      "set -eu",
-      "cd /tmp",
-      "curl -fsSLO https://get.helm.sh/helm-${local.helm_version}-linux-amd64.tar.gz",
-      "curl -fsSLO https://get.helm.sh/helm-${local.helm_version}-linux-amd64.tar.gz.sha256sum",
-      "sha256sum -c helm-${local.helm_version}-linux-amd64.tar.gz.sha256sum",
-      "tar -xzf helm-${local.helm_version}-linux-amd64.tar.gz linux-amd64/helm",
-      "./linux-amd64/helm template cilium cilium --repo https://helm.cilium.io --version ${local.cilium_version} --namespace kube-system -f /tmp/cilium-values.yaml > /tmp/cilium.yaml",
-      "kubectl apply --server-side -f /tmp/cilium.yaml",
-      "kubectl -n kube-system rollout status daemonset/cilium --timeout=600s",
-      "kubectl -n kube-system rollout status deployment/cilium-operator --timeout=300s",
-      "kubectl wait --for=condition=Ready nodes --all --timeout=300s",
-      "rm -rf /tmp/linux-amd64 /tmp/helm-${local.helm_version}-linux-amd64.tar.gz*"
-    ]
   }
 }

@@ -112,7 +112,7 @@
       "enabled": false
     },
     {
-      "description": "Kubernetes は minor を 1 つずつ PR にする（kubeadm は minor を飛ばせない）。マージがそのまま適用の承認になる",
+      "description": "Kubernetes は minor を 1 つずつ PR にする（Talos も minor を 1 つずつ上げる）。マージがそのまま適用の承認になる",
       "matchPackageNames": [
         "kubernetes/kubernetes"
       ],
@@ -122,6 +122,19 @@
       "prBodyNotes": [
         "**マージすると、ホストの `k8s-auto-upgrade.timer` が、日曜 09:15〜12:15 の毎時にクラスタを更新します。** API サーバーと worker の Pod が一時的に止まります。",
         "マージの前に: [CHANGELOG](https://github.com/kubernetes/kubernetes/tree/master/CHANGELOG) の Urgent Upgrade Notes と削除される API、Cilium・NGINX Gateway Fabric・ArgoCD・metrics-server が新しい版に対応しているか。手順と止まったときの対処は [docs/updates.md](https://github.com/home-lab-ksera/home-lab-k8s/blob/main/docs/updates.md#kubernetes)。"
+      ]
+    },
+    {
+      "description": "Talos は minor を 1 つずつ PR にする。マージするとホストの k8s-auto-upgrade.timer が日曜の昼に Talos と Kubernetes を順に更新する",
+      "matchPackageNames": [
+        "siderolabs/talos"
+      ],
+      "separateMultipleMinor": true,
+      "minimumReleaseAge": "7 days",
+      "commitMessageTopic": "Talos",
+      "prBodyNotes": [
+        "**マージすると、ホストの `k8s-auto-upgrade.timer` が、日曜 09:15〜12:15 の毎時にクラスタの Talos を更新します。** ノードは 1 台ずつ drain して再起動します。",
+        "マージの前に: リリースノートで非互換な変更と対応する Kubernetes の版を確かめます。手順と止まったときの対処は [docs/updates.md](https://github.com/home-lab-ksera/home-lab-k8s/blob/main/docs/updates.md#kubernetes)。"
       ]
     },
     {
@@ -186,12 +199,13 @@
       "platformAutomerge": true
     },
     {
-      "description": "止まる更新（Kubernetes と OCI の k3s の drain、DB・RustFS の再起動）は、録画をしない日曜の昼のメンテナンスの時間に PR を作り、自動マージする（docs/operations.md）",
+      "description": "止まる更新（Kubernetes と Talos の drain、OCI の k3s の drain、DB・RustFS の再起動）は、録画をしない日曜の昼のメンテナンスの時間に PR を作り、自動マージする（docs/operations.md）",
       "matchDepNames": [
         "kubernetes/kubernetes",
         "postgres",
         "rustfs",
-        "k3s-io/k3s"
+        "k3s-io/k3s",
+        "siderolabs/talos"
       ],
       "schedule": [
         "* 9-10 * * 0"
@@ -211,7 +225,20 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "kubeadm クラスタの版。マージするとホストの k8s-auto-upgrade.timer が日曜の昼のメンテナンスの時間に適用する",
+      "description": "Talos の版。マージするとホストの k8s-auto-upgrade.timer が日曜の昼のメンテナンスの時間に適用する",
+      "managerFilePatterns": [
+        "/^talos-version\\.txt$/"
+      ],
+      "matchStrings": [
+        "^(?<currentValue>v\\d+\\.\\d+\\.\\d+)\\s*$"
+      ],
+      "depNameTemplate": "siderolabs/talos",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "Kubernetes の版。マージするとホストの k8s-auto-upgrade.timer が日曜の昼のメンテナンスの時間に適用する",
       "managerFilePatterns": [
         "/^kubernetes-version\\.txt$/"
       ],

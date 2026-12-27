@@ -1,7 +1,7 @@
 # home-lab-k8s
 
 ホームラボの Kubernetes を構築・運用するリポジトリです。
-Ubuntu / libvirt / Terraform で VM と kubeadm クラスタを用意し、ArgoCD が基盤・経路・アプリを管理します。
+Ubuntu ホストの libvirt / Terraform で Talos Linux の VM を用意し、ArgoCD が基盤・経路・アプリを管理します。
 
 ## ドキュメント
 

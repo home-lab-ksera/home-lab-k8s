@@ -3,35 +3,51 @@ logging {
   format = "logfmt"
 }
 
-// ノードの journald。ノードごとに DaemonSet で 1 つ動く。
-// 実行ユーザーは root（journal と監査ログは root しか読めない）。
-loki.relabel "journal" {
-  forward_to = []
-  rule {
-    source_labels = ["__journal__systemd_unit"]
-    target_label  = "unit"
+// ノードの Talos のログ。ノードごとに DaemonSet で 1 つ動く（hostNetwork）。
+// Talos の machine config がサービスログを 127.0.0.1:5140、カーネルログを 127.0.0.1:5141 へ JSON lines で送る。
+// 実行ユーザーは root（監査ログは root しか読めない）。
+loki.source.syslog "talos" {
+  listener {
+    address       = "127.0.0.1:5140"
+    protocol      = "tcp"
+    syslog_format = "raw"
+    labels        = { job = "talos", cluster = sys.env("CLUSTER_NAME"), node = sys.env("NODE_NAME") }
   }
-  rule {
-    source_labels = ["__journal_priority_keyword"]
-    target_label  = "priority"
+  listener {
+    address       = "127.0.0.1:5141"
+    protocol      = "tcp"
+    syslog_format = "raw"
+    labels        = { job = "talos", kernel = "true", cluster = sys.env("CLUSTER_NAME"), node = sys.env("NODE_NAME") }
   }
+  forward_to = [loki.process.talos.receiver]
 }
 
-loki.source.journal "node" {
-  // 起動時に読むのは直近 1 時間。それより古い分は Loki の保持（7 日）で消える。
-  // path を空にすると systemd の既定の探索になるが、コンテナ内ではエントリを読めないため明示する。
-  max_age       = "1h"
-  path          = "/var/log/journal"
-  labels        = { job = "journal", cluster = sys.env("CLUSTER_NAME"), node = sys.env("NODE_NAME") }
-  relabel_rules = loki.relabel.journal.rules
-  forward_to    = [loki.process.retention.receiver]
+// Talos の JSON lines から msg と talos-service / talos-level を取り出し、msg を本文にする。
+loki.process "talos" {
+  stage.json {
+    expressions = {
+      msg     = "msg",
+      service = "talos-service",
+      level   = "talos-level",
+    }
+  }
+  stage.labels {
+    values = {
+      service = "",
+      level   = "",
+    }
+  }
+  stage.output {
+    source = "msg"
+  }
+  forward_to = [loki.process.retention.receiver]
 }
 
 // API サーバーの監査ログ。control-plane にだけファイルがある（ほかのノードでは空）。
 // 回転したファイルを途中から読まないよう、初回は先頭から読む。2 日以上更新のないファイルは無視する。
 loki.source.file "audit" {
   targets = [{
-    "__path__" = "/var/log/kubernetes/audit/*.log",
+    "__path__" = "/var/log/audit/kube/*.log",
     "job"      = "apiserver-audit",
     "cluster"  = sys.env("CLUSTER_NAME"),
     "node"     = sys.env("NODE_NAME"),

@@ -18,6 +18,7 @@ on:
       - automation/platform/**
       - automation/scripts/kubelet-serving-certificates.sh
       - kubernetes-version.txt
+      - talos-version.txt
 
 permissions:
   contents: read
@@ -46,7 +47,7 @@ jobs:
       # phase1 の apt upgrade がサービスを再起動するため、その後に用意する。
       - name: Prepare what the real host has outside the phases (NFS)
         run: bash automation/scripts/ci/rebuild-drill.sh runner-prep
-      - name: "Phase 2: VMs and kubeadm"
+      - name: "Phase 2: VMs and Talos"
         timeout-minutes: 40
         run: bash automation/scripts/ci/rebuild-drill.sh phase2
       - name: "Bootstrap: ArgoCD and root Application"

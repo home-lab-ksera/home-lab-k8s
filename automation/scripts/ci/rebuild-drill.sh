@@ -7,6 +7,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 DIAG_DIR="${RUNNER_TEMP:-/tmp}/rebuild-drill"
 CONTROL_PLANE=192.168.122.10
+export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
+export TALOSCONFIG="${TALOSCONFIG:-$HOME/.talos/config}"
 
 if [[ "${GITHUB_ACTIONS:-}" != true || "${RUNNER_ENVIRONMENT:-}" != github-hosted ]]; then
   echo 'GitHub-hosted runner 専用です（phase2 は既存の VM を削除します）' >&2
@@ -35,13 +37,6 @@ REQUIRED_HEALTHY=(
   dns-core
 )
 
-SSH_CP=(ssh -T -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR
-  -o ConnectTimeout=10 "k8suser@${CONTROL_PLANE}")
-
-ssh_cp() {
-  "${SSH_CP[@]}" "$@"
-}
-
 # リポジトリにある Application の名前（bootstrap-root を含む）。
 # ArgoCD は main（targetRevision: HEAD）の bootstrap から Application を作る。PR で足した Application は
 # マージまで作られないので、PR では base ブランチの定義を数える。
@@ -55,7 +50,7 @@ expected_applications() {
 }
 
 application_table() {
-  ssh_cp "kubectl get applications.argoproj.io -n argocd -o jsonpath='{range .items[*]}{.metadata.name}{\"\\t\"}{.status.sync.status}{\"\\t\"}{.status.health.status}{\"\\n\"}{end}'" \
+  kubectl get applications.argoproj.io -n argocd -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.sync.status}{"\t"}{.status.health.status}{"\n"}{end}' \
     | sort
 }
 
@@ -87,7 +82,7 @@ case "${1:-}" in
     #    AppArmor は有効のまま、訓練の VM イメージだけを許可する。
     sudo mkdir -p /etc/apparmor.d/abstractions/libvirt-qemu.d
     sudo tee /etc/apparmor.d/abstractions/libvirt-qemu.d/rebuild-drill >/dev/null <<'APPARMOR'
-/var/lib/libvirt/images/ubuntu-base-*.img rk,
+/var/lib/libvirt/images/talos-base-*.qcow2 rk,
 /var/lib/libvirt/images/k8s-*.qcow2 rwk,
 /var/lib/libvirt/images/k8s-*-init-*.iso rk,
 APPARMOR
@@ -100,28 +95,70 @@ APPARMOR
   phase2)
     # phase1 で追加した libvirt グループは、再ログインの代わりに sg で反映する。
     sg libvirt -c "\"$ROOT_DIR/automation/scripts/run.sh\" phase2"
-    ssh_cp 'kubectl wait --for=condition=Ready nodes --all --timeout=300s && kubectl get nodes -o wide'
-    test "$(ssh_cp 'kubectl get nodes --no-headers | wc -l')" -eq 2
+    kubectl wait --for=condition=Ready nodes --all --timeout=300s
+    kubectl get nodes -o wide
+    test "$(kubectl get nodes --no-headers | wc -l)" -eq 2
     # NFS に届かないと PVC が全部 Pending になり、原因が分かりにくい。ここで先に確かめる。
-    if ! ssh_cp 'sudo mkdir -p /mnt/nfs-check && sudo mount -v -t nfs 192.168.122.1:/mnt/k8s-storage/nfs-share /mnt/nfs-check && sudo umount /mnt/nfs-check'; then
+    kubectl apply -f - <<'POD'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nfs-check
+  namespace: default
+spec:
+  restartPolicy: Never
+  containers:
+    - name: check
+      image: busybox:1.36
+      command: ["sh", "-c", "ls -la /mnt"]
+      volumeMounts:
+        - name: nfs
+          mountPath: /mnt
+  volumes:
+    - name: nfs
+      nfs:
+        server: 192.168.122.1
+        path: /mnt/k8s-storage/nfs-share
+POD
+    nfs_phase=""
+    for _ in $(seq 1 24); do
+      nfs_phase="$(kubectl get pod nfs-check -o jsonpath='{.status.phase}' 2>/dev/null || true)"
+      [[ "$nfs_phase" == "Succeeded" || "$nfs_phase" == "Failed" ]] && break
+      sleep 5
+    done
+    if [[ "$nfs_phase" != "Succeeded" ]]; then
       echo '::error::VM から runner の NFS をマウントできません'
+      kubectl describe pod nfs-check || true
+      kubectl logs nfs-check || true
+      kubectl delete pod nfs-check --ignore-not-found --wait=false >/dev/null || true
       sudo exportfs -v || true
       sudo ss -ltnp | grep -E ':(111|2049)\b' || true
       sudo iptables -S INPUT || true
       sudo nft list ruleset 2>/dev/null | grep -n -i -E 'chain|drop|reject|virbr' | head -80 || true
       exit 1
     fi
-    # kubeadm の設定（main.tf の apiServer.extraArgs）で、Secret の保存時暗号化と監査ログが効いているか。
-    ssh_cp 'set -euo pipefail
-      kubectl -n default create secret generic drill-encryption-check --from-literal=k=v >/dev/null
-      # この時点では kubelet の serving 証明書が未承認（approver は bootstrap で入る）で kubectl exec が使えないので、crictl で入る。
-      crictl=(sudo crictl --runtime-endpoint unix:///run/containerd/containerd.sock)
-      "${crictl[@]}" exec "$("${crictl[@]}" ps --name etcd -q | head -n 1)" etcdctl \
-        --cacert /etc/kubernetes/pki/etcd/ca.crt --cert /etc/kubernetes/pki/etcd/server.crt --key /etc/kubernetes/pki/etcd/server.key \
-        get /registry/secrets/default/drill-encryption-check --print-value-only | head -c 30 | grep -aq "^k8s:enc:aescbc:v1:key1"
-      sudo grep -q drill-encryption-check /var/log/kubernetes/audit/audit.log
-      kubectl -n default delete secret drill-encryption-check >/dev/null' \
-      || { echo '::error::Secret の保存時暗号化か監査ログが効いていません（automation/infrastructure/apiserver-security/）'; exit 1; }
+    kubectl delete pod nfs-check --ignore-not-found --wait=false >/dev/null || true
+    # Secret の保存時暗号化（Talos の既定は secretbox）と、API サーバーの監査ログが効いているか。
+    kubectl -n default create secret generic drill-encryption-check --from-literal=k=v >/dev/null
+    snapshot="$DIAG_DIR/etcd-snapshot.db"
+    rm -f "$snapshot"
+    talosctl --talosconfig "$TALOSCONFIG" --endpoints "$CONTROL_PLANE" --nodes "$CONTROL_PLANE" etcd snapshot "$snapshot" >/dev/null
+    grep -a -q 'k8s:enc:secretbox:v1:' "$snapshot" \
+      || { echo '::error::Secret が保存時に暗号化されていません（automation/infrastructure/talos/patches/common.yaml）'; exit 1; }
+    rm -f "$snapshot"
+    audit_ok=0
+    for _ in $(seq 1 12); do
+      if talosctl --talosconfig "$TALOSCONFIG" --endpoints "$CONTROL_PLANE" --nodes "$CONTROL_PLANE" read /var/log/audit/kube/kube-apiserver.log 2>/dev/null | grep -q drill-encryption-check; then
+        audit_ok=1
+        break
+      fi
+      sleep 5
+    done
+    if [[ "$audit_ok" != 1 ]]; then
+      echo '::error::API サーバーの監査ログに操作が残っていません（automation/infrastructure/talos/patches/controlplane.yaml）'
+      exit 1
+    fi
+    kubectl -n default delete secret drill-encryption-check >/dev/null
     ;;
 
   bootstrap)
@@ -175,11 +212,19 @@ APPARMOR
     sudo virsh list --all > "$DIAG_DIR/vms.txt" 2>&1 || true
     free -m > "$DIAG_DIR/runner-memory.txt" 2>&1 || true
     df -h / > "$DIAG_DIR/runner-disk.txt" 2>&1 || true
-    # join token や Secret を含みうる state・全ログは保存しない。
-    timeout 60 "${SSH_CP[@]}" 'kubectl get nodes -o wide; echo; kubectl top nodes; echo; kubectl get applications.argoproj.io -n argocd; echo; kubectl get pods -A -o wide; echo; kubectl top pods -A --sort-by=memory' \
-      > "$DIAG_DIR/kubernetes.txt" 2>&1 || true
-    timeout 60 "${SSH_CP[@]}" 'kubectl get events -A --sort-by=.lastTimestamp | tail -n 300' \
-      > "$DIAG_DIR/events.txt" 2>&1 || true
+    # 秘密を含みうる state・全ログは保存しない。
+    {
+      timeout 60 kubectl get nodes -o wide
+      echo
+      timeout 60 kubectl top nodes
+      echo
+      timeout 60 kubectl get applications.argoproj.io -n argocd
+      echo
+      timeout 60 kubectl get pods -A -o wide
+      echo
+      timeout 60 kubectl top pods -A --sort-by=memory
+    } > "$DIAG_DIR/kubernetes.txt" 2>&1 || true
+    timeout 60 kubectl get events -A --sort-by=.lastTimestamp 2>&1 | tail -n 300 > "$DIAG_DIR/events.txt" || true
     ;;
 
   *)

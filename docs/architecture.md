@@ -1,12 +1,12 @@
 # 全体構成
 
-1 台の Ubuntu ホスト上に libvirt の VM を 2 台立て、kubeadm で作った Kubernetes クラスタを ArgoCD で管理しています。
-VM と OS の準備は Terraform とスクリプト、クラスタ内のリソースはすべて GitOps です。
+1 台の Ubuntu ホスト上に libvirt の VM を 2 台立て、Talos Linux の Kubernetes クラスタを ArgoCD で管理しています。
+VM の準備は Terraform とスクリプト、ノードの設定は Talos の machine config、クラスタ内のリソースはすべて GitOps です。
 
 ```mermaid
 flowchart TD
   Host[Ubuntu ホスト / KVM / NFS] --> VM[VM 2 台: control-plane + worker]
-  VM --> K8s[kubeadm クラスタ / Cilium]
+  VM --> K8s[Talos クラスタ / Cilium]
   K8s --> Argo[ArgoCD: bootstrap-root]
   Argo --> Infra[infrastructure: ストレージ / MetalLB / Gateway / cert-manager / Tailscale]
   Argo --> Platform[platform: ESO / Harbor / RustFS / PostgreSQL / 監視]
@@ -56,7 +56,8 @@ Internet に公開している経路はありません。利用者は LAN また
 | データ | RustFS（S3 互換）、PostgreSQL（CloudNativePG の 2 インスタンス） |
 | 監視 | 送り手だけ（vmagent、Alloy、kube-state-metrics、metrics-server）。保存・通知・画面（VictoriaMetrics、vmalert、Alertmanager、Loki、Grafana）は OCI（[監視](observability.md)） |
 | セキュリティ | policy-controller（イメージ署名）、Tetragon（eBPF の実行監視）、Trivy Operator（sandbox のイメージの定期スキャン）、kube-bench（週次の CIS ベンチマーク）、node-problem-detector（ノードの問題） |
-| 補助 | Reloader（Secret / ConfigMap の変更で Pod を再起動）、kubelet-csr-approver、descheduler（drain で偏った Pod を戻す）、trust-manager（CA バンドルの配布）、VPA recommender（requests の推奨値）、Argo Rollouts（段階リリース） |
+| ノード | Talos Linux（不変の OS。machine config で設定し、`talosctl` で操作する）、kubelet-csr-approver |
+| 補助 | Reloader（Secret / ConfigMap の変更で Pod を再起動）、descheduler（drain で偏った Pod を戻す）、trust-manager（CA バンドルの配布）、VPA recommender（requests の推奨値）、Argo Rollouts（段階リリース） |
 
 アプリは api-hub、blog、cooklog、dashboard、hitomi、hitomi-pdf、home-camera、market-collector、nature-remo、portfolio、rsshub の 11 個で、
 すべて `sandbox` namespace に置きます。役割は [アプリ一覧](apps.md) を参照してください。
@@ -67,7 +68,7 @@ Internet に公開している経路はありません。利用者は LAN また
 |---|---|---|
 | `argocd` | ArgoCD、Image Updater | baseline |
 | `cert-manager` / `external-secrets-system` | 証明書、Secret 同期 | baseline |
-| `nginx-gateway` / `metallb-system` / `tailscale` / `kube-system` / `node-logs` / `tetragon` | Gateway、LB、subnet router と Split DNS、システム、ノードの journald を読む `alloy-node`、eBPF の実行監視（`tetragon`） | privileged |
+| `nginx-gateway` / `metallb-system` / `tailscale` / `kube-system` / `node-logs` / `tetragon` | Gateway、LB、subnet router と Split DNS、システム、Talos のログと監査ログを集める `alloy-node`、eBPF の実行監視（`tetragon`） | privileged |
 | `nfs-storage` / `local-path-storage` | ストレージ provisioner | baseline（local-path は定義なし） |
 | `harbor` / `rustfs` / `database` / `observability` / `trivy-system` / `argo-rollouts` | 基盤サービス、イメージの定期スキャン、段階リリースの controller | baseline |
 | `cnpg-system` | CloudNativePG の operator と Barman Cloud Plugin（PostgreSQL の管理） | baseline |
