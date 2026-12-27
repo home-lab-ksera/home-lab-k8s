@@ -1,5 +1,6 @@
-# ノードの journald と control-plane の API サーバーの監査ログを Loki に送る。
-# Pod のログは alloy（Deployment）が Kubernetes API 経由で集める。こちらは各ノードのファイルを直接読む。
+# ノードの Talos のログ（サービスとカーネル）と、control-plane の API サーバーの監査ログを Loki に送る。
+# Pod のログは alloy（Deployment）が Kubernetes API 経由で集める。こちらは各ノードのファイルと Talos からの転送を受ける。
+# Talos の machine config が 127.0.0.1:5140（サービス）と 5141（カーネル）へ送るので hostNetwork で動かす。
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -16,6 +17,8 @@ spec:
         app.kubernetes.io/name: alloy-node
     spec:
       automountServiceAccountToken: false
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
       securityContext:
         runAsUser: 0
         runAsGroup: 0
@@ -28,6 +31,10 @@ spec:
         ports:
         - name: http
           containerPort: 12345
+        - name: talos-syslog
+          containerPort: 5140
+        - name: talos-kernel
+          containerPort: 5141
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -74,14 +81,8 @@ spec:
           readOnly: true
         - name: data
           mountPath: /var/lib/alloy
-        - name: journal
-          mountPath: /var/log/journal
-          readOnly: true
-        - name: run-journal
-          mountPath: /run/log/journal
-          readOnly: true
         - name: audit
-          mountPath: /var/log/kubernetes/audit
+          mountPath: /var/log/audit/kube
           readOnly: true
       volumes:
       - name: config
@@ -91,15 +92,7 @@ spec:
         hostPath:
           path: /var/lib/alloy-node
           type: DirectoryOrCreate
-      - name: journal
-        hostPath:
-          path: /var/log/journal
-          type: Directory
-      - name: run-journal
-        hostPath:
-          path: /run/log/journal
-          type: Directory
       - name: audit
         hostPath:
-          path: /var/log/kubernetes/audit
+          path: /var/log/audit/kube
           type: DirectoryOrCreate

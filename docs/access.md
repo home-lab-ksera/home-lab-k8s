@@ -8,7 +8,7 @@ flowchart LR
   Client[LAN / Tailnet の端末] -. 名前解決 .-> SDNS[Split DNS 192.168.122.101]
   Client --> GW[共有 Gateway 192.168.122.100:443]
   CI[アプリの CI] -->|Tailscale| GW
-  Node[ノードの containerd] -->|/etc/hosts| GW
+  Node[ノード（Talos）] -->|machine config の hosts| GW
   Pod[クラスタ内の Pod] -. CoreDNS .-> GW
   GW --> Route[HTTPRoute] --> Svc[Service / Pod]
 ```
@@ -62,7 +62,7 @@ Harbor の Route には、イメージの push のために本文サイズの上
 |---|---|
 | クラスタ内の Pod | [CoreDNS の ConfigMap](../manifests/access/dns/core/coredns-configmap.yaml) の `hosts` |
 | LAN / tailnet の端末 | [Split DNS](../manifests/access/dns/tailscale/manifest.yaml)（`192.168.122.101`、ゾーン `internal.qroksera.com`） |
-| ノード（containerd、kubelet） | `/etc/hosts`（Harbor だけ。下記） |
+| ノード（containerd、kubelet） | `/etc/hosts`（Talos の machine config。Harbor だけ。下記） |
 
 tailnet 側では、`internal.qroksera.com` の Split DNS を、OCI の DNS（tailnet の `oci-dns`）と `192.168.122.101` の 2 つに向けています（Tailscale の管理画面の設定）。
 順番は無く、先に返った答えが使われます。OCI に置いたものはどちらの答えでも開け（自宅の Gateway からは OCI へ中継）、自宅が止まると OCI の DNS だけが答えます。
@@ -77,11 +77,9 @@ dig @192.168.122.101 blog.internal.qroksera.com A +short
 
 ### Harbor とノードの名前解決
 
-ノードはクラスタ内の DNS を使わないため、`platform-access` の DaemonSet
-[harbor-node-hosts](../manifests/access/harbor/node-hosts.yaml) が各ノードの `/etc/hosts` に
-`192.168.122.100 harbor.internal.qroksera.com` を書き、60 秒ごとに直します。containerd の設定変更や再起動は要りません。
-
-DaemonSet を消しても `/etc/hosts` の行は残ります。やめるときは `# managed: harbor-node-hosts` の行を全ノードで消します。
+ノードはクラスタ内の DNS を使わないため、Talos の machine config の `StaticHostConfig`
+（[common.yaml](../automation/infrastructure/talos/patches/common.yaml)）が各ノードの `/etc/hosts` に
+`192.168.122.100 harbor.internal.qroksera.com` を入れます。Talos が `/etc/hosts` を管理するので、DaemonSet で書き換えません。
 
 ## TLS
 

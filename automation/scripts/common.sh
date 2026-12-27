@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# automation のスクリプトが共有する部品: ログ、settings.toml の読み込み、ノードへの SSH。
+# automation のスクリプトが共有する部品: ログ、settings.toml の読み込み、Talos と kubectl の入口。
 # source すると settings.toml（なければ何もしない）を読み込む。
 
 _COMMON_AUTOMATION_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -45,21 +45,31 @@ control_plane_ip() {
   get_config network control_plane_ip 192.168.122.10
 }
 
-# ノードへの ssh コマンドを配列に入れる。使い方: k8s_ssh <配列名> <IP> [追加の ssh オプション...]
-k8s_ssh() {
-  local -n _k8s_ssh_out="$1"
-  local key
-  key="$(get_config kubernetes ssh_key_path "")"
-  _k8s_ssh_out=(ssh -T -o StrictHostKeyChecking=no -o BatchMode=yes -o LogLevel=ERROR -o ConnectTimeout=15 "${@:3}")
-  [[ -z "$key" ]] || _k8s_ssh_out+=(-i "$key")
-  _k8s_ssh_out+=("$(get_config kubernetes user k8suser)@$2")
+# Talos の API 設定。gen config の talosconfig を ~/.talos/config に置く（docs/bootstrap.md）。
+talosconfig_path() {
+  printf '%s\n' "${TALOSCONFIG:-$HOME/.talos/config}"
 }
 
-# control-plane の admin.conf で kubectl を実行する。引数はリモートのシェルで解釈される。
+# kubeconfig のパス（最初の 1 つ）。talosctl kubeconfig が ~/.kube/config に書く。
+kubeconfig_path() {
+  local path="${KUBECONFIG:-$HOME/.kube/config}"
+  printf '%s\n' "${path%%:*}"
+}
+
+# ホストの kubeconfig で kubectl を実行する。
 cp_kubectl() {
-  local cp_ssh
-  k8s_ssh cp_ssh "$(control_plane_ip)"
-  "${cp_ssh[@]}" "sudo KUBECONFIG=/etc/kubernetes/admin.conf kubectl $*"
+  kubectl "$@"
+}
+
+# control-plane 向けの talosctl（talosconfig を指定して実行する）。
+talosctl_cp() {
+  talosctl --talosconfig "$(talosconfig_path)" "$@"
+}
+
+# ノード（IP）の Talos の版（例: v1.15.0）。取れなければ空で返す。
+talos_node_version() {
+  talosctl --talosconfig "$(talosconfig_path)" --nodes "$1" version --short 2>/dev/null \
+    | awk '/^Server:/ { server = 1 } server && $1 == "Tag:" { print $2; exit }'
 }
 
 load_settings

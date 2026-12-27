@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-
+# ホストを再起動したあとに、止まっている k8s の VM を起動し、Kubernetes API と全ノードの Ready を待つ。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,6 +10,7 @@ source "${SCRIPT_DIR}/common.sh"
 VM_PREFIX="${K8S_VM_PREFIX:-k8s}"
 MAX_WAIT_SECONDS="${RECOVER_MAX_WAIT_SECONDS:-300}"
 CHECK_INTERVAL_SECONDS="${RECOVER_CHECK_INTERVAL_SECONDS:-10}"
+export KUBECONFIG="${KUBECONFIG:-$(kubeconfig_path)}"
 
 require_command() {
   local cmd="$1"
@@ -101,14 +102,14 @@ print_post_status() {
   cp_kubectl get nodes -o wide
 
   log_status "主要 Pod 状態（Running/Completed 以外）"
-  cp_kubectl "get pods -A --no-headers | awk '\$4 != \"Running\" && \$4 != \"Completed\" { print \$1, \$2, \$4 }'" || true
+  kubectl get pods -A --no-headers 2>/dev/null | awk '$4 != "Running" && $4 != "Completed" { print $1, $2, $4 }' || true
 }
 
 main() {
   require_command virsh
-  require_command ssh
+  require_command kubectl
 
-  log_status "=== Ubuntu再起動後の k8s 復旧開始 ==="
+  log_status "=== ホスト再起動後の k8s 復旧開始 ==="
   start_k8s_vms
 
   if ! wait_for_api_ready; then

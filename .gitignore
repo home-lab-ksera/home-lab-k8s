@@ -150,3 +150,6 @@ __pycache__/
 
 # Harbor の同梱 chart は upstream のテンプレートをそのまま置く（*-secret.yaml などの除外より優先する）
 !manifests/platform/harbor/vendor-charts/**
+
+# Talos の machine config・talosconfig・talosctl（秘密を含む）
+automation/infrastructure/.talos/

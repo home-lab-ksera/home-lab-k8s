@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# kubernetes-version.txt の版にクラスタを揃える。ホストの k8s-auto-upgrade.timer から、日曜の昼のメンテナンスの時間に毎時実行する。
+# talos-version.txt と kubernetes-version.txt の版にクラスタを揃える。
+# ホストの k8s-auto-upgrade.timer から、日曜の昼のメンテナンスの時間に毎時実行する。
 # PR のマージが承認の代わりで、ここでは安全に進められる場合だけ upgrade-safe を実行する。
 #
 # - 版が揃っている            : 何もしない
-# - パッケージが未公開        : 何もしない（次回に再判定）
+# - API に届かない            : 何もしない（次回に再判定）
 # - 事前ゲートが通らない      : 版ごとに 1 回だけ通知して、次回に再判定
 # - 版の後退 / minor の飛ばし / ノード間の版の混在 / 更新の失敗:
 #   通知して停止フラグを立てる。人が確認して --clear-failure するまで何もしない
@@ -16,6 +17,8 @@ UPGRADE_AUTOMATION_DIR="$(cd "$UPGRADE_DIR/../.." && pwd)"
 source "$UPGRADE_AUTOMATION_DIR/scripts/common.sh"
 # shellcheck source=automation/scripts/upgrade/kubernetes-version.sh
 source "$UPGRADE_DIR/kubernetes-version.sh"
+# shellcheck source=automation/scripts/upgrade/talos-version.sh
+source "$UPGRADE_DIR/talos-version.sh"
 
 usage() {
   cat <<'USAGE'
@@ -91,7 +94,9 @@ if [[ -f "$failure_file" ]]; then
   exit 0
 fi
 
-desired="$(read_kubernetes_version)" || stop_with_failure "kubernetes-version.txt を読めません"
+desired_k8s="$(read_kubernetes_version)" || stop_with_failure "kubernetes-version.txt を読めません"
+desired_talos="$(read_talos_version)" || stop_with_failure "talos-version.txt を読めません"
+export KUBECONFIG="${KUBECONFIG:-$(kubeconfig_path)}"
 
 # 接続できないのは一時的な障害とみなし、次回に再判定する（クラスタの停止は監視が通知する）
 if ! version_json="$(cp_kubectl get --raw /version)"; then
@@ -99,77 +104,94 @@ if ! version_json="$(cp_kubectl get --raw /version)"; then
   exit 0
 fi
 server_version="$(sed -n 's/.*"gitVersion": *"\([^"]*\)".*/\1/p' <<<"$version_json")"
-node_versions="$(cp_kubectl "get nodes -o jsonpath='{range .items[*]}{.metadata.name} {.status.nodeInfo.kubeletVersion}{\"\\n\"}{end}'")"
+node_lines="$(cp_kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name} {.status.addresses[?(@.type=="InternalIP")].address} {.status.nodeInfo.kubeletVersion}{"\n"}{end}')"
 
-if [[ ! "$server_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || [[ -z "$node_versions" ]]; then
+if [[ ! "$server_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || [[ -z "$node_lines" ]]; then
   log_warning "クラスタの版を読めません（apiserver='${server_version}'）。次回に再判定します"
   exit 0
 fi
 
-log_status "目標: ${desired} / apiserver: ${server_version}"
-log_status "ノード: $(tr '\n' ' ' <<<"$node_versions")"
+log_status "目標: Talos ${desired_talos} / Kubernetes ${desired_k8s}（apiserver: ${server_version}）"
 
-mixed_nodes="$(awk -v v="$server_version" '$2 != v' <<<"$node_versions")"
+mixed_nodes="$(awk -v v="$server_version" '$3 != v { print $1 "=" $3 }' <<<"$node_lines")"
 if [[ -n "$mixed_nodes" ]]; then
   stop_with_failure "apiserver (${server_version}) とノードの版が揃っていません: $(tr '\n' ' ' <<<"$mixed_nodes")"
 fi
 
-if [[ "$desired" == "$server_version" ]]; then
+talos_lines=""
+talos_mixed=""
+while read -r node ip kubelet; do
+  [[ -n "$node" ]] || continue
+  talos_version="$(talos_node_version "$ip")"
+  if [[ -z "$talos_version" ]]; then
+    log_warning "ノード ${node} の Talos の版を読めません。次回に再判定します"
+    exit 0
+  fi
+  talos_lines+="${node} ${ip} ${talos_version}"$'\n'
+  if [[ "$talos_version" != "$(awk 'NR == 1 { print $3 }' <<<"$talos_lines")" ]]; then
+    talos_mixed+="${node}=${talos_version} "
+  fi
+done <<<"$node_lines"
+log_status "Talos の版: $(tr '\n' ' ' <<<"$talos_lines")"
+if [[ -n "$talos_mixed" ]]; then
+  stop_with_failure "ノード間で Talos の版が揃っていません: $(tr '\n' ' ' <<<"$talos_mixed")"
+fi
+current_talos="$(awk 'NR == 1 { print $3 }' <<<"$talos_lines")"
+
+if [[ "$desired_k8s" == "$server_version" && "$desired_talos" == "$current_talos" ]]; then
   rm -f "$gate_notice_file"
   log_status "目標の版です。何もしません"
   exit 0
 fi
 
-newest="$(printf '%s\n%s\n' "$desired" "$server_version" | sort -V | tail -n 1)"
-if [[ "$newest" != "$desired" ]]; then
-  stop_with_failure "目標 ${desired} が現在の ${server_version} より古いです（kubeadm は版を戻せません）"
-fi
-
-current_minor="$(kubernetes_minor "$server_version")"
-desired_minor="$(kubernetes_minor "$desired")"
-if [[ "${current_minor%%.*}" != "${desired_minor%%.*}" ]] || (( ${desired_minor#*.} > ${current_minor#*.} + 1 )); then
-  stop_with_failure "${server_version} から ${desired} へは minor を飛ばします。1 つずつ上げてください"
-fi
-
-# pkgs.k8s.io への公開は GitHub の release より遅れることがある
-packages_url="https://pkgs.k8s.io/core:/stable:/v${desired_minor}/deb/Packages"
-if ! packages="$(curl -fsSL -m 60 "$packages_url")"; then
-  log_warning "パッケージ一覧を取得できません（${packages_url}）。次回に再判定します"
-  exit 0
-fi
-for package in kubeadm kubelet kubectl; do
-  if ! awk -v p="$package" -v v="${desired#v}-" '
-      $1 == "Package:" { name = $2 }
-      $1 == "Version:" && name == p && index($2, v) == 1 { found = 1 }
-      END { exit found ? 0 : 1 }' <<<"$packages"; then
-    log_status "${package} ${desired} はまだ pkgs.k8s.io にありません。次回に再判定します"
-    exit 0
+if [[ "$desired_talos" != "$current_talos" ]]; then
+  newest="$(printf '%s\n%s\n' "$desired_talos" "$current_talos" | sort -V | tail -n 1)"
+  if [[ "$newest" != "$desired_talos" ]]; then
+    stop_with_failure "目標 Talos ${desired_talos} が現在の ${current_talos} より古いです"
   fi
-done
+  current_minor="$(talos_minor "$current_talos")"
+  desired_minor="$(talos_minor "$desired_talos")"
+  if [[ "${current_minor%%.*}" != "${desired_minor%%.*}" ]] || (( ${desired_minor#*.} > ${current_minor#*.} + 1 )); then
+    stop_with_failure "Talos ${current_talos} から ${desired_talos} へは minor を飛びます。1 つずつ上げてください"
+  fi
+fi
+
+if [[ "$desired_k8s" != "$server_version" ]]; then
+  newest="$(printf '%s\n%s\n' "$desired_k8s" "$server_version" | sort -V | tail -n 1)"
+  if [[ "$newest" != "$desired_k8s" ]]; then
+    stop_with_failure "目標 ${desired_k8s} が現在の ${server_version} より古いです"
+  fi
+  current_minor="$(kubernetes_minor "$server_version")"
+  desired_minor="$(kubernetes_minor "$desired_k8s")"
+  if [[ "${current_minor%%.*}" != "${desired_minor%%.*}" ]] || (( ${desired_minor#*.} > ${current_minor#*.} + 1 )); then
+    stop_with_failure "${server_version} から ${desired_k8s} へは minor を飛ばします。1 つずつ上げてください"
+  fi
+fi
 
 if [[ "$mode" == "dry-run" ]]; then
-  log_status "[dry-run] ${server_version} -> ${desired} の upgrade-safe を実行します"
+  log_status "[dry-run] Talos ${current_talos} -> ${desired_talos} / Kubernetes ${server_version} -> ${desired_k8s} の upgrade-safe を実行します"
   exit 0
 fi
 
 # 事前ゲートは一時的に落ちうる（Renovate の反映中など）。止めずに次回へ回し、通知は版ごとに 1 回
+gate_key="${desired_talos} ${desired_k8s}"
 if ! gate_output="$("$UPGRADE_AUTOMATION_DIR/scripts/cluster-check.sh" 2>&1)"; then
   printf '%s\n' "$gate_output"
-  if [[ "$(cat "$gate_notice_file" 2>/dev/null)" != "$desired" ]]; then
-    notify "${server_version} -> ${desired} を待っています。事前ゲートが通りません（通るまでメンテナンスの時間の毎時に再判定）
+  if [[ "$(cat "$gate_notice_file" 2>/dev/null)" != "$gate_key" ]]; then
+    notify "Talos ${current_talos} -> ${desired_talos} / Kubernetes ${server_version} -> ${desired_k8s} を待っています。事前ゲートが通りません（通るまでメンテナンスの時間の毎時に再判定）
 $(grep -E '^ *[^ ]+/[^ ]+ status=|sync=|NotReady' <<<"$gate_output" | head -n 10 || true)"
-    printf '%s\n' "$desired" >"$gate_notice_file"
+    printf '%s\n' "$gate_key" >"$gate_notice_file"
   fi
   exit 0
 fi
 rm -f "$gate_notice_file"
 
-notify "${server_version} -> ${desired} を開始します。API サーバーと worker の Pod が一時的に止まります"
+notify "Talos ${current_talos} -> ${desired_talos} / Kubernetes ${server_version} -> ${desired_k8s} を開始します。API サーバーと worker の Pod が一時的に止まります"
 started_at="$(date +%s)"
 run_log="${XDG_STATE_HOME:-$HOME/.local/state}/k8s-auto-upgrade/run.log"
 if NON_INTERACTIVE=true K8S_RUN_LOG="$run_log" "$UPGRADE_AUTOMATION_DIR/scripts/run.sh" upgrade-safe; then
   elapsed=$(( ($(date +%s) - started_at) / 60 ))
-  notify "${server_version} -> ${desired} が完了しました（${elapsed} 分）。URL、Harbor の pull、DB を使うアプリを確かめてください"
+  notify "Talos ${desired_talos} / Kubernetes ${desired_k8s} が完了しました（${elapsed} 分）。URL、Harbor の pull、DB を使うアプリを確かめてください"
 else
-  stop_with_failure "${server_version} -> ${desired} の upgrade-safe が失敗しました。ログ: journalctl -u k8s-auto-upgrade、${run_log}"
+  stop_with_failure "Talos ${desired_talos} / Kubernetes ${desired_k8s} の upgrade-safe が失敗しました。ログ: journalctl -u k8s-auto-upgrade、${run_log}"
 fi

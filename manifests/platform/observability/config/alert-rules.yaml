@@ -217,18 +217,6 @@ groups:
           severity: warning
         annotations:
           summary: "{{ $labels.target }} の証明書の期限が14日未満です"
-  - name: home-lab-control-plane
-    interval: 5m
-    rules:
-      # kubeadm の証明書は1年有効で、kubeadm upgrade のときに更新される。更新しないまま期限が来ると API が止まる。
-      # API サーバーの証明書は他の control-plane 証明書と同時に発行されるため、代表として見る。
-      - alert: ControlPlaneCertificateExpiring
-        expr: probe_ssl_earliest_cert_expiry{job="endpoint-probe",target="kube-apiserver"} - time() < 45 * 86400
-        for: 1h
-        labels:
-          severity: warning
-        annotations:
-          summary: "control-plane の証明書の期限が45日未満です。kubeadm upgrade か kubeadm certs renew all を実施してください"
   - name: home-lab-state
     interval: 30s
     rules:

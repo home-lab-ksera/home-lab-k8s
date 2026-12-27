@@ -23,6 +23,7 @@
   （クラスタの subnet router が広告する `192.168.122.0/24` は、ホスト自身の VM ネットワークのため）。
 
 ホストの SSH は Wi-Fi 経由です。`wpa_supplicant` と NetworkManager を止めると接続が切れます。
+
 ### HDD
 
 - RAID はケースの中で組まれていて、ホストからは 1 台のディスク（"H/W RAID1"）にしか見えません。
@@ -37,6 +38,7 @@
 ## VM
 
 宣言は [variables.tf](../automation/infrastructure/variables.tf) と [main.tf](../automation/infrastructure/main.tf) です。
+ゲスト OS は **Talos Linux**（公式の nocloud イメージ）で、SSH はありません。ホストの `talosctl`（`~/.talos/config`）と `kubectl`（`~/.kube/config`）で操作します。
 
 | VM | vCPU / メモリ | ディスク | 役割 |
 |---|---|---|---|
@@ -45,8 +47,9 @@
 
 - CPU mode は `host-model`、memballoon の free page reporting を有効にしています。
 - ノード名が `k8s-worker2` なのは、local-path の PV がこの名前に固定されているためです。名前を変えると PV を使えなくなります。
-- VM のユーザーは `k8suser` で、VM 内では sudo にパスワードが要りません。ホストから `ssh k8suser@192.168.122.10`（または `.12`）で入ります。
-- 各 VM はホストの NFS を `/mnt/nfs-storage` にマウントします。local-path の実体は VM のディスク上の `/mnt/k8s-storage` です。
+- machine config と `talosconfig` は `make phase2` が `automation/infrastructure/.talos/` に生成します（秘密を含むので Git 管理外）。
+  `talosconfig` は `~/.talos/config` にも置きます。NoCloud の seed（cidata）で各ノードに渡し、ネットワークは MAC アドレスで NIC を選びます。
+- local-path の実体は VM のディスク上の `/var/mnt/k8s-storage` です。NFS の PV は kubelet が直接ホストの NFS をマウントします（VM にはマウントしません）。
 
 ### 容量の考え方
 
@@ -71,18 +74,18 @@ VPA オブジェクトは `sandbox` の Rollout に置いています。`kubectl
 
 ## ノードに置いている設定
 
-すべて構築時に Terraform と cloud-init が配置します。稼働中のノードで変えたら、同じ内容を main.tf にも反映します。
+ノードの設定は Talos の machine config のパッチで決めます。`clean-and-deploy.sh` が `talosctl gen config` に当てて machine config を作ります。
+稼働中のノードを変えるときは、パッチを直して PR にし、ノードに `talosctl patch mc` で当てます（Talos が該当するサービスを再起動します）。
 
-| 対象 | ファイル | 内容 |
-|---|---|---|
-| control-plane の kubelet | `/etc/kubernetes/kubelet.conf.d/50-control-plane-reserved.conf` | systemReserved 200m / 512Mi、evictionHard memory.available 300Mi |
-| 全 VM の kubelet | `/etc/kubernetes/kubelet.conf.d/60-image-gc.conf` | image GC を 70% で開始、60% まで削除 |
-| 全 VM の journald | `/etc/systemd/journald.conf.d/50-size.conf` | 500MB まで |
-| control-plane の API サーバー | `/etc/kubernetes/security/` | Secret の暗号化鍵と監査ポリシー |
-| 全 VM のカーネルモジュール | `/etc/modprobe.d/disable-sctp.conf` | `install sctp /bin/false`。SCTP を使わないため読み込ませない（自動ロードも止まる） |
+| ファイル | 内容 |
+|---|---|
+| [talos/patches/common.yaml](../automation/infrastructure/talos/patches/common.yaml) | Cilium のため Flannel と kube-proxy を無効化、kubelet の serving CSR（`serverTLSBootstrap`）と image GC（70% で開始、60% まで削除）、ノードのログの転送先、`/etc/hosts` の Harbor の名前、unattended install の無効化 |
+| [talos/patches/controlplane.yaml](../automation/infrastructure/talos/patches/controlplane.yaml) | ホスト名、control-plane にも workload を載せる（taint なし、MetalLB の対象）、kubelet の systemReserved 200m / 512Mi と evictionHard memory.available 300Mi、API サーバーの監査ポリシー |
 
-kubelet の drop-in は `/etc/default/kubelet` の `--config-dir` で読み込みます。
-`/var/lib/kubelet/config.yaml` は kubeadm upgrade で作り直されるため、設定はここに書きません。
+- Secret の保存時暗号化は Talos の既定（`KubeEtcdEncryptionConfig` の secretbox）です。鍵は machine config に含まれます。
+- 監査ポリシーは `KubeAuditPolicyConfig` です。API サーバーの監査ログは Talos が `/var/log/audit/kube/kube-apiserver.log` に書きます（100MB × 10 世代、最大 30 日）。
+- 監査で記録するのは、すべての変更操作、人の操作、Secret へのアクセスです。health 確認、metrics、lease の更新、ServiceAccount や kubelet などによる Secret 以外の読み取りは記録しません。
+- カーネルの設定（br_netfilter など）は Talos が用意します。SCTP はカーネルモジュールとして読み込まなければよいので、追加の設定はしていません。
 
 ## kubelet の serving 証明書
 
@@ -109,7 +112,7 @@ kubectl get csr <名前> -o jsonpath='{.spec.username}{"\n"}{.spec.signerName}{"
 kubectl certificate approve <名前>
 ```
 
-全ノードの証明書を確かめるコマンドもあります。control-plane で、各ノードの 10250 番がクラスタ CA の署名と InternalIP の SAN を持つ証明書を出しているかを、openssl で確かめます。承認はしません。
+全ノードの証明書を確かめるコマンドもあります。ホストから、各ノードの 10250 番がクラスタ CA の署名と InternalIP の SAN を持つ証明書を出しているかを、openssl で確かめます。承認はしません。
 
 ```bash
 make kubelet-certificates
@@ -120,56 +123,38 @@ Pod の実行には影響しません。ノード名や IP を変えるときは
 
 ## control-plane の証明書
 
-kubeadm が発行する証明書は 1 年有効で、`kubeadm upgrade` のたびに更新されます。
-残り 45 日を切ると `ControlPlaneCertificateExpiring` が通知します。upgrade の予定がなければ、control-plane で更新します。
-
-```bash
-sudo kubeadm certs check-expiration
-sudo kubeadm certs renew all   # 実行後、static Pod（apiserver など）を再起動する
-```
+Talos が API サーバーなどの証明書を発行・更新するため、kubeadm のような証明書の期限切れと手動更新はありません。
+Talos の更新で証明書も更新されます。
 
 ## Secret の暗号化と監査ログ
 
-構築時に、[prepare.sh](../automation/infrastructure/apiserver-security/prepare.sh) が control-plane に鍵と監査ポリシーを置き、
-[main.tf](../automation/infrastructure/main.tf) の kubeadm の設定（`apiServer.extraArgs` / `extraVolumes`）が API サーバーに読ませます。
-この設定は `kube-system/kubeadm-config` に保存されるので、`kubeadm upgrade` でも消えません。
-
-- **保存時暗号化**: Secret を AES-CBC で暗号化して etcd に保存します。鍵は `/etc/kubernetes/security/encryption-config.yaml`
-  （root のみ読める）にあり、Git・Terraform state・ログには出しません。
-- **監査ログ**: `/var/log/kubernetes/audit/audit.log` に Metadata レベルで記録します（本文や Secret の値は記録しません）。
-  100MB × 10 世代、最大 30 日です。
-
-監査で記録するのは、すべての変更操作、人の操作、Secret へのアクセスです（[audit-policy.yaml](../automation/infrastructure/apiserver-security/audit-policy.yaml)）。
-health 確認、metrics、lease の更新、ServiceAccount や kubelet などによる Secret 以外の読み取りは記録しません。
+- **保存時暗号化**: Secret を secretbox で暗号化して etcd に保存します。鍵は machine config（`automation/infrastructure/.talos/` と `~/.talos/config` の配布元）にあり、
+  Git には入れません。作り直すと新しい鍵になります。古い etcd snapshot を使う予定があるなら、古い machine config（鍵）を退避します。
+- **監査ログ**: 設定は [talos/patches/controlplane.yaml](../automation/infrastructure/talos/patches/controlplane.yaml) の `KubeAuditPolicyConfig` です。
+  Talos が `/var/log/audit/kube/kube-apiserver.log` に書き、Alloy（`alloy-node`）が Loki へ送ります。
 
 注意点は次のとおりです。
 
-- 鍵を失うと etcd の snapshot から Secret を復元できません。snapshot とは別の場所に鍵を保管します。
-- 既存の鍵を消したり作り直したりしません。鍵を替えるときは、新しい鍵を追加して先頭に置き、API サーバーを再起動し、
-  全 Secret を保存し直してから古い鍵を外します（[Kubernetes の手順](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/)）。
-- 監査ポリシーは API サーバーの起動時にしか読まれません。変えるときは audit-policy.yaml を直して PR にし、
-  control-plane で `sudo bash prepare.sh audit-policy.yaml`（鍵には触らない）を実行してから、API サーバーを再起動します。
-  変更前のファイルを退避し、`/livez` が戻らなければ元に戻します。
-- 監査ログはノードのローカルにしかありません。
+- 監査ポリシーを変えるときはパッチを直して PR にし、control-plane に当てます。`talosctl --nodes 192.168.122.10 patch mc --patch @automation/infrastructure/talos/patches/controlplane.yaml`。
+  Talos が API サーバーを再起動します。`/livez` が戻らなければ元に戻します。
+- 監査ログはノードのローカルと Loki（7 日）にしかありません。
+- 暗号鍵の確認は `talosctl --nodes 192.168.122.10 get machineconfig -o yaml` などで machine config を見ます（秘密を含むので扱いに注意）。
 
 ## ディスクを広げる
 
 main.tf のサイズを変えても、既存の VM のディスクは広がりません。
-`make phase2` は VM を作り直すため、拡張には使いません。稼働中の VM は次の手順で 1 台ずつ広げます（`/dev/vda1` が ext4 の構成が前提）。
+`make phase2` は VM を作り直すため、拡張には使いません。稼働中の VM は `virsh blockresize` で広げます（Talos が EPHEMERAL のパーティションとファイルシステムを自動で広げます）。
 
 ```bash
 vm=k8s-worker2-<suffix>          # virsh list で確認
-node_ip=192.168.122.12
 virsh domblkinfo "$vm" vda
 df -h /var/lib/libvirt/images
 virsh blockresize "$vm" vda <新しいサイズ>B
-ssh "k8suser@$node_ip" 'sudo growpart -N /dev/vda 1'    # dry-run。開始位置が変わらないことを確認
-ssh "k8suser@$node_ip" 'sudo growpart /dev/vda 1 && sudo resize2fs /dev/vda1 && df -h /'
+talosctl --nodes 192.168.122.12 get volumestatus   # EPHEMERAL が広がったか
 ```
 
 - 稼働中の qcow2 に `qemu-img resize` や `virsh vol-resize` は使いません。`virsh blockresize` を使います。
-- `growpart` が失敗したら、後続のコマンドを実行しません。縮小はしません。
-- Node の capacity が古いままなら、そのノードの kubelet だけを再起動します（`sudo systemctl restart kubelet`）。
+- 縮小はしません。
 
 worker のディスクには、コンテナイメージ、ログ、local-path の PV、media worker の一時領域（最大 5GiB）が同居します。
 空きが減ると `KubernetesNodeDiskSpaceLow`（12GiB または 20% 未満）と `KubernetesNodeDiskSpaceCritical`（9GiB または 15% 未満）が通知します。

@@ -9,7 +9,7 @@ metadata:
 spec:
   project: infrastructure
   sources:
-    # 初回構築の Terraform もこの版を読む（automation/infrastructure/main.tf の cilium_version）。
+    # 初回構築の talos-bootstrap.sh もこの版を読む。
     - repoURL: https://helm.cilium.io
       chart: cilium
       targetRevision: 1.20.6

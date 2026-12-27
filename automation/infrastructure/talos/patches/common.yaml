@@ -1,0 +1,45 @@
+# 全ノード共通の Talos machine config パッチ。
+# CNI と Service の転送は Cilium に任せる（Flannel と kube-proxy を無効にする）。
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+$patch: delete
+---
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+enabled: false
+---
+# kubelet の serving 証明書は kubelet-csr-approver が承認する（docs/nodes.md）。
+# 古い image を早めに回収する（既定の 85% だと KubernetesNodeDiskSpaceLow が先に鳴る）。
+apiVersion: v1alpha1
+kind: KubeletConfig
+config:
+  serverTLSBootstrap: true
+  imageGCHighThresholdPercent: 70
+  imageGCLowThresholdPercent: 60
+---
+# ノードのサービスログを、各ノードの alloy-node（hostNetwork、127.0.0.1:5140）へ送る。
+version: v1alpha1
+machine:
+  logging:
+    destinations:
+      - endpoint: tcp://127.0.0.1:5140/
+        format: json_lines
+---
+# カーネルログは 5141 番へ送る（alloy-node の node-logs.alloy が受ける）。
+apiVersion: v1alpha1
+kind: KmsgLogConfig
+name: alloy
+url: tcp://127.0.0.1:5141/
+---
+# ノード（containerd、kubelet）はクラスタ内 DNS を使わないので、Harbor の名前を /etc/hosts に入れる。
+# Talos が /etc/hosts を管理するため、DaemonSet で書き換えるのではなく machine config で足す（docs/access.md）。
+apiVersion: v1alpha1
+kind: StaticHostConfig
+name: 192.168.122.100
+hostnames:
+  - harbor.internal.qroksera.com
+---
+# nocloud イメージはディスクに Talos が入っている。unattended install は使わない。
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+$patch: delete

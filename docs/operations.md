@@ -34,12 +34,12 @@ worker の drain や再起動が録画中に起きると、書きかけのファ
 
 | 時刻（JST） | 処理 |
 |---|---|
-| 日曜 09:00〜10:59 | Renovate が止まる更新（Kubernetes、PostgreSQL、Harbor、RustFS）の PR を作り、CI が通れば自動マージする（[更新](updates.md#自動マージ)） |
-| 日曜 09:15〜12:15 の毎時 | Kubernetes の自動更新（worker の drain を含む。[更新](updates.md#自動更新ホスト)） |
+| 日曜 09:00〜10:59 | Renovate が止まる更新（Talos、Kubernetes、PostgreSQL、Harbor、RustFS）の PR を作り、CI が通れば自動マージする（[更新](updates.md#自動マージ)） |
+| 日曜 09:15〜12:15 の毎時 | Talos と Kubernetes の自動更新（ノードの drain を含む。[更新](updates.md#自動更新ホスト)） |
 | 日曜 13:30・15:30・17:30 | ホストの自動再起動（見送ったときは同じ日の次の時刻に再判定。[下記](#ホストの自動再起動)） |
 | 毎日 14:00 | descheduler が、drain で control-plane に寄った Pod を worker へ戻す（[下記](#pod-の偏りを戻す)） |
 
-Kubernetes の PR を手でマージしても、適用は次の日曜のこの時間です。急ぐときは `make upgrade-safe` を昼に手で実行します。
+Talos や Kubernetes の PR を手でマージしても、適用は次の日曜のこの時間です。急ぐときは `make upgrade-safe` を昼に手で実行します。
 
 ## 定期処理
 
@@ -57,7 +57,7 @@ Kubernetes の PR を手でマージしても、適用は次の日曜のこの�
 | sandbox / `market-collector-sp500` | 火〜土 07:30 | S&P500 の構成銘柄と日足 |
 | sandbox / `market-collector-nikkei225` | 月〜金 17:30 | 日経225 の構成銘柄と日足 |
 | kube-system / `descheduler` | 毎日 14:00 | Pod の偏りを戻す |
-| kube-system / `kube-bench` | 日曜 03:00 | CIS Kubernetes Benchmark を control-plane で実行（FAIL で通知。[監視](observability.md#セキュリティの監視)） |
+| kube-system / `kube-bench` | 日曜 03:00 | CIS Kubernetes Benchmark を control-plane で実行（Talos 向けの `--skip` つき。FAIL で通知。[監視](observability.md#セキュリティの監視)） |
 
 このほか、Harbor の保持ルール（03:00）と GC（03:30）が Harbor の中で動きます。
 Trivy Operator は 24 時間ごとに `sandbox` のイメージを再スキャンします（CronJob ではなく operator が作る Job。結果は `VulnerabilityReport`）。
@@ -82,7 +82,6 @@ kubectl -n <namespace> create job "<name>-manual-$(date +%s)" --from=cronjob/<cr
 | きっかけ | 作業 |
 |---|---|
 | `KubeletServingCSRPending`（自動承認の条件に合わなかったとき） | [CSR を確かめて承認する](nodes.md#kubelet-の-serving-証明書) |
-| `ControlPlaneCertificateExpiring` | Kubernetes を upgrade するか、[証明書を更新する](nodes.md#control-plane-の証明書) |
 | `HostRebootRequired`（自動再起動が見送られ続けたとき） | Slack の `[k8s-auto-reboot]` の理由を見て、ホストを再起動する（下記） |
 | Renovate の major の PR（自動マージの対象外） | 確認してマージする（[更新](updates.md#自動マージ)） |
 | 朝のまとめに `ContainerMemoryNearLimit`、`ContainerOOMKilled`、`NodeRequestsHigh`、`*DiskFillingUp` | [容量の考え方](nodes.md#容量の考え方)、[リソースを見直す](#リソースを見直す) |
@@ -180,7 +179,7 @@ kubectl uncordon <node>
 - `--delete-emptydir-data` で、media worker の取得中のファイルなど emptyDir の中身は消えます。取得は再試行されます。
 - drain が進まないときは理由を見ます。`--force` を機械的に足しません。
 
-Kubernetes と containerd の版を上げる手順は [更新](updates.md#kubernetes) にあります。
+Talos と Kubernetes の版を上げる手順は [更新](updates.md#talos-と-kubernetes) にあります。
 
 ## リソースを見直す
 
