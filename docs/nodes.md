@@ -79,10 +79,11 @@ VPA オブジェクトは `sandbox` の Rollout に置いています。`kubectl
 
 | ファイル | 内容 |
 |---|---|
-| [talos/patches/common.yaml](../automation/infrastructure/talos/patches/common.yaml) | Cilium のため Flannel と kube-proxy を無効化、kubelet の serving CSR（`serverTLSBootstrap`）と image GC（70% で開始、60% まで削除）、ノードのログの転送先、`/etc/hosts` の Harbor の名前、unattended install の無効化 |
+| [talos/patches/common.yaml](../automation/infrastructure/talos/patches/common.yaml) | Cilium のため Flannel を無効化、kubelet の serving CSR（`serverTLSBootstrap`）と image GC（70% で開始、60% まで削除）、ノードのログの転送先、`/etc/hosts` の Harbor の名前 |
 | [talos/patches/controlplane.yaml](../automation/infrastructure/talos/patches/controlplane.yaml) | ホスト名、control-plane にも workload を載せる（taint なし、MetalLB の対象）、kubelet の systemReserved 200m / 512Mi と evictionHard memory.available 300Mi、API サーバーの監査ポリシー |
 
 - Secret の保存時暗号化は Talos の既定（`KubeEtcdEncryptionConfig` の secretbox）です。鍵は machine config に含まれます。
+- install image は `UnattendedInstallConfig`（`factory.talos.dev/nocloud-installer/<schematic>:<版>`）です。`talosctl gen config` の `--install-image` で入れ、Tuppr が次の版の image を解決するのに使います。schematic は [talos/schematic-id.txt](../automation/infrastructure/talos/schematic-id.txt) が正本です。
 - 監査ポリシーは `KubeAuditPolicyConfig` です。API サーバーの監査ログは Talos が `/var/log/audit/kube/kube-apiserver.log` に書きます（100MB × 10 世代、最大 30 日）。
 - 監査で記録するのは、すべての変更操作、人の操作、Secret へのアクセスです。health 確認、metrics、lease の更新、ServiceAccount や kubelet などによる Secret 以外の読み取りは記録しません。
 - カーネルの設定（br_netfilter など）は Talos が用意します。SCTP はカーネルモジュールとして読み込まなければよいので、追加の設定はしていません。
@@ -123,7 +124,7 @@ Pod の実行には影響しません。ノード名や IP を変えるときは
 
 ## control-plane の証明書
 
-Talos が API サーバーなどの証明書を発行・更新するため、kubeadm のような証明書の期限切れと手動更新はありません。
+Talos が API サーバーなどの証明書を発行・更新するため、証明書の期限切れと手動更新はありません。
 Talos の更新で証明書も更新されます。
 
 ## Secret の暗号化と監査ログ

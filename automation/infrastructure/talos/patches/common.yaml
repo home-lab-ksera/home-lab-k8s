@@ -1,5 +1,5 @@
 # 全ノード共通の Talos machine config パッチ。
-# CNI と Service の転送は Cilium に任せる（Flannel と kube-proxy を無効にする）。
+# CNI と Service の転送は Cilium に任せる（Flannel を無効にする。kube-proxy は control-plane のパッチで無効にする）。
 apiVersion: v1alpha1
 kind: KubeFlannelCNIConfig
 $patch: delete
@@ -34,8 +34,3 @@ kind: StaticHostConfig
 name: 192.168.122.100
 hostnames:
   - harbor.internal.qroksera.com
----
-# nocloud イメージはディスクに Talos が入っている。unattended install は使わない。
-apiVersion: v1alpha1
-kind: UnattendedInstallConfig
-$patch: delete

@@ -79,8 +79,8 @@ data:
             {
                 "type": "permanent",
                 "condition": "KernelDeadlock",
-                "reason": "DockerHung",
-                "pattern": "task docker:\\w+ blocked for more than \\w+ seconds\\."
+                "reason": "ContainerdHung",
+                "pattern": "task containerd:\\w+ blocked for more than \\w+ seconds\\."
             },
             {
                 "type": "permanent",

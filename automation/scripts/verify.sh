@@ -15,12 +15,21 @@ fi
 kubeconfig="$(kubeconfig_path)"
 export KUBECONFIG="$kubeconfig"
 
+talosctl_cmd="${TALOSCTL:-talosctl}"
+if ! command -v "$talosctl_cmd" >/dev/null 2>&1 && [[ -x "$SCRIPT_DIR/../infrastructure/.talos/bin/talosctl" ]]; then
+  talosctl_cmd="$SCRIPT_DIR/../infrastructure/.talos/bin/talosctl"
+fi
+if ! command -v "$talosctl_cmd" >/dev/null 2>&1; then
+  log_error "talosctl が見つかりません。make phase1 で入れるか、talosctl を PATH に置いてください"
+  exit 1
+fi
+
 log_status "kubeconfig を同期中: ${kubeconfig}"
 mkdir -p "$(dirname "$kubeconfig")"
 if [[ -f "$kubeconfig" ]]; then
   cp "$kubeconfig" "${kubeconfig}.bak-$(date +%Y%m%d_%H%M%S)"
 fi
-talosctl --talosconfig "$(talosconfig_path)" --endpoints "$(control_plane_ip)" --nodes "$(control_plane_ip)" \
+"$talosctl_cmd" --talosconfig "$(talosconfig_path)" --endpoints "$(control_plane_ip)" --nodes "$(control_plane_ip)" \
   kubeconfig "$kubeconfig" --force --merge=false
 chmod 600 "$kubeconfig"
 

@@ -17,7 +17,7 @@ Ubuntu ホストの libvirt / Terraform で Talos Linux の VM を用意し、Ar
 ## 注意
 
 **`make phase2` と、それを含む `make all` は、既存の VM と Terraform の状態を削除して作り直します。**
-通常の保守や再起動後の復旧には使いません。先に [構築と再構築](docs/bootstrap.md) を読んでください。
+通常の保守や再起動後の確認には使いません。先に [構築と再構築](docs/bootstrap.md) を読んでください。
 
 ## 検証
 

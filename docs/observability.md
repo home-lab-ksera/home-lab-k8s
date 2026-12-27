@@ -139,7 +139,7 @@ Alloy が 1 分ごとに、クラスタ内から次を確認します（[config.
 
 - ArgoCD、Harbor、Grafana、blog、api-hub、rsshub、dashboard の HTTPS 応答（CoreDNS → Gateway → TLS → アプリ）
 - Split DNS（`192.168.122.101`）の名前解決
-- API サーバーの `/livez`（証明書の期限の取得を兼ねる）
+- API サーバーの `/livez`
 
 クラスタの中からの確認なので、LAN や tailnet の端末から届くか（MetalLB の広告、subnet router）は分かりません。それは次の「外から」で見ます。
 

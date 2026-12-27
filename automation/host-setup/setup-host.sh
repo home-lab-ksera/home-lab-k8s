@@ -20,7 +20,7 @@ log_status "パッケージを更新中..."
 sudo apt-get update
 sudo apt-get upgrade -y
 
-# genisoimage: libvirt provider が cloud-init の ISO を作るのに mkisofs を使う
+# genisoimage: libvirt provider が NoCloud の seed ISO を作るのに mkisofs を使う
 # xsltproc: libvirt provider が domain の xml.xslt（libvirt-domain.xsl）を適用するのに使う
 log_status "QEMU/KVM、libvirt と基本ツールを導入中..."
 sudo apt-get install -y \
