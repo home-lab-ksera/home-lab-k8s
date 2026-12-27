@@ -65,8 +65,8 @@ spec:
               - key: ca.crt
                 path: ca.crt
 ---
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: cooklog
   namespace: sandbox
@@ -79,7 +79,12 @@ spec:
   replicas: 1
   # Slack の受信と取り込みの worker を 1 つに保つ。
   strategy:
-    type: Recreate
+    canary:
+      # 単一プロセスを保つため、旧 Pod を止めてから新 Pod を作る（Recreate と同じ）。
+      maxSurge: 0
+      maxUnavailable: 1
+      steps:
+        - setWeight: 100
   selector:
     matchLabels:
       app: cooklog

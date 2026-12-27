@@ -1,12 +1,18 @@
 # 再生成できるフィードキャッシュのため永続化しない。
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: rsshub-redis
   namespace: sandbox
 spec:
   revisionHistoryLimit: 3
   replicas: 1
+  strategy:
+    canary:
+      maxSurge: 1
+      maxUnavailable: 0
+      steps:
+        - setWeight: 100
   selector:
     matchLabels:
       app: rsshub-redis

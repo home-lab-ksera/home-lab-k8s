@@ -155,3 +155,25 @@ tests:
         exp_samples:
           - labels: '{}'
             value: 3
+  - name: Argo Rollout の所有関係
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_info{namespace="sandbox",pod="api-hub-abc"}'
+        values: '1 1 1'
+      - series: 'kube_pod_owner{namespace="sandbox",pod="api-hub-abc",owner_kind="ReplicaSet",owner_name="api-hub-rs",owner_is_controller="true"}'
+        values: '1 1 1'
+      - series: 'kube_replicaset_owner{namespace="sandbox",replicaset="api-hub-rs",owner_kind="Rollout",owner_name="api-hub",owner_is_controller="true"}'
+        values: '1 1 1'
+      - series: 'kube_pod_labels{namespace="sandbox",pod="api-hub-abc",label_app="api-hub"}'
+        values: '1 1 1'
+    promql_expr_test:
+      - expr: 'kube_pod_workload_info'
+        eval_time: 1m
+        exp_samples:
+          - labels: 'kube_pod_workload_info{namespace="sandbox",pod="api-hub-abc",workload_kind="Rollout",workload="api-hub"}'
+            value: 1
+      - expr: 'kube_pod_application_info'
+        eval_time: 1m
+        exp_samples:
+          - labels: 'kube_pod_application_info{namespace="sandbox",pod="api-hub-abc",workload_kind="Rollout",workload="api-hub",application="api-hub"}'
+            value: 1

@@ -69,8 +69,8 @@ spec:
               path: ca.crt
       restartPolicy: Never
 ---
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: api-hub
   namespace: sandbox
@@ -82,7 +82,12 @@ spec:
   revisionHistoryLimit: 3
   replicas: 1
   strategy:
-    type: Recreate
+    canary:
+      # 単一プロセスを保つため、旧 Pod を止めてから新 Pod を作る（Recreate と同じ）。
+      maxSurge: 0
+      maxUnavailable: 1
+      steps:
+        - setWeight: 100
   selector:
     matchLabels:
       app: api-hub

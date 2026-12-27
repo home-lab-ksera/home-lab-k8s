@@ -67,7 +67,7 @@ kubectl describe node | grep -A8 'Allocated resources'
 VM を縮めるときは、先に全ノードの memory requests の合計が縮小後の allocatable に収まることを確認します。
 
 requests の見直しには VPA の recommender（`vpa` Application、updater と admission controller は無効）の推奨値を使えます。
-VPA オブジェクトを置いた workload について、`kubectl -n sandbox describe vpa <name>` の `Recommendation` で下限・目標値・上限が見られます。
+VPA オブジェクトは `sandbox` の Rollout に置いています。`kubectl -n sandbox describe vpa <name>` の `Recommendation` で下限・目標値・上限が見られます。
 
 ## ノードに置いている設定
 

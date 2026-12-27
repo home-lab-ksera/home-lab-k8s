@@ -3,19 +3,19 @@ groups:
     interval: 30s
     rules:
       # 所有関係を記録し、Pod / Job 削除後も選択期間のログを検索できるようにする。
-      # 左側を優先: Deployment / CronJob → 直接の所有者 → 単独 Pod。
+      # 左側を優先: Deployment / Rollout / CronJob → 直接の所有者 → 単独 Pod。
       # 名前の接尾辞から親を推測せず、namespace と ownerReferences で対応付ける。
       - record: kube_pod_workload_info
         expr: >-
           max by (namespace, pod, workload_kind, workload) (
-            label_replace(
-              label_replace(kube_pod_owner{owner_kind="ReplicaSet",owner_is_controller="true"},
-                "replicaset", "$1", "owner_name", "(.+)")
-              * on(namespace,replicaset) group_left(workload)
-              max by(namespace,replicaset,workload) (
-                label_replace(kube_replicaset_owner{owner_kind="Deployment",owner_is_controller="true"},
-                  "workload", "$1", "owner_name", "(.+)")),
-              "workload_kind", "Deployment", "pod", ".*")
+            label_replace(kube_pod_owner{owner_kind="ReplicaSet",owner_is_controller="true"},
+              "replicaset", "$1", "owner_name", "(.+)")
+            * on(namespace,replicaset) group_left(workload, workload_kind)
+            max by(namespace,replicaset,workload,workload_kind) (
+              label_replace(
+                label_replace(kube_replicaset_owner{owner_kind=~"Deployment|Rollout",owner_is_controller="true"},
+                  "workload", "$1", "owner_name", "(.+)"),
+                "workload_kind", "$1", "owner_kind", "(.+)"))
             or on(namespace,pod)
             label_replace(
               label_replace(kube_pod_owner{owner_kind="Job",owner_is_controller="true"},

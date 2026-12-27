@@ -95,6 +95,7 @@ PostgreSQL のサーバー証明書の更新は Reloader ではなく CloudNativ
 対象を増やすときは、workload の annotation、Reloader の `--namespaces`、その namespace の Role / RoleBinding を揃えます。
 Reloader が Pod template に書く annotation を ArgoCD が差分と見なさないよう、Application の `ignoreDifferences` も足します
 （[observability の例](../manifests/bootstrap/applications/platform/observability.yaml)）。
+sandbox のアプリは Argo Rollout で、Reloader は `--is-Argo-Rollouts=true` で Rollout も対象にします（`ignoreDifferences` は `argoproj.io/Rollout`）。
 
 ## trust-manager（CA の配布）
 

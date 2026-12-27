@@ -12,7 +12,7 @@ UPDATER = ROOT / 'manifests/platform/ci-cd/image-updater/sandbox-images.yaml'
 
 
 class ImageDeliveryTests(unittest.TestCase):
-    def test_digest_reaches_all_deployment_and_cronjob_templates(self):
+    def test_digest_reaches_all_workload_templates(self):
         config = yaml.safe_load(UPDATER.read_text())
         covered = set()
         kinds = set()
@@ -37,7 +37,7 @@ class ImageDeliveryTests(unittest.TestCase):
                 rendered = subprocess.check_output(['kustomize', 'build', str(target)], text=True)
                 matched = 0
                 for doc in yaml.safe_load_all(rendered):
-                    if doc['kind'] in ('Deployment', 'StatefulSet'):
+                    if doc['kind'] in ('Deployment', 'Rollout', 'StatefulSet'):
                         pod = doc['spec']['template']['spec']
                     elif doc['kind'] == 'CronJob':
                         pod = doc['spec']['jobTemplate']['spec']['template']['spec']
@@ -50,7 +50,7 @@ class ImageDeliveryTests(unittest.TestCase):
                             matched += 1
                 self.assertGreater(matched, 0, name)
                 covered.add(source.name)
-        self.assertEqual(kinds, {'Deployment', 'StatefulSet', 'CronJob'})
+        self.assertEqual(kinds, {'Rollout', 'StatefulSet', 'CronJob'})
         expected = {p.parent.name for p in (ROOT / 'manifests/apps').glob('*/manifest.yaml')
                     if 'harbor.internal.qroksera.com/sandbox/' in p.read_text()}
         self.assertEqual(covered, expected)

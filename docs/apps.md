@@ -41,7 +41,7 @@ S3 と Slack に直接つなぐのは api-hub だけです。ほかのアプリ�
 
 API と設定は [api-hub の README](https://github.com/home-lab-ksera/api-hub#readme)、通知キューの詳細は [notification-state.md](https://github.com/home-lab-ksera/api-hub/blob/main/docs/notification-state.md) にあります。
 
-- Deployment 1 つ（`--serve`）で、HTTP API と通知の配送を同じプロセスで動かします。replica 1 / Recreate のため、更新時に短い停止があります。
+- Rollout 1 つ（`--serve`）で、HTTP API と通知の配送を同じプロセスで動かします。replica 1。更新時は旧 Pod を止めてから新しい Pod を作るため（canary の maxSurge 0）、短い停止があります。
   呼び出し側は再試行します。
 - 通知は DB（`api_hub`）のキューに永続化してから Slack へ送ります。API の 202 は「受け付けた」の意味で、送信完了ではありません。
 - 終了時は新しい処理を始めず、進行中の HTTP と通知を待ってから止まります（終了猶予 90 秒）。
@@ -75,14 +75,14 @@ OCI の k3s で動きます。hitomi-monitor のブラウザーは arm64 にも�
 | workload | 内容 |
 |---|---|
 | CronJob `hitomi-pdf-monitor` | JST 00:50 と 07:50。`--plan` で取得する項目を DB に登録 |
-| Deployment `media-worker` | `--worker`。登録された項目を取得し、api-hub 経由で S3 に置く |
-| Deployment `media-api` | `--serve`。カタログの API と PDF・動画のアップロード。dashboard が使う |
+| Rollout `media-worker` | `--worker`。登録された項目を取得し、api-hub 経由で S3 に置く |
+| Rollout `media-api` | `--serve`。カタログの API と PDF・動画のアップロード。dashboard が使う |
 | CronJob `media-reconcile` | 毎時 20 分。failed の自動再試行、期限切れや古い未完了の整理（S3 には接続しない） |
 | CronJob `media-verify-objects` | 毎日 04:40 JST。カタログにあるオブジェクトが S3 に実在するか確認 |
 
 - 取得は 1 項目ずつ、lease と再試行（最大 8 回）で管理します。失敗を一括で取り直すことはしません。8 回失敗した項目は、`media-reconcile` が 1 日 1 回、3 回まで自動で再試行します。
 - worker の一時領域はノードのディスク上の emptyDir（6GiB）です。1 ファイルの上限は 5GiB で、ノードの空きを 4GiB 残せないときは中断して再試行に回します。
-  worker は replica 1 / Recreate を保ちます（一時領域を共有しないため）。
+  worker は replica 1 で、更新時は旧 Pod を止めてから新しい Pod を作ります（maxSurge 0。一時領域を共有しないため）。
 - PDF と動画は、ブラウザーが署名付き URL で S3 から直接取得します。URL は api-hub が発行します。
 - S3 のオブジェクトは 30 日で消えます（[RustFS](storage.md#30-日で消す)）。カタログ側の期限整理は `media-reconcile` が行います。
   dashboard の「保存」は、そのファイルを lifecycle の無い `pdfs-saved` に移し、解除するまで永久に残します。解除すると `pdfs` に戻り、解除から 30 日で消えます。
@@ -93,7 +93,7 @@ OCI の k3s で動きます。hitomi-monitor のブラウザーは arm64 にも�
 
 画面の構成と開発の手順は [dashboard の README](https://github.com/home-lab-ksera/dashboard#readme) にあります。
 
-- Deployment 1 つ（busybox httpd）で静的ファイルを配るだけです。API は持ちません。
+- Rollout 1 つ（busybox httpd）で静的ファイルを配るだけです。API は持ちません。
 - `https://dashboard.internal.qroksera.com` の `/media/` は media-api へ、それ以外は dashboard へ振り分けます（[access.yaml](../manifests/apps/dashboard/access.yaml)）。PDF・動画のアップロードを通すため、この経路の本文の上限を 513MiB にしています（ClientSettingsPolicy）。
 - api-hub（署名付き URL の発行と S3 の一覧、通知の確認・再試行）は別の Origin で呼びます。api-hub と RustFS の CORS は dashboard の Origin だけを許可します。
 - 外部の CDN に依存しません。アセットはすべてイメージに含めます。
@@ -150,7 +150,7 @@ kubectl -n sandbox logs -f job/<作った Job の名前>
 
 | リソース | 内容 |
 |---|---|
-| Deployment `portfolio` | `--serve`。dashboard の「資産」画面に API を返す |
+| Rollout `portfolio` | `--serve`。dashboard の「資産」画面に API を返す |
 | CronJob `portfolio-batch` | 毎日 08:30 JST。`--batch`。株式・為替の日足と分割、投信の基準価額を取り込み、定期購入を計上し、日次スナップショットを作り直す |
 | Job `portfolio-migration` | PreSync hook。`--migrate` |
 
@@ -177,7 +177,7 @@ Nature のクラウドが使えないときでも家電を操作できるよう�
   [access.yaml](../manifests/apps/nature-remo/access.yaml) の NetworkPolicy（`192.168.10.2:80`）の 2 か所に書きます。
   Remo の IP はルーターの DHCP 予約で固定します。`REMO_DEVICES` の `id` を変えると、登録済みのボタンと対応が取れなくなります。
 - アプリにログインはありません。許可したネットワークからだけ届くよう、Gateway で送信元を絞っています（[アクセス経路](access.md#url)）。
-- 信号は NFS の PVC の `buttons.json` に保存します。書き込みを 1 つに保つため replica 1 / Recreate です。
+- 信号は NFS の PVC の `buttons.json` に保存します。書き込みを 1 つに保つため replica 1 で、更新時は旧 Pod を止めてから新しい Pod を作ります（maxSurge 0）。
   PVC は ArgoCD が消さない設定（`Prune=false,Delete=false`）にしています。
 - 送信は自動で再送しません。失敗と表示されても家電が動いていることがあるため、実物を確認します。
 - エアコンなどの現在の状態は分かりません。登録した信号を送るだけです。
@@ -189,24 +189,24 @@ OCI の k3s で動きます。`rsshub.internal.qroksera.com` は OCI の Gateway
 
 自作のルートの一覧は [RSSHub-private の CUSTOM_RSS.md](https://github.com/home-lab-ksera/RSSHub-private/blob/master/CUSTOM_RSS.md) にあります。
 
-- Deployment `rsshub-private`（Service は `rsshub:1200`）と、キャッシュ用の `rsshub-redis` です。
+- Rollout `rsshub-private`（Service は `rsshub:1200`）と、キャッシュ用の `rsshub-redis` です。
 - Redis は永続化なし、128MB で古いものから捨てる設定です。再起動するとキャッシュは空になります。
 - Chromium を使う route のために、256Mi の `/dev/shm` を割り当てています。
 - hitomi と hitomi-pdf は、内部 URL（`https://rsshub.internal.qroksera.com`）でフィードを取得します。
 
 ## blog
 
-Eleventy で作った静的サイトを配信する Deployment です。
+Eleventy で作った静的サイトを配信する Rollout です。
 
 ## cooklog
 
 API・取り込みの規則・Slack の設定は [cookLog の README](https://github.com/home-lab-ksera/cookLog#readme) と [docs/slack-import.md](https://github.com/home-lab-ksera/cookLog/blob/main/docs/slack-import.md) にあります。
 
-- Deployment 1 つ（`--serve`）で、HTTP API、取り込みの worker、Slack（Socket Mode）の受信を動かします。replica 1 / Recreate です。
+- Rollout 1 つ（`--serve`）で、HTTP API、取り込みの worker、Slack（Socket Mode）の受信を動かします。replica 1。旧 Pod を止めてから新しい Pod を作ります（maxSurge 0）。
 - レシピと取り込みの依頼は DB `cooklog` にあります。migration は PreSync の Job（`--migrate`）です。
 - 画面は dashboard の「レシピ」で、Gateway が `dashboard.internal.qroksera.com/cook/api/` を cooklog の `/api/` に書き換えて転送します（HTTPRoute `cooklog-dashboard`）。
 - Slack のチャンネル `C0CDULTS7FX` に投稿された URL を取り込み、結果を api-hub 経由でスレッドに返します。受信の App-Level Token は Secret `cooklog-slack` です。
-- 手で取り込むときは `kubectl -n sandbox exec deploy/cooklog -- /cooklog --import <url>` も使えます。
+- 手で取り込むときは `kubectl -n sandbox exec rollout/cooklog -- /cooklog --import <url>` も使えます。
 - 外への通信は、Slack とレシピサイトへの 443、api-hub:3000、PostgreSQL だけです。
 
 ## DB を復元したあと
