@@ -79,10 +79,11 @@ if [[ ! "$cilium_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
-curl -fsSL -o "$tmp_dir/helm.tar.gz" "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
-curl -fsSL -o "$tmp_dir/helm.tar.gz.sha256sum" "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz.sha256sum"
-(cd "$tmp_dir" && sha256sum -c helm.tar.gz.sha256sum >/dev/null)
-tar -xzf "$tmp_dir/helm.tar.gz" -C "$tmp_dir" linux-amd64/helm
+helm_archive="helm-${HELM_VERSION}-linux-amd64.tar.gz"
+curl -fsSL -o "$tmp_dir/$helm_archive" "https://get.helm.sh/${helm_archive}"
+curl -fsSL -o "$tmp_dir/${helm_archive}.sha256sum" "https://get.helm.sh/${helm_archive}.sha256sum"
+(cd "$tmp_dir" && sha256sum -c "${helm_archive}.sha256sum" >/dev/null)
+tar -xzf "$tmp_dir/$helm_archive" -C "$tmp_dir" linux-amd64/helm
 "$tmp_dir/linux-amd64/helm" template cilium cilium --repo https://helm.cilium.io --version "$cilium_version" \
   --namespace kube-system -f "$ROOT_DIR/manifests/infrastructure/networking/cilium/values.yaml" >"$tmp_dir/cilium.yaml"
 kubectl apply --server-side -f "$tmp_dir/cilium.yaml"
