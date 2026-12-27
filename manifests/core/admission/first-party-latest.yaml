@@ -40,6 +40,10 @@ spec:
         apiVersions: ["v1"]
         operations: [CREATE, UPDATE]
         resources: [jobs]
+      - apiGroups: [argoproj.io]
+        apiVersions: ["v1alpha1"]
+        operations: [CREATE, UPDATE]
+        resources: [rollouts]
   variables:
     - name: images
       expression: >-
@@ -47,7 +51,7 @@ spec:
         + (has(object.spec.template.spec.initContainers) ? object.spec.template.spec.initContainers.map(c, c.image) : [])
   validations:
     - expression: >-
-        !(object.kind in ['Deployment', 'StatefulSet', 'DaemonSet', 'Job'])
+        !(object.kind in ['Deployment', 'StatefulSet', 'DaemonSet', 'Job', 'Rollout'])
         || object.metadata.namespace == 'sandbox'
         || !variables.images.exists(i, i.startsWith('harbor.internal.qroksera.com/') && i.endsWith(':latest'))
       message: "自作イメージの :latest は sandbox だけで使います（R-004）"

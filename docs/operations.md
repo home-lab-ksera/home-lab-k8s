@@ -24,6 +24,8 @@ kubectl get events -A --sort-by='.lastTimestamp' | tail -20
 | ボリューム | `kubectl get pvc -A`、ホストの `df -h /mnt/k8s-storage` |
 | 定期処理 | `kubectl get cronjobs,jobs -A` |
 | 配布されたイメージ | [アプリ配布の確認](app-delivery.md#確認) |
+| アプリの入れ替わり（Rollout） | `kubectl -n sandbox get rollout`、`kubectl -n sandbox describe rollout <name>`（OCI は `scripts/oci-kube.sh`） |
+| イメージの脆弱性 | `kubectl -n sandbox get vulnerabilityreports`、Grafana の `trivy_image_vulnerabilities` |
 
 ## メンテナンスの時間
 
@@ -58,6 +60,7 @@ Kubernetes の PR を手でマージしても、適用は次の日曜のこの�
 | kube-system / `kube-bench` | 日曜 03:00 | CIS Kubernetes Benchmark を control-plane で実行（FAIL で通知。[監視](observability.md#セキュリティの監視)） |
 
 このほか、Harbor の保持ルール（03:00）と GC（03:30）が Harbor の中で動きます。
+Trivy Operator は 24 時間ごとに `sandbox` のイメージを再スキャンします（CronJob ではなく operator が作る Job。結果は `VulnerabilityReport`）。
 
 Job が失敗すると `KubernetesCronJobFailed` が通知します。
 
@@ -85,6 +88,8 @@ kubectl -n <namespace> create job "<name>-manual-$(date +%s)" --from=cronjob/<cr
 | 朝のまとめに `ContainerMemoryNearLimit`、`ContainerOOMKilled`、`NodeRequestsHigh`、`*DiskFillingUp` | [容量の考え方](nodes.md#容量の考え方)、[リソースを見直す](#リソースを見直す) |
 | `KubernetesCronJobFailed` の `kube-bench` | レポートを Loki で見て、FAIL の項目を確かめる（[監視](observability.md#セキュリティの監視)） |
 | `trivy_image_vulnerabilities` や `VulnerabilityReport` に HIGH / CRITICAL | 依存を上げるか、ベースイメージを更新する（[監視](observability.md#セキュリティの監視)） |
+| Argo Rollout が Degraded / Progressing のまま | [Argo Rollouts](troubleshooting.md#argo-rollouts) を見て、Pod の状態と Rollout のイベントを確かめる |
+| Trivy のスキャン Job が失敗、`VulnerabilityReport` が更新されない | [Trivy Operator](troubleshooting.md#trivy-operator) を見る |
 
 ## ホストの自動再起動
 
@@ -196,4 +201,5 @@ max by (namespace, container) (
 
 - 収集は 30 秒間隔なので、それより短い山は見えません。OOM（exit 137）が出たら、グラフに現れていなくても limit を上げます。
 - 普段の小さい値だけを見て下げません。重い処理（録画の送信、大きな動画の取得、イメージの push）を含む期間で見ます。
+- VPA の推奨値（`kubectl -n sandbox describe vpa <name>` の `Recommendation`）も見直しの材料にします（`sandbox` の Rollout に置いています。[ホストとノード](nodes.md#容量の考え方)）。
 - Harbor と RustFS は chart の values で設定します。`automation/tests/ci/test_platform_resources.py` が、全コンテナに requests と memory の limit があることを検査します。

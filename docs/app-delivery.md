@@ -8,7 +8,7 @@ flowchart LR
   CI -->|Tailscale| Harbor[Harbor: sandbox/<image>:latest]
   Harbor --> IU[Image Updater: digest を検知]
   IU -->|commit| Git[このリポジトリの kustomization.yaml]
-  Git --> Argo[ArgoCD が同期] --> Pod[Pod の入れ替え]
+  Git --> Argo[ArgoCD が同期] --> Rollout[Argo Rollouts: 新しい Pod が Ready になってから入れ替え] --> Pod[Pod]
 ```
 
 push からの所要時間は、CI の時間に加えて、Image Updater の確認間隔（2 分）と ArgoCD の確認間隔（5 分）の分だけかかります。
@@ -141,7 +141,9 @@ API を変えるときは、古い呼び出し側でも動く形で先に配り�
 Argo Rollouts の dashboard は置いていません。
 
 段階的に出したいときは、`manifests/apps/<app>/manifest.yaml` の `strategy.canary.steps` に `setWeight`・`pause`・`analysis` を足します。
+`pause` で止める場合は Argo Rollouts の CLI（`kubectl argo rollouts`）か ArgoCD の操作で再開します（CLI はクラスタに常駐させていません）。
 Argo Rollouts の health は ArgoCD が判定し、異常があれば `ArgoCDApplicationUnhealthy` が通知します。
+状態は `kubectl -n sandbox get rollout` と `kubectl -n sandbox describe rollout <name>` で見ます（OCI は `scripts/oci-kube.sh`）。
 
 ## イメージを戻す
 
@@ -155,10 +157,19 @@ Argo Rollouts の health は ArgoCD が判定し、異常があれば `ArgoCDApp
 
 1. **マニフェスト**: `manifests/apps/<app>/` に `manifest.yaml`、`kustomization.yaml`（`images` に `newTag: latest` のエントリ）、
    URL が要るなら `access.yaml` を作る。既存のアプリを写すのが早いです。
+   - Deployment ではなく Argo Rollouts の `Rollout`（`argoproj.io/v1alpha1`）で作ります。`strategy.canary.steps: [{setWeight: 100}]` を付け、
+     単一プロセスを保つアプリは `maxSurge: 0`・`maxUnavailable: 1`、それ以外は `maxSurge: 1`・`maxUnavailable: 0` にします。
+   - `configMapGenerator` / `secretGenerator` で ConfigMap / Secret を作り、Rollout から参照する場合は、
+     `configurations: [rollout-name-reference.yaml]` を `kustomization.yaml` に足し、
+     [hitomi-pdf の rollout-name-reference.yaml](../manifests/apps/hitomi-pdf/rollout-name-reference.yaml) を写します
+     （Kustomize は custom resource の参照を自動では書き換えないため）。
+   - ConfigMap / Secret の変更で Pod を作り直したい場合は、Rollout の metadata に `reloader.stakater.com/auto: "true"` を付け、
+     Application の `ignoreDifferences` に `argoproj.io/Rollout` の `reloader.stakater.com/last-reloaded-from` を足します（[cooklog-app.yaml](../manifests/bootstrap/applications/user-apps/cooklog-app.yaml) の例）。
    - イメージは digest 固定になるので、`imagePullPolicy: IfNotPresent` を明示します（`:latest` は既定が Always のため）。
    - `resources` の requests と memory の limit を書きます。
+   - リソースの推奨値を VPA で見るなら、`manifests/platform/vpa/vpa.yaml` に `targetRef` が `kind: Rollout` の VPA を足します。
 2. **Application**: `manifests/bootstrap/applications/user-apps/<app>-app.yaml` を作り（Project `apps`、wave 12、`targetRevision: HEAD`）、
-   同じディレクトリの `kustomization.yaml` に足す。
+   同じディレクトリの `kustomization.yaml` に足す。Reloader を使うなら上の `ignoreDifferences` と `RespectIgnoreDifferences=true` を入れる。
 3. **通信**: `sandbox` は default-deny です。必要な [NetworkPolicy](network-policy.md#許可を足す) を足す。
 4. **Secret / DB**: 必要なら [ExternalSecret](secrets.md)、[DB](postgresql.md#アプリから使う) を用意する。
 5. **URL**: [URL を足す](access.md#url-を足す) の手順で Route と DNS を足す。
@@ -194,5 +205,7 @@ make add-runner REPO=my-app RUNNER_ARGS=--non-interactive   # 4 つの値が環�
 ```bash
 kubectl -n argocd logs deployment/argocd-image-updater-controller --tail=50
 kubectl -n sandbox get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.containerStatuses[*].imageID}{"\n"}{end}'
+kubectl -n sandbox get rollout
+kubectl -n sandbox describe rollout <app>
 git log --oneline --grep='automatic update' | head
 ```

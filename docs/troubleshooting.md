@@ -23,6 +23,9 @@ kubectl get pods -A | grep -vE 'Running|Completed'
 | ImagePullBackOff | イメージ名と digest → Harbor が動いているか → ノードの `/etc/hosts` → pull Secret（[下記](#harbor)） |
 | CrashLoopBackOff | `--previous` のログ → 設定と Secret → 依存先（DB、api-hub） |
 | Application が OutOfSync / Degraded | `kubectl -n argocd describe application` → 描画できるか → CRD があるか（[下記](#argocd)） |
+| アプリの更新が終わらない（Rollout が Progressing / Degraded） | [Argo Rollouts](#argo-rollouts) |
+| `VulnerabilityReport` が無い、Trivy の Job が失敗 | [Trivy Operator](#trivy-operator) |
+| アプリが DB に接続できない | PostgreSQL の Pod → Pooler（[下記](#postgresql)） → Secret と証明書 |
 | ExternalSecret が Ready でない | ClusterSecretStore → ESC の token → `remoteRef` のキー名 |
 | URL が開けない | 名前解決 → 経路（tailnet / LAN）→ 証明書 → Gateway と Route → Service と Pod → NetworkPolicy（[下記](#url)） |
 | アプリは動いているが仕事が進まない | [アプリのキュー](observability.md#アプリのキュー) |
@@ -121,6 +124,22 @@ ssh k8suser@192.168.122.12 'grep harbor /etc/hosts; sudo crictl pull harbor.inte
 
 ## PostgreSQL
 
+### PgBouncer（Pooler）
+
+sandbox のアプリは `postgresql-pooler.database.svc` に接続します。Harbor・Grafana・OCI のアプリは直接 `postgresql.database.svc` です。
+
+```bash
+kubectl -n database get pooler postgresql-pooler
+kubectl -n database logs deploy/postgresql-pooler --tail=100
+kubectl -n database get pods -l cnpg.io/poolerName=postgresql-pooler
+kubectl -n sandbox get pods -l database.k8s-myhome.local/shared-postgresql=true
+```
+
+- `PHASE` が `active` でない、または Pod が起動しないときは CNPG の operator と Pooler のログを見ます。
+- ログに `login attempt` が無いなら NetworkPolicy（`postgresql-pooler`）か、アプリの Pod にラベル `database.k8s-myhome.local/shared-postgresql: "true"` があるかを見ます。
+- `certificate verify failed` は、Pooler が使う `postgresql-server-tls` の DNS 名に `postgresql-pooler.database.svc` が入っているかを見ます（[証明書](postgresql.md#証明書)）。
+- 切り分けとして、同じ Secret と CA で直接 `postgresql.database.svc` に接続できるかも見られます。
+
 ```bash
 kubectl -n database get cluster,pods,pvc,jobs
 kubectl -n cnpg-system get pods
@@ -144,3 +163,62 @@ kubectl -n external-secrets-system logs deployment/external-secrets-operator --t
 
 Store が Ready でなければ、`external-secrets-system/pulumi-esc-token` の token が失効していないかを確かめます。
 Secret の中身をログや端末に出す必要はありません。
+
+## Argo Rollouts
+
+```bash
+kubectl -n sandbox get rollout
+kubectl -n sandbox describe rollout <name>
+kubectl -n sandbox get rs,pods -l app=<name>
+kubectl -n sandbox get events --sort-by=.lastTimestamp | tail -20
+```
+
+- Rollout の `Phase` が `Progressing` のままなら、`describe` の Events と新しい Pod の状態を見ます。
+  新しい Pod が Ready にならないと旧 Pod は止まりません（`maxSurge: 0` の api-hub・cooklog・nature-remo・media-worker は、先に旧 Pod が止まってから新しい Pod ができます）。
+- `CreateContainerConfigError` で ConfigMap / Secret が見つからないときは、`configMapGenerator` / `secretGenerator` の hash 付きの名前に Rollout の参照が書き換わっているかを見ます（`rollout-name-reference.yaml` の `configurations` が要る）。
+- `kubectl logs rollout/<name>` や `kubectl exec rollout/<name>` は使えません（CRD を kubectl が解釈しない）。Pod 名を引くか、`-l app=<name>` で選びます。
+- 手で Rollout を操作しても selfHeal で戻ります。戻すときは Git を revert するか、[イメージを戻す](app-delivery.md#イメージを戻す) の手順にします。
+
+## Trivy Operator
+
+```bash
+kubectl -n trivy-system get pods,jobs
+kubectl -n trivy-system logs deploy/trivy-operator --tail=100
+kubectl -n trivy-system logs trivy-server-0 --tail=100
+kubectl -n sandbox get vulnerabilityreports
+```
+
+- スキャン Job が失敗したら、Job の Pod のログとイベントを見ます。失敗した Job を消すと、operator が次の同期で作り直します。
+  ```bash
+  kubectl -n trivy-system get jobs
+  kubectl -n trivy-system describe job <job>
+  kubectl -n trivy-system delete job <job>
+  ```
+- Harbor への通信は `trivy-system-egress` の NetworkPolicy で、共有 Gateway の VIP と DNAT 後の `nginx-gateway` Pod の 443 を許可しています。`NetworkPolicyDrops` が出るなら、その 2 つと `mirror.gcr.io` の許可を見ます。
+- スキャンは `trivy-server-0`（local-path 2Gi、DB を保持）にクライアントが問い合わせます。サーバーが Ready でないと Job は進みません。
+- レポートは 24 時間で期限切れになり、またスキャンされます。`targetNamespaces: sandbox` なので、基盤のイメージは対象外です。
+
+## セキュリティとノードの監視
+
+```bash
+# kube-bench（直近の Job のレポート）
+kubectl -n kube-system get jobs | grep kube-bench
+kubectl -n kube-system logs job/<job> | grep -E '\[FAIL\]|Summary total' -A4
+
+# Tetragon（exec / exit のイベント）
+kubectl -n tetragon get pods
+kubectl -n tetragon logs ds/tetragon -c export-stdout --tail=50
+
+# node-problem-detector
+kubectl -n kube-system get pods -l app=node-problem-detector
+kubectl get nodes -o custom-columns='NAME:.metadata.name,READONLY:.status.conditions[?(@.type=="ReadonlyFilesystem")].status,DEADLOCK:.status.conditions[?(@.type=="KernelDeadlock")].status'
+
+# VPA（推奨値）
+kubectl -n kube-system get pods -l app.kubernetes.io/name=vertical-pod-autoscaler
+kubectl -n sandbox describe vpa <name>
+```
+
+- kube-bench の FAIL は、まずどのチェックかを見て、kubeadm の既定・廃止済みなら `manifests/infrastructure/security/kube-bench/cronjob.yaml` の `--skip` に理由を添えて足します。
+- Tetragon のイベントが出ないときは、`tetragon` の DaemonSet が全ノードで Ready か、`tetragon` のログに `Loaded sensor successfully` が出ているかを見ます（ファイル open の kprobe はこの環境でイベントが出ないため、既定の exec / exit だけです）。
+- node-problem-detector の Node condition が True なら、`KubernetesNodeFilesystemReadOnly` / `KubernetesNodeKernelDeadlock` が通知します。ノードのディスクとカーネルログ（`journalctl -k`）を見ます。
+- VPA の `Recommendation` が出ないときは、metrics-server と recommender のログを見ます。対象の Rollout が動いている必要があります。

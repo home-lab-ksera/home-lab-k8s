@@ -23,7 +23,7 @@ validate.sh が順に実行するもの:
 | actionlint | `.github/workflows/` の構文 |
 | 回帰テスト | [automation/tests/](../automation/tests/) の unittest（構築スクリプト、NetworkPolicy、CI スクリプト、DB 初期化）と、アラートルールの `promtool test rules` |
 | shellcheck / yamllint | `automation/` の shell、`manifests/` と `automation/infrastructure/` の YAML |
-| [gitops-check.py](../automation/scripts/ci/gitops-check.py) | Application の `HEAD`、source のパス（重複を含む）、アプリと bootstrap Kustomization の登録漏れ、ExternalSecret の置き場所、`prune: false`、argocd-core の CRD の `Prune=false`、同じリソースを 2 つの Application が持っていないか |
+| [gitops-check.py](../automation/scripts/ci/gitops-check.py) | Application の `HEAD`、source のパス（重複を含む）、アプリと bootstrap Kustomization の登録漏れ、ExternalSecret の置き場所、`prune: false`、argocd-core の CRD の `Prune=false`、同じリソースを 2 つの Application が持っていないか、sandbox 以外の Rollout の自作 `:latest`（kyverno CLI は CRD を扱えないため） |
 | [check-markdown-links.py](../automation/scripts/ci/check-markdown-links.py) | Markdown の相対リンクと見出しアンカーの切れ |
 | kustomize + kubeconform | すべての `kustomization.yaml` を `--enable-helm` で描画して schema を検証。CRD のスキーマは、bootstrap の Application が指す Helm chart をその版で描画して取り出す（[chart-crd-schemas.py](../automation/scripts/ci/chart-crd-schemas.py)）。chart に無い CRD は datree のカタログを使う。schema は `~/.cache/kubeconform` にキャッシュし、取得失敗時は再試行する（CI は `actions/cache` で引き継ぐ） |
 | [admission-check.sh](../automation/scripts/ci/admission-check.sh) | 描画結果に、クラスタと同じ ValidatingAdmissionPolicy を kyverno CLI で当てる（下記） |
@@ -38,7 +38,7 @@ OCI では tailnet への公開に `loadBalancerClass: tailscale` の LoadBalanc
 | policy | 止めるもの |
 |---|---|
 | `homelab-no-external-service`、`homelab-no-ingress` | `NodePort` / `LoadBalancer` / `externalIPs` の Service と、tailscale 以外の Ingress。許可は `nginx-gateway`（Gateway から作られる Service）と `tailscale/tailscale-split-dns` |
-| `homelab-first-party-latest-*` | sandbox 以外での、自作イメージ（`harbor.internal.qroksera.com/`）の `:latest` |
+| `homelab-first-party-latest-*` | sandbox 以外での、自作イメージ（`harbor.internal.qroksera.com/`）の `:latest`（Deployment / StatefulSet / DaemonSet / Job / CronJob / Rollout。Rollout は CI では gitops-check.py が見る） |
 | `homelab-application-prune` | Application の `prune: false`（消したくないリソースには `Prune=false` を付ける） |
 
 Binding は `validationActions: [Deny, Audit]` で、違反する作成・変更を拒否し、監査ログにも残します（2026-12-06 から。それまで 1 週間 `[Warn, Audit]` で違反が無いことを確かめた）。
