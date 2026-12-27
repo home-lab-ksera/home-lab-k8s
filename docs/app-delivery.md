@@ -126,12 +126,22 @@ CI の一時端末が届くのは Harbor（共有 Gateway の 443）だけです
 
 | 種類 | 入れ替わり |
 |---|---|
-| Deployment | すぐ。Recreate のもの（api-hub、media-worker など）は短く止まる |
+| Rollout | 新しい Pod が Ready になってから旧 Pod を止める。単一プロセスを保つもの（api-hub、cooklog、nature-remo、media-worker）は旧 Pod を止めてから新しい Pod を作る（短い停止） |
 | StatefulSet（home-camera） | 古い Pod が止まってから新しい Pod。録画中なら書きかけのファイルが残ることがある |
 | CronJob | 次に作られる Job から。実行中の Job は古いイメージのまま |
 
 同じ Application の中の workload は一緒に更新されます。別の Application との同時切り替えは保証されません。
 API を変えるときは、古い呼び出し側でも動く形で先に配ります。
+
+### 段階リリース（Argo Rollouts）
+
+アプリの Deployment は Argo Rollouts の `Rollout`（`argoproj.io/v1alpha1`）に移行しています（home と OCI の両方）。
+いまは `strategy.canary.steps: [{setWeight: 100}]` だけの canary で、新しい Pod が Ready になってから旧 ReplicaSet を縮めます。
+単一プロセスを保つアプリは `maxSurge: 0`・`maxUnavailable: 1` で、旧 Pod を止めてから新しい Pod を作ります。
+Argo Rollouts の dashboard は置いていません。
+
+段階的に出したいときは、`manifests/apps/<app>/manifest.yaml` の `strategy.canary.steps` に `setWeight`・`pause`・`analysis` を足します。
+Argo Rollouts の health は ArgoCD が判定し、異常があれば `ArgoCDApplicationUnhealthy` が通知します。
 
 ## イメージを戻す
 

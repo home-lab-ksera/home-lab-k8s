@@ -1,7 +1,7 @@
 # GitOps
 
 クラスタ内のリソースは、このリポジトリの `main` を ArgoCD が同期して作ります。
-[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 75 個の child Application を作り、各 Application が実際のリソースを管理します。
+[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 76 個の child Application を作り、各 Application が実際のリソースを管理します。
 
 ## マニフェストの配置
 
@@ -111,7 +111,7 @@ wave は root が Application を作る順番です。別の Application の中�
 | 11 | tailscale-connector | infrastructure | `infrastructure/networking/tailscale-operator` | tailscale |
 | 12 | api-hub、blog、cooklog、dashboard、hitomi、hitomi-pdf、home-camera、market-collector、nature-remo、portfolio、rsshub | apps | `apps/<app>` | sandbox |
 | 12 | trivy-operator | infrastructure | Helm `trivy-operator`（sandbox のイメージの定期スキャン） | trivy-system |
-| 12 | vpa-config | platform | `platform/vpa`（sandbox の Deployment の requests 推奨値を出す VPA） | sandbox |
+| 12 | vpa-config | platform | `platform/vpa`（sandbox の Rollout の requests 推奨値を出す VPA） | sandbox |
 | 13 | platform-access | access | `access/platform`（argocd / harbor / observability / rustfs の経路） | nginx-gateway |
 | 14 | dns-core | access | `access/dns/core` | kube-system |
 | 14 | dns-tailscale | access | `access/dns/tailscale` | tailscale |
@@ -143,6 +143,7 @@ API には egress の Service `argocd/oci-k8s-api`（Tailscale）を通って届
 | 4 | oci-arc-controller | oci | Helm `gha-runner-scale-set-controller`（GitHub Actions の runner の controller。release 名 `arc`） | arc-systems |
 | 5 | oci-arc-runners | oci | Helm `gha-runner-scale-set`（Org の runner `oci-arm64`。同時に 1 つ） | arc-runners |
 | 4 | oci-buildkit | oci | `oci/platform/buildkit`（rootless の buildkitd と、runner・buildkitd の通信の制限） | buildkit |
+| 5 | oci-argo-rollouts | oci | Helm `argo-rollouts`（段階リリースの controller。dashboard なし） | argo-rollouts |
 | 4 | oci-home-services | oci | `oci/platform/home-services`（自宅の PostgreSQL・api-hub を同じ名前で使う Service と、DB の接続情報） | sandbox |
 
 Source の列は `manifests/` からの相対パスです。定義は [bootstrap/applications/](../manifests/bootstrap/applications/) にあり、Helm chart の版もそこに書いてあります。

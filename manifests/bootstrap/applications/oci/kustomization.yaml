@@ -24,3 +24,4 @@ resources:
   - arc-controller.yaml
   - arc-runners.yaml
   - buildkit.yaml
+  - argo-rollouts.yaml

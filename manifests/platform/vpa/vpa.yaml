@@ -1,4 +1,4 @@
-# sandbox の Deployment の requests 推奨値を出す VPA。updateMode: Off なので Pod は書き換えない。
+# sandbox の Rollout の requests 推奨値を出す VPA。updateMode: Off なので Pod は書き換えない。
 # 値は kubectl -n sandbox describe vpa <name> の Recommendation で見る（docs/nodes.md）。
 apiVersion: autoscaling.k8s.io/v1
 kind: VerticalPodAutoscaler
@@ -7,22 +7,9 @@ metadata:
   namespace: sandbox
 spec:
   targetRef:
-    apiVersion: apps/v1
-    kind: Deployment
+    apiVersion: argoproj.io/v1alpha1
+    kind: Rollout
     name: api-hub
-  updatePolicy:
-    updateMode: "Off"
----
-apiVersion: autoscaling.k8s.io/v1
-kind: VerticalPodAutoscaler
-metadata:
-  name: blog
-  namespace: sandbox
-spec:
-  targetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: blog
   updatePolicy:
     updateMode: "Off"
 ---
@@ -33,8 +20,8 @@ metadata:
   namespace: sandbox
 spec:
   targetRef:
-    apiVersion: apps/v1
-    kind: Deployment
+    apiVersion: argoproj.io/v1alpha1
+    kind: Rollout
     name: cooklog
   updatePolicy:
     updateMode: "Off"
@@ -46,8 +33,8 @@ metadata:
   namespace: sandbox
 spec:
   targetRef:
-    apiVersion: apps/v1
-    kind: Deployment
+    apiVersion: argoproj.io/v1alpha1
+    kind: Rollout
     name: dashboard
   updatePolicy:
     updateMode: "Off"
@@ -59,8 +46,8 @@ metadata:
   namespace: sandbox
 spec:
   targetRef:
-    apiVersion: apps/v1
-    kind: Deployment
+    apiVersion: argoproj.io/v1alpha1
+    kind: Rollout
     name: media-api
   updatePolicy:
     updateMode: "Off"
@@ -72,8 +59,8 @@ metadata:
   namespace: sandbox
 spec:
   targetRef:
-    apiVersion: apps/v1
-    kind: Deployment
+    apiVersion: argoproj.io/v1alpha1
+    kind: Rollout
     name: media-worker
   updatePolicy:
     updateMode: "Off"
@@ -85,8 +72,8 @@ metadata:
   namespace: sandbox
 spec:
   targetRef:
-    apiVersion: apps/v1
-    kind: Deployment
+    apiVersion: argoproj.io/v1alpha1
+    kind: Rollout
     name: nature-remo
   updatePolicy:
     updateMode: "Off"
@@ -98,34 +85,8 @@ metadata:
   namespace: sandbox
 spec:
   targetRef:
-    apiVersion: apps/v1
-    kind: Deployment
+    apiVersion: argoproj.io/v1alpha1
+    kind: Rollout
     name: portfolio
-  updatePolicy:
-    updateMode: "Off"
----
-apiVersion: autoscaling.k8s.io/v1
-kind: VerticalPodAutoscaler
-metadata:
-  name: rsshub-private
-  namespace: sandbox
-spec:
-  targetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: rsshub-private
-  updatePolicy:
-    updateMode: "Off"
----
-apiVersion: autoscaling.k8s.io/v1
-kind: VerticalPodAutoscaler
-metadata:
-  name: rsshub-redis
-  namespace: sandbox
-spec:
-  targetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: rsshub-redis
   updatePolicy:
     updateMode: "Off"

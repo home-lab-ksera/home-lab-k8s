@@ -182,7 +182,7 @@ Notifications のトピック `always-free-notifications` に送ります。通�
 | | `KubernetesPVCNotBound`、`KubernetesVolumeSpaceLow` / `Critical` | PVC が Pending、空き 20% / 10% 未満 |
 | | `KubernetesNodeDiskSpaceLow` / `Critical`、`KubernetesNodeDiskMetricsUnavailable` | ノードのルートディスクの空き、計測の欠損 |
 | | `KubernetesNodeDiskFillingUp`、`HostDiskFillingUp` | 空きが 4 割を切っていて、3 日の減り方のままだと 14 日以内に埋まる（6 時間続く） |
-| GitOps・基盤 | `ArgoCDApplicationOutOfSync`、`ArgoCDApplicationUnhealthy`、`ArgoCDApplicationProgressing` | 15 分 / 10 分 / 3 時間続く（Progressing は CronJob の実行中と区別するため長め） |
+| GitOps・基盤 | `ArgoCDApplicationOutOfSync`、`ArgoCDApplicationUnhealthy`、`ArgoCDApplicationProgressing` | 15 分 / 10 分 / 3 時間続く（Progressing は CronJob の実行中と区別するため長め）。アプリは Rollout なので、Deployment ではなく ArgoCD の Rollout health で見る |
 | | `ExternalSecretNotReady`、`GatewayNotProgrammed`、`HTTPRouteNotReady`、`CertificateNotReady` | Ready・Programmed・Accepted・ResolvedRefs でない |
 | | `CiliumAgentUnavailable`、`CiliumOperatorUnavailable` | Cilium の agent・operator の停止 |
 | | `NetworkPolicyDrops` | NetworkPolicy で拒否された通信が 15 分続く（許可の不足か想定外の通信。相手は Hubble で見る） |
