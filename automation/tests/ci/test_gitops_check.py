@@ -135,6 +135,15 @@ class GitOpsTests(unittest.TestCase):
         self.save_app()
         self.assertEqual(module.check(self.root), [])
 
+    def test_rollout_first_party_latest_outside_sandbox(self):
+        rollout = {"apiVersion": "argoproj.io/v1alpha1", "kind": "Rollout",
+                   "metadata": {"name": "demo", "namespace": "default"},
+                   "spec": {"template": {"spec": {"containers": [
+                       {"name": "app", "image": "harbor.internal.qroksera.com/sandbox/demo:latest"}]}}}}
+        self.write("manifests/apps/demo/rollout.yaml", rollout)
+        self.write("manifests/apps/demo/kustomization.yaml", {"resources": ["rollout.yaml"]})
+        self.check_error("uses first-party :latest outside sandbox")
+
     def test_failed_bootstrap_render(self):
         self.write("manifests/bootstrap/applications/kustomization.yaml", {"resources": ["missing.yaml"]})
         self.check_error("bootstrap render failed")

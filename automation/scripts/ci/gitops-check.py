@@ -79,6 +79,13 @@ def check_collisions(root, declared, issues):
             meta = doc.get("metadata") or {}
             # クラスタ単位のリソース（Namespace など）には、Application の既定の namespace を当てはめない。
             namespace = "" if doc["kind"] in CLUSTER_SCOPED_KINDS else (meta.get("namespace") or default_namespace)
+            # kyverno CLI は CRD の kind を扱えないため、Rollout の :latest はここで見る（VAP と同じ規則）。
+            if doc["kind"] == "Rollout" and namespace != "sandbox":
+                pod = ((doc.get("spec") or {}).get("template") or {}).get("spec") or {}
+                containers = (pod.get("containers") or []) + (pod.get("initContainers") or [])
+                if any(str(c.get("image", "")).startswith("harbor.internal.qroksera.com/")
+                       and str(c.get("image", "")).endswith(":latest") for c in containers):
+                    issues.append(f"{name}: Rollout {namespace}/{meta.get('name', '')} uses first-party :latest outside sandbox")
             key = (cluster, doc["kind"], namespace, meta.get("name", ""))
             owners.setdefault(key, set()).add(name)
     for (cluster, kind, namespace, name), apps in sorted(owners.items()):

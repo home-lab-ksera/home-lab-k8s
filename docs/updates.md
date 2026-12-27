@@ -3,6 +3,7 @@
 | 対象 | 方法 |
 |---|---|
 | 公開イメージ、外部の Helm chart（RustFS を含む）、ArgoCD、GitHub Actions | Renovate の PR。minor・patch は自動マージ、major は手でマージ（下記） |
+| 追加した platform のアプリ（Argo Rollouts、Tetragon、Trivy Operator、trust-manager、VPA、kube-bench、node-problem-detector） | Renovate の PR。Argo Rollouts は自宅と OCI を 1 つの PR にまとめる。下の「追加したアプリの更新で見ること」 |
 | PostgreSQL | minor は Renovate の自動マージ、major は手作業（バックアップと pg_upgrade） |
 | Gateway API の CRD | [upstream-manifests.yml](../.github/workflows/upstream-manifests.yml) が最新のリリースを取り込んで PR を作る。互換性を確かめて手でマージ（下記） |
 | Harbor の chart | [upstream-manifests.yml](../.github/workflows/upstream-manifests.yml) が最新の chart を同梱（`vendor-charts`）に取り込んで PR を作る。DB のバックアップを取って手でマージ（下記） |
@@ -27,6 +28,7 @@ PR は普通の PR として CI（`validate`、`platform-configs`、`setup-behav
 - major の更新は、Dependency Dashboard（issue）でチェックを入れてから PR が作られます。
 - Loki と Alloy、VictoriaMetrics と vmalert、PostgreSQL は、それぞれ 1 つの PR にまとまります。
   CloudNativePG の operator と Barman Cloud Plugin の chart は、それぞれ別の PR になります。
+- Argo Rollouts の chart は、自宅（`platform/argo-rollouts.yaml`）と OCI（`oci/argo-rollouts.yaml`）の 2 つの Application を 1 つの PR にまとめます。
 - [kubernetes-version.txt](../kubernetes-version.txt)（Kubernetes の版）も対象です。minor は 1 つずつ PR になり、公開から 7 日待ちます。
 - `targetRevision: HEAD`、自作イメージの `latest`、Gateway API の CRD、Harbor の chart（同梱）、共通 workflow（`@main`）、`automation/` は対象外です。
 
@@ -64,6 +66,28 @@ PR の作成には、GitHub の Org の設定で GitHub Actions に PR の作成
 - Gateway API の CRD（[gateway-api/](../manifests/infrastructure/networking/nginx-gateway-fabric/gateway-api/)）: NGINX Gateway Fabric が対応している版か確かめてからマージします。
 - system-upgrade-controller の配布物（[system-upgrade/](../manifests/oci/platform/system-upgrade/)）: 同じ版の `crd.yaml` と `system-upgrade-controller.yaml` を置き換えます。OCI の system-upgrade-controller はマージ後すぐに新しい版になります。
 - Harbor の chart（[harbor/vendor-charts/harbor/](../manifests/platform/harbor/vendor-charts/harbor/)）: 同じ版の chart を展開して置き換えます。描画結果の差分を確かめ、先に [DB のバックアップ](postgresql.md#バックアップ) を取ってからマージします。
+
+## 追加したアプリの更新で見ること
+
+Renovate の自動マージで入った更新も、反映後に次を確かめます。
+
+| アプリ | 確かめること |
+|---|---|
+| Argo Rollouts（`argo-rollouts` / `oci-argo-rollouts`） | controller の Pod が Ready、`kubectl -n sandbox get rollout`（OCI も）で既存の Rollout が AVAILABLE、新しい Pod が増えていないか。CRD は chart と一緒に更新される（`keepCRDs: true`） |
+| Tetragon | `tetragon` namespace の DaemonSet が全ノードで Ready、operator が動く。`{namespace="tetragon", container="export-stdout"}` に exec / exit のイベントが続けて出る |
+| Trivy Operator | `trivy-system` の operator と `trivy-server-0` が Ready、数分後に `kubectl -n sandbox get vulnerabilityreports` が更新される。スキャン Job の失敗は [障害対応](troubleshooting.md#trivy-operator) |
+| trust-manager | `kubectl get bundle postgresql-ca` が `Synced True`、4 namespace の `postgresql-ca` がある。DB のアプリが接続できる |
+| VPA | `vpa-vertical-pod-autoscaler-recommender` が Ready、`kubectl -n sandbox describe vpa api-hub` に `RecommendationProvided: True` |
+| kube-bench | 手動で 1 回実行して FAIL 0 件（下記）。新しい CIS チェックが増えて FAIL するなら、`--skip` の理由を確かめて増やす |
+| node-problem-detector | DaemonSet が全ノードで Ready、Node の `KernelDeadlock` / `ReadonlyFilesystem` が False |
+
+```bash
+# kube-bench を手動で 1 回
+JOB="kube-bench-manual-$(date +%s)"
+kubectl -n kube-system create job "$JOB" --from=cronjob/kube-bench
+kubectl -n kube-system logs job/$JOB | grep -A4 'Summary total'
+kubectl -n kube-system delete job $JOB
+```
 
 ## PostgreSQL
 

@@ -70,6 +70,16 @@
       "groupName": "VictoriaMetrics"
     },
     {
+      "description": "Argo Rollouts の controller を自宅と OCI で同じ版に揃える",
+      "matchManagers": [
+        "argocd"
+      ],
+      "matchPackageNames": [
+        "argo-rollouts"
+      ],
+      "groupName": "argo-rollouts"
+    },
+    {
       "description": "NGF の OCI source は chart 名を含むため lookup の重複を補正",
       "matchManagers": [
         "argocd"

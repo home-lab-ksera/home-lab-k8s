@@ -2,7 +2,7 @@
 # manifests/core/admission/ の ValidatingAdmissionPolicy を、描画結果に kyverno CLI で当てる。
 # クラスタの API サーバーと同じ定義で、マージの前に違反を見つける。
 #   admission-check.sh <描画結果の *.yaml を置いたディレクトリ>
-# kyverno CLI は CRD の kind を扱えないので、組み込みの API の kind だけを渡す（Application の規則は gitops-check.py）。
+# kyverno CLI は CRD の kind を扱えないので、組み込みの API の kind だけを渡す（Application と Rollout の規則は gitops-check.py）。
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
