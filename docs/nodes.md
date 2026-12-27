@@ -49,7 +49,7 @@
 - ノード名が `k8s-worker2` なのは、local-path の PV がこの名前に固定されているためです。名前を変えると PV を使えなくなります。
 - machine config と `talosconfig` は `make phase2` が `automation/infrastructure/.talos/` に生成します（秘密を含むので Git 管理外）。
   `talosconfig` は `~/.talos/config` にも置きます。NoCloud の seed（cidata）で各ノードに渡し、ネットワークは MAC アドレスで NIC を選びます。
-- local-path の実体は VM のディスク上の `/var/mnt/k8s-storage` です。NFS の PV は kubelet が直接ホストの NFS をマウントします（VM にはマウントしません）。
+- local-path の実体は VM のディスク上の `/var/lib/local-path-provisioner` です。NFS の PV は kubelet が直接ホストの NFS をマウントします（VM にはマウントしません）。
 
 ### 容量の考え方
 

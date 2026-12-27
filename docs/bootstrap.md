@@ -108,7 +108,7 @@ Harbor のデータを引き継がない場合、アプリは「CI の再実行 
 ホストの Ubuntu・NFS・HDD・監視はそのままです。
 
 1. PostgreSQL の手動バックアップを取り、成功を確認する（[バックアップ](postgresql.md#バックアップ)）。
-2. マニフェストを Talos 向けに変えた PR をマージする。マージ直後から、古いクラスタには Talos 向けの設定（local-path の `/var/mnt/k8s-storage`、`alloy-node` の hostNetwork など）が同期され始めるため、続けて切り替えます。
+2. マニフェストを Talos 向けに変えた PR をマージする。マージ直後から、古いクラスタには Talos 向けの設定（local-path の `/var/lib/local-path-provisioner`、`alloy-node` の hostNetwork など）が同期され始めるため、続けて切り替えます。
 3. ホストで `sudo -v` してから `make phase2` を実行する。既存の VM を消し、Talos の VM を作り、etcd を bootstrap して Cilium を入れる。`~/.talos/config` と `~/.kube/config` が更新される。
 4. `make bootstrap` で ArgoCD と root Application を入れる（`PULUMI_ACCESS_TOKEN` が要る）。
 5. 空の PostgreSQL に dump を復元し（[復元](postgresql.md#復元)）、NFS の PV ディレクトリを古い名前から新しい名前へ移す（[ストレージ](storage.md#nfs-のディレクトリ)）。
