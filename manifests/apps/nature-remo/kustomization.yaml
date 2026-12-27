@@ -3,12 +3,14 @@ kind: Kustomization
 resources:
   - manifest.yaml
   - access.yaml
+configurations:
+  - rollout-name-reference.yaml
 configMapGenerator:
   - name: nature-remo-config
     namespace: sandbox
     literals:
       # Nature Remo mini 1 / MAC 50:02:91:f5:8c:35。ルーターで DHCP 予約を設定する。
-      # 変更すると Deployment が再作成される。
+      # 変更すると名前の hash が変わり、Rollout が新しい Pod を作る。
       - 'REMO_DEVICES=[{"id":"living","name":"Nature Remo mini","url":"http://192.168.10.2"}]'
 images:
   - name: harbor.internal.qroksera.com/sandbox/nature-remo
