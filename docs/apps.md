@@ -206,7 +206,7 @@ API・取り込みの規則・Slack の設定は [cookLog の README](https://gi
 - レシピと取り込みの依頼は DB `cooklog` にあります。migration は PreSync の Job（`--migrate`）です。
 - 画面は dashboard の「レシピ」で、Gateway が `dashboard.internal.qroksera.com/cook/api/` を cooklog の `/api/` に書き換えて転送します（HTTPRoute `cooklog-dashboard`）。
 - Slack のチャンネル `C0CDULTS7FX` に投稿された URL を取り込み、結果を api-hub 経由でスレッドに返します。受信の App-Level Token は Secret `cooklog-slack` です。
-- 手で取り込むときは `kubectl -n sandbox exec rollout/cooklog -- /cooklog --import <url>` も使えます。
+- 手で取り込むときは `kubectl -n sandbox exec "$(kubectl -n sandbox get pod -l app=cooklog -o jsonpath='{.items[0].metadata.name}')" -- /cooklog --import <url>` も使えます。
 - 外への通信は、Slack とレシピサイトへの 443、api-hub:3000、PostgreSQL だけです。
 
 ## DB を復元したあと
