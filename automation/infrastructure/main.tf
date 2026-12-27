@@ -21,7 +21,7 @@ locals {
   talos_version      = yamldecode(file("${path.module}/../../manifests/platform/tuppr/talos-upgrade.yaml")).spec.talos.version
   kubernetes_version = yamldecode(file("${path.module}/../../manifests/platform/tuppr/kubernetes-upgrade.yaml")).spec.kubernetes.version
   # 公式の Image Factory の vanilla schematic（拡張なし）。installer と同じ ID を使う。
-  talos_schematic_id = "376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba"
+  talos_schematic_id = trimspace(file("${path.module}/talos/schematic-id.txt"))
   talos_image_url    = "https://factory.talos.dev/image/${local.talos_schematic_id}/${local.talos_version}/nocloud-amd64.qcow2"
 
   # key はホスト名。NoCloud の meta-data と network-config に使う。
@@ -78,7 +78,7 @@ resource "libvirt_cloudinit_disk" "control_plane_init" {
   pool           = "default"
   user_data      = file("${path.module}/.talos/controlplane-k8s-control-plane.yaml")
   meta_data      = "local-hostname: k8s-control-plane\ninstance-id: k8s-control-plane-${random_id.cluster.hex}\n"
-  network_config = templatefile("${path.module}/cloud-init/network-config.yaml", {
+  network_config = templatefile("${path.module}/nocloud/network-config.yaml", {
     ip_address  = var.control_plane_ip
     gateway     = var.network_gateway
     mac_address = local.node_macs["k8s-control-plane"]
@@ -91,7 +91,7 @@ resource "libvirt_cloudinit_disk" "worker_init" {
   pool           = "default"
   user_data      = file("${path.module}/.talos/worker-${each.key}.yaml")
   meta_data      = "local-hostname: ${each.key}\ninstance-id: ${each.key}-${random_id.cluster.hex}\n"
-  network_config = templatefile("${path.module}/cloud-init/network-config.yaml", {
+  network_config = templatefile("${path.module}/nocloud/network-config.yaml", {
     ip_address  = each.value.ip
     gateway     = var.network_gateway
     mac_address = local.node_macs[each.key]

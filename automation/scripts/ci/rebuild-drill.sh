@@ -70,8 +70,10 @@ case "${1:-}" in
   runner-prep)
     # 本番ホストにあって runner に無いものだけを用意する。
     # 1. NFS の共有。本番は setup-storage.sh で作るが、ディスクを操作するため訓練では使わない。
-    sudo apt-get update -q
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q nfs-kernel-server
+    # 起動直後の unattended-upgrades が dpkg のロックを持つことがあるので止めてから入れる。
+    sudo systemctl stop unattended-upgrades 2>/dev/null || true
+    sudo apt-get -o DPkg::Lock::Timeout=120 update -q
+    sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 install -y -q nfs-kernel-server
     sudo mkdir -p /mnt/k8s-storage/nfs-share
     sudo chmod 777 /mnt/k8s-storage/nfs-share
     echo '/mnt/k8s-storage/nfs-share 192.168.122.0/24(rw,sync,no_subtree_check,no_root_squash)' | sudo tee /etc/exports
@@ -159,6 +161,10 @@ POD
       exit 1
     fi
     kubectl -n default delete secret drill-encryption-check >/dev/null
+    # Tuppr が次の版の image を解決できるよう、install image が machine config に入っているか。
+    machine_config="$(talosctl --talosconfig "$TALOSCONFIG" --endpoints "$CONTROL_PLANE" --nodes "$CONTROL_PLANE" get machineconfig -o json | jq -r .spec)"
+    grep -q 'factory.talos.dev/nocloud-installer/' <<<"$machine_config" \
+      || { echo '::error::Talos の machine config に install image がありません（automation/infrastructure/clean-and-deploy.sh の --install-image）'; exit 1; }
     ;;
 
   bootstrap)

@@ -18,7 +18,7 @@ for vm in $(sudo -n virsh list --all --name); do
     fi
 done
 sudo -n rm -f /etc/libvirt/qemu/k8s-*.xml /var/lib/libvirt/images/k8s-* /var/lib/libvirt/images/*-init-*.iso \
-    /var/lib/libvirt/images/talos-base-*.qcow2 /var/lib/libvirt/images/ubuntu-base-*.img /var/lib/libvirt/boot/k8s-*
+    /var/lib/libvirt/images/talos-base-*.qcow2 /var/lib/libvirt/boot/k8s-*
 rm -rf .terraform/ terraform.tfstate* tfplan
 
 log_status "libvirt のストレージプールとネットワークを準備中..."
@@ -53,6 +53,7 @@ fi
 
 talos_version="$(read_talos_version)"
 kubernetes_version="$(read_kubernetes_version)"
+talos_schematic_id="$(tr -d '[:space:]' < "$SCRIPT_DIR/talos/schematic-id.txt")"
 talosctl_bin="$(command -v talosctl || true)"
 if [[ -z "$talosctl_bin" ]] || ! "$talosctl_bin" version --client --short 2>/dev/null | grep -q "$talos_version"; then
     log_status "talosctl ${talos_version} を取得中..."
@@ -76,6 +77,7 @@ rm -f "$TALOS_DIR"/controlplane*.yaml "$TALOS_DIR"/worker*.yaml "$TALOS_DIR"/hos
     --talos-version "$talos_version" \
     --with-docs=false --with-examples=false --with-cluster-discovery=false \
     --install-disk /dev/vda \
+    --install-image "factory.talos.dev/nocloud-installer/${talos_schematic_id}:${talos_version}" \
     --config-patch "@$SCRIPT_DIR/talos/patches/common.yaml" \
     --config-patch-control-plane "@$SCRIPT_DIR/talos/patches/controlplane.yaml" \
     --output-types controlplane,worker,talosconfig \

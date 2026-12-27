@@ -27,7 +27,7 @@ ensure_sudo() {
 }
 
 phase1() { ensure_sudo; run_step "Phase 1: VM" bash -c "cd '$AUTOMATION_DIR/host-setup' && ./setup-host.sh"; }
-phase2() { run_step "Phase 2: Talos" bash -c "cd '$AUTOMATION_DIR/infrastructure' && ./clean-and-deploy.sh"; }
+phase2() { ensure_sudo; run_step "Phase 2: Talos" bash -c "cd '$AUTOMATION_DIR/infrastructure' && ./clean-and-deploy.sh"; }
 bootstrap() { run_step "Bootstrap: GitOps" "$AUTOMATION_DIR/platform/platform-deploy.sh"; }
 phase5() { run_step "Phase 5: Verify" "$SCRIPT_DIR/verify.sh"; }
 

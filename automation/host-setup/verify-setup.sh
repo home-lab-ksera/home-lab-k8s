@@ -22,7 +22,7 @@ check() {
 }
 
 log_status "=== Phase 1 Setup Verification ==="
-for command in qemu-system-x86_64 virsh terraform docker kubectl; do
+for command in qemu-system-x86_64 virsh terraform docker kubectl talosctl genisoimage xsltproc; do
     check "command: $command" command -v "$command"
 done
 check "KVM support" kvm-ok
@@ -33,8 +33,10 @@ for group in libvirt kvm docker; do
     check "group: $group" grep -qw "$group" <<<"$(id -nG)"
 done
 check "storage mounted: $MOUNT_BASE" mountpoint -q "$MOUNT_BASE"
-check "NFS export: $MOUNT_BASE/nfs-share" bash -c "sudo -n exportfs -v | grep -q '$MOUNT_BASE/nfs-share'"
+check "NFS export config: $MOUNT_BASE/nfs-share" grep -q "$MOUNT_BASE/nfs-share" /etc/exports
 check "libvirt network: default (active)" bash -c "virsh net-list | grep -q 'default.*active'"
+check "reboot timer enabled: k8s-auto-reboot.timer" systemctl is-enabled --quiet k8s-auto-reboot.timer
+check "reboot timer active: k8s-auto-reboot.timer" systemctl is-active --quiet k8s-auto-reboot.timer
 
 if [[ "$failed" -ne 0 ]]; then
     log_error "欠けているものがあります。上の ✗ を直してから make phase2 に進みます"

@@ -68,9 +68,6 @@ until "$TALOSCTL" --talosconfig "$TALOSCONFIG_TARGET" --endpoints "$control_plan
   sleep 5
 done
 
-# この label があると MetalLB は control-plane から LoadBalancer IP を広告しない。
-kubectl label node k8s-control-plane node.kubernetes.io/exclude-from-external-load-balancers- >/dev/null 2>&1 || true
-
 log_status "Cilium を導入中..."
 cilium_version="$(awk '/chart: cilium/ { found = 1 } found && /targetRevision:/ { print $2; exit }' "$ROOT_DIR/manifests/bootstrap/applications/infrastructure/cilium.yaml")"
 if [[ ! "$cilium_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then

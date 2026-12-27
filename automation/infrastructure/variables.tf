@@ -1,4 +1,4 @@
-# Phase 2: VM の変数定義。Kubernetes と Talos の版は repo 直下のファイルから読む。
+# Phase 2: VM の変数定義。Kubernetes と Talos の版は Tuppr の CR から読む。
 
 variable "control_plane_ip" {
   description = "Control PlaneのIPアドレス"

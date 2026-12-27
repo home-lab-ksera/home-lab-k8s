@@ -50,8 +50,9 @@ Binding は `validationActions: [Deny, Audit]` で、違反する作成・変更
 （CI では `publish-harbor.yml` の署名と、`policy-controller` の chart の CRD スキーマだけを確かめます）。
 
 ```bash
-# control-plane で（監査ログは 100MB ごとに audit-<日時>.log へ回る）
-sudo sh -c "grep -h 'validation.policy.admission.k8s.io' /var/log/kubernetes/audit/*.log | tail"
+# ホストから control-plane の監査ログを読む（監査ログは 100MB ごとに audit-<日時>.log へ回る）
+talosctl --nodes 192.168.122.10 read /var/log/audit/kube/kube-apiserver.log \
+  | grep 'validation.policy.admission.k8s.io' | tail
 ```
 
 静的検証で分からないこと:

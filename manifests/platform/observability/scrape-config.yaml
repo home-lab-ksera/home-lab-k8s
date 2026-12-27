@@ -62,7 +62,7 @@ data:
             regex: (node|pod|container)_(cpu_usage_seconds_total|memory_working_set_bytes)|resource_scrape_error
 
       # root filesystemだけを収集する。PVC・コンテナ単位の系列は保存しない。
-      # 現行cloud imageの / は全ノード /dev/vda1。構成変更時は監視も更新する。
+      # Talos ノードのルートファイルシステムは /dev/vda1。構成変更時は監視も更新する。
       - job_name: kubelet-node-filesystem
         scrape_interval: 60s
         scheme: https
