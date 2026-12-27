@@ -82,3 +82,13 @@ configuration:
         - system:kube-scheduler
         - system:apiserver
     - level: Metadata
+---
+# system-upgrade namespace の ServiceAccount（Tuppr）に Talos API の os:admin を許可する。
+# v1.15 では control-plane のドキュメントだけに置き、control-plane の controller が
+# クラスタ全体の talos.dev/v1alpha1 ServiceAccount の証明書を発行する（docs/updates.md）。
+apiVersion: v1alpha1
+kind: KubeTalosAPIAccessConfig
+allowedRoles:
+  - os:admin
+allowedKubernetesNamespaces:
+  - system-upgrade

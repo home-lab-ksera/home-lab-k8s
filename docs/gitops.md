@@ -1,7 +1,7 @@
 # GitOps
 
 クラスタ内のリソースは、このリポジトリの `main` を ArgoCD が同期して作ります。
-[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 76 個の child Application を作り、各 Application が実際のリソースを管理します。
+[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 77 個の child Application を作り、各 Application が実際のリソースを管理します。
 
 ## マニフェストの配置
 
@@ -109,6 +109,7 @@ wave は root が Application を作る順番です。別の Application の中�
 | 11 | observability | platform | `platform/observability` | observability |
 | 11 | sandbox-config | platform | `platform/shared-config/sandbox` | sandbox |
 | 11 | tailscale-connector | infrastructure | `infrastructure/networking/tailscale-operator` | tailscale |
+| 11 | tuppr | infrastructure | Helm（OCI）`tuppr`（Talos と Kubernetes の更新 controller） | system-upgrade |
 | 12 | api-hub、blog、cooklog、dashboard、hitomi、hitomi-pdf、home-camera、market-collector、nature-remo、portfolio、rsshub | apps | `apps/<app>` | sandbox |
 | 12 | trivy-operator | infrastructure | Helm `trivy-operator`（sandbox のイメージの定期スキャン） | trivy-system |
 | 12 | vpa-config | platform | `platform/vpa`（sandbox の Rollout の requests 推奨値を出す VPA） | sandbox |
