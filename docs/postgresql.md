@@ -187,6 +187,8 @@ CNPG のバックアップから復元します。失うのは選んだ時刻以
    ```
 
 3. 同じ名前 `postgresql-cnpg` で、`bootstrap.recovery` の Cluster を作る。特定の時刻に戻すときは `recoveryTarget.targetTime` を指定する。
+   復元の間は `spec.plugins`（barman-cloud の WAL アーカイバ）を外す。付けたままだと、宛先が空でないため `barman-cloud-check-wal-archive` が失敗する。
+   復元後に Git の定義を同期して戻す。
 
    ```yaml
    apiVersion: postgresql.cnpg.io/v1
