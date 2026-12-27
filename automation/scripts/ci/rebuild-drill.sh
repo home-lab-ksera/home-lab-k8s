@@ -142,13 +142,13 @@ POD
     kubectl -n default create secret generic drill-encryption-check --from-literal=k=v >/dev/null
     snapshot="$DIAG_DIR/etcd-snapshot.db"
     rm -f "$snapshot"
-    talosctl --nodes "$CONTROL_PLANE" etcd snapshot "$snapshot" >/dev/null
+    talosctl --talosconfig "$TALOSCONFIG" --endpoints "$CONTROL_PLANE" --nodes "$CONTROL_PLANE" etcd snapshot "$snapshot" >/dev/null
     grep -a -q 'k8s:enc:secretbox:v1:' "$snapshot" \
       || { echo '::error::Secret が保存時に暗号化されていません（automation/infrastructure/talos/patches/common.yaml）'; exit 1; }
     rm -f "$snapshot"
     audit_ok=0
     for _ in $(seq 1 12); do
-      if talosctl --nodes "$CONTROL_PLANE" read /var/log/audit/kube/kube-apiserver.log 2>/dev/null | grep -q drill-encryption-check; then
+      if talosctl --talosconfig "$TALOSCONFIG" --endpoints "$CONTROL_PLANE" --nodes "$CONTROL_PLANE" read /var/log/audit/kube/kube-apiserver.log 2>/dev/null | grep -q drill-encryption-check; then
         audit_ok=1
         break
       fi

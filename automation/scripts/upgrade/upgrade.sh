@@ -61,18 +61,18 @@ log_status "=== 更新: Talos ${current_talos:-?} -> ${target_talos} / Kubernete
 log_status "etcd の snapshot を取得中..."
 snapshot_dir="${XDG_STATE_HOME:-$HOME/.local/state}/k8s-auto-upgrade/etcd-snapshots"
 mkdir -p "$snapshot_dir"
-talosctl_cp --nodes "$control_plane" etcd snapshot "$snapshot_dir/etcd-snapshot-$(date +%Y%m%d-%H%M%S).db"
+talosctl_cp etcd snapshot "$snapshot_dir/etcd-snapshot-$(date +%Y%m%d-%H%M%S).db"
 # 古い snapshot は最新 3 つだけ残す。
 ls -1t "$snapshot_dir"/etcd-snapshot-*.db 2>/dev/null | tail -n +4 | xargs -r rm -f
 
 if [[ "$current_talos" != "$target_talos" ]]; then
   log_status "Talos を更新中: control-plane (${control_plane})"
-  talosctl_cp --nodes "$control_plane" upgrade --talos-version "$target_talos" --wait --timeout 30m
+  talosctl_cp upgrade --talos-version "$target_talos" --wait --timeout 30m
   wait_for_api
   while read -r node ip; do
     [[ -n "$node" && "$ip" != "$control_plane" ]] || continue
     log_status "Talos を更新中: ${node} (${ip})"
-    talosctl_cp --nodes "$ip" upgrade --talos-version "$target_talos" --wait --timeout 30m
+    talosctl_node "$ip" upgrade --talos-version "$target_talos" --wait --timeout 30m
   done <<<"$nodes"
   wait_for_api
   wait_for_nodes_ready
@@ -81,7 +81,7 @@ fi
 server_version="$(cp_kubectl get --raw /version | sed -n 's/.*"gitVersion": *"\([^"]*\)".*/\1/p')"
 if [[ "$server_version" != "$target_k8s" ]]; then
   log_status "Kubernetes を更新中: ${server_version} -> ${target_k8s}"
-  talosctl_cp --nodes "$control_plane" upgrade-k8s --to "$target_k8s"
+  talosctl_cp upgrade-k8s --to "$target_k8s"
   wait_for_api
 fi
 

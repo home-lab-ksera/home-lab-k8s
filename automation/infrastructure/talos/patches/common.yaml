@@ -4,10 +4,6 @@ apiVersion: v1alpha1
 kind: KubeFlannelCNIConfig
 $patch: delete
 ---
-apiVersion: v1alpha1
-kind: KubeProxyConfig
-enabled: false
----
 # kubelet の serving 証明書は kubelet-csr-approver が承認する（docs/nodes.md）。
 # 古い image を早めに回収する（既定の 85% だと KubernetesNodeDiskSpaceLow が先に鳴る）。
 apiVersion: v1alpha1

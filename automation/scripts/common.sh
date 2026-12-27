@@ -61,14 +61,23 @@ cp_kubectl() {
   kubectl "$@"
 }
 
-# control-plane 向けの talosctl（talosconfig を指定して実行する）。
+# control-plane 向けの talosctl（talosconfig と接続先を指定して実行する）。
 talosctl_cp() {
-  talosctl --talosconfig "$(talosconfig_path)" "$@"
+  local ip
+  ip="$(control_plane_ip)"
+  talosctl --talosconfig "$(talosconfig_path)" --endpoints "$ip" --nodes "$ip" "$@"
+}
+
+# ノード（IP）向けの talosctl。talosctl は接続先（--endpoints）と対象（--nodes）の両方が要る。
+talosctl_node() {
+  local ip="$1"
+  shift
+  talosctl --talosconfig "$(talosconfig_path)" --endpoints "$ip" --nodes "$ip" "$@"
 }
 
 # ノード（IP）の Talos の版（例: v1.15.0）。取れなければ空で返す。
 talos_node_version() {
-  talosctl --talosconfig "$(talosconfig_path)" --nodes "$1" version --short 2>/dev/null \
+  talosctl_node "$1" version --short 2>/dev/null \
     | awk '/^Server:/ { server = 1 } server && $1 == "Tag:" { print $2; exit }'
 }
 

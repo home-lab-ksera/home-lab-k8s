@@ -20,7 +20,7 @@ mkdir -p "$(dirname "$kubeconfig")"
 if [[ -f "$kubeconfig" ]]; then
   cp "$kubeconfig" "${kubeconfig}.bak-$(date +%Y%m%d_%H%M%S)"
 fi
-talosctl --talosconfig "$(talosconfig_path)" --nodes "$(control_plane_ip)" \
+talosctl --talosconfig "$(talosconfig_path)" --endpoints "$(control_plane_ip)" --nodes "$(control_plane_ip)" \
   kubeconfig "$kubeconfig" --force --merge=false
 chmod 600 "$kubeconfig"
 

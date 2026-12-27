@@ -25,7 +25,7 @@ node_ips=("$control_plane" "${worker_ips[@]}")
 wait_for_talos() {
   local ip="$1" deadline=$((SECONDS + 600))
   log_status "Talos API の応答待ち: ${ip}"
-  until "$TALOSCTL" --nodes "$ip" version --short >/dev/null 2>&1; do
+  until "$TALOSCTL" --talosconfig "$TALOS_DIR/talosconfig" --endpoints "$ip" --nodes "$ip" version --short >/dev/null 2>&1; do
     if (( SECONDS >= deadline )); then
       log_error "Talos API が 10 分たっても応答しません: ${ip}"
       return 1
@@ -34,6 +34,7 @@ wait_for_talos() {
   done
 }
 
+"$TALOSCTL" --talosconfig "$TALOS_DIR/talosconfig" config endpoint "$control_plane" >/dev/null
 mkdir -p "$(dirname "$TALOSCONFIG_TARGET")"
 install -m 0600 "$TALOS_DIR/talosconfig" "$TALOSCONFIG_TARGET"
 
@@ -42,7 +43,7 @@ for ip in "${node_ips[@]}"; do
 done
 
 log_status "etcd を bootstrap 中: ${control_plane}"
-if ! bootstrap_output="$("$TALOSCTL" --nodes "$control_plane" bootstrap 2>&1)"; then
+if ! bootstrap_output="$("$TALOSCTL" --talosconfig "$TALOSCONFIG_TARGET" --endpoints "$control_plane" --nodes "$control_plane" bootstrap 2>&1)"; then
   if grep -qi 'already' <<<"$bootstrap_output"; then
     log_warning "すでに bootstrap 済みです"
   else
@@ -58,7 +59,7 @@ if [[ -f "$KUBECONFIG_TARGET" ]]; then
 fi
 log_status "Kubernetes API と kubeconfig の準備待ち"
 deadline=$((SECONDS + 600))
-until "$TALOSCTL" --nodes "$control_plane" kubeconfig "$KUBECONFIG_TARGET" --force --merge=false >/dev/null 2>&1 \
+until "$TALOSCTL" --talosconfig "$TALOSCONFIG_TARGET" --endpoints "$control_plane" --nodes "$control_plane" kubeconfig "$KUBECONFIG_TARGET" --force --merge=false >/dev/null 2>&1 \
   && kubectl get --raw /readyz >/dev/null 2>&1; do
   if (( SECONDS >= deadline )); then
     log_error "Kubernetes API が 10 分たっても応答しません"

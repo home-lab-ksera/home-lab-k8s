@@ -1,4 +1,9 @@
 # control-plane の Talos machine config パッチ。
+# kube-proxy は control-plane のドキュメントにしか置けない（v1.15）のでここで無効にする。
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+enabled: false
+---
 apiVersion: v1alpha1
 kind: HostnameConfig
 hostname: k8s-control-plane
