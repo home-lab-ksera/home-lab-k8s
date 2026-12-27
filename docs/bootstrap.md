@@ -111,11 +111,12 @@ Harbor のデータを引き継がない場合、アプリは「CI の再実行 
 2. マニフェストを Talos 向けに変えた PR をマージする。マージ直後から、古いクラスタには Talos 向けの設定（local-path の `/var/lib/local-path-provisioner`、`alloy-node` の hostNetwork など）が同期され始めるため、続けて切り替えます。
 3. ホストで `sudo -v` してから `make phase2` を実行する。既存の VM を消し、Talos の VM を作り、etcd を bootstrap して Cilium を入れる。`~/.talos/config` と `~/.kube/config` が更新される。
 4. `make bootstrap` で ArgoCD と root Application を入れる（`PULUMI_ACCESS_TOKEN` が要る）。
-5. 空の PostgreSQL に dump を復元し（[復元](postgresql.md#復元)）、NFS の PV ディレクトリを古い名前から新しい名前へ移す（[ストレージ](storage.md#nfs-のディレクトリ)）。
+5. PostgreSQL を [バックアップから復元し](postgresql.md#復元)（手順 3 の recovery Cluster を使う）、NFS の PV ディレクトリを古い名前から新しい名前へ移す（[ストレージ](storage.md#nfs-のディレクトリ)）。
+   手で置いていた Secret（`sandbox/home-camera` の `RTSP_URL`）は作り直す。
 6. `make phase5` と [日々の確認](operations.md#日々の確認) で、URL、Harbor の pull、DB を使うアプリを確かめる。
 
-- 古い VM の local-path（PostgreSQL と Alloy のデータ）は消えます。PostgreSQL は dump から戻し、Alloy の送信待ちは失っても構いません。
-- ホストの自動化（`k8s-auto-upgrade` など）は main 追従なので、マージ後の次の timer から Talos と Kubernetes を更新する版になります。`talosctl` は phase1 か `clean-and-deploy.sh` が入れます。
+- 古い VM の local-path（PostgreSQL と Alloy のデータ）は消えます。PostgreSQL はバックアップから戻し、Alloy の送信待ちは失っても構いません。
+- ホストの自動化（`k8s-auto-upgrade` など）は main 追従なので、マージ後の次の timer から Talos と Kubernetes を更新する版になります。`talosctl` は phase1 が `/usr/local/bin` に入れます（phase1 をやり直していないときは `automation/infrastructure/.talos/bin/talosctl` を `/usr/local/bin` に置いてください）。
 - もとに戻すときは、古いクラスタの VM はもうありません。同じ手順で作り直します。
 
 ## 再構築訓練
