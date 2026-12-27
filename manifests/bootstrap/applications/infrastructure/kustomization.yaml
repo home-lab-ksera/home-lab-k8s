@@ -24,3 +24,4 @@ resources:
   - policy-controller-config.yaml
   - tailscale-operator.yaml
   - tailscale-connector.yaml
+  - tuppr.yaml

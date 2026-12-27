@@ -55,6 +55,7 @@ spec:
     - https://sigstore.github.io/helm-charts
     - https://kubernetes.github.io/autoscaler
     - https://aquasecurity.github.io/helm-charts/
+    - oci://ghcr.io/home-operations/charts/tuppr
   destinations:
     - server: https://kubernetes.default.svc
       namespace: cert-manager
@@ -88,6 +89,8 @@ spec:
       namespace: tetragon
     - server: https://kubernetes.default.svc
       namespace: trivy-system
+    - server: https://kubernetes.default.svc
+      namespace: system-upgrade
   # 基盤の chart が作る cluster-scoped のリソースだけを許す（*/* にしない）。
   clusterResourceWhitelist:
     - group: ""

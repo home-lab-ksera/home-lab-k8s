@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tuppr
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    # Talos と Kubernetes の更新 controller（CR は platform/tuppr。docs/updates.md）。
+    argocd.argoproj.io/sync-wave: "11"
+spec:
+  project: infrastructure
+  source:
+    repoURL: oci://ghcr.io/home-operations/charts/tuppr
+    targetRevision: 0.5.16
+    chart: tuppr
+    helm:
+      values: |
+        replicaCount: 1
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+        rbac:
+          # healthChecks は ArgoCD の Application だけを読む（既定は全リソース、Secret も読める）。
+          healthCheckRules:
+            - apiGroups: ["argoproj.io"]
+              resources: ["applications"]
+              verbs: ["get", "list", "watch"]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: system-upgrade
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

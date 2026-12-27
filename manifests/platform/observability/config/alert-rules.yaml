@@ -640,3 +640,44 @@ groups:
           severity: warning
         annotations:
           summary: "Node {{ $labels.node }} の {{ $labels.resource }} requests が allocatable の {{ $value | humanizePercentage }} です。新しい Pod が入らなくなる前に見直してください"
+  # Talos と Kubernetes の更新 controller（Tuppr）。失敗は即時、詰まりは warning。
+  - name: home-lab-upgrades
+    interval: 1m
+    rules:
+      # 失敗した更新は手で原因を直して reset するまで再試行しない（docs/updates.md）。
+      - alert: TalosUpgradeFailed
+        expr: tuppr_talos_upgrade_phase{phase="Failed"} == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Talos の更新 {{ $labels.name }} が失敗しました（Failed）。Tuppr のログとノードの状態を確認してください"
+      - alert: TalosUpgradeNodeFailed
+        expr: tuppr_talos_upgrade_nodes_failed > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Talos の更新 {{ $labels.name }} で {{ $value }} 台のノードが失敗しました。Tuppr のログとノードの状態を確認してください"
+      - alert: KubernetesUpgradeFailed
+        expr: tuppr_kubernetes_upgrade_phase{phase="Failed"} == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kubernetes の更新 {{ $labels.name }} が失敗しました（Failed）。Tuppr のログを確認してください"
+      # 通常の更新は数分で終わる。メンテナンス時間内でも 1 時間（Kubernetes は 45 分）は詰まり。
+      - alert: TalosUpgradeStuck
+        expr: tuppr_talos_upgrade_phase{phase=~"Upgrading|Rebooting|Draining|HealthChecking"} == 1
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Talos の更新 {{ $labels.name }} が {{ $labels.phase }} のまま 1 時間進みません。Tuppr の Job とノードを確認してください"
+      - alert: KubernetesUpgradeStuck
+        expr: tuppr_kubernetes_upgrade_phase{phase=~"Upgrading|HealthChecking"} == 1
+        for: 45m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Kubernetes の更新 {{ $labels.name }} が {{ $labels.phase }} のまま 45 分進みません。Tuppr の Job を確認してください"

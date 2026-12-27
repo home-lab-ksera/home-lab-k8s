@@ -11,6 +11,12 @@ from pathlib import Path
 
 import yaml
 
+class Loader(yaml.SafeLoader):
+    """Tuppr の CRD は enum に `default: =` を素で書くため、YAML 1.1 の value タグを文字列として読む。"""
+
+
+Loader.add_constructor("tag:yaml.org,2002:value", lambda loader, node: loader.construct_scalar(node))
+
 root, output = map(Path, sys.argv[1:])
 output.mkdir(parents=True, exist_ok=True)
 
@@ -71,7 +77,7 @@ for path, source in chart_sources():
         input=values, check=True, capture_output=True, text=True,
     ).stdout
     count = 0
-    for doc in yaml.safe_load_all(rendered):
+    for doc in yaml.load_all(rendered, Loader=Loader):
         if not doc or doc.get("kind") != "CustomResourceDefinition":
             continue
         kind = doc["spec"]["names"]["kind"].lower()

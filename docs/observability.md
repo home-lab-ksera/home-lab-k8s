@@ -197,6 +197,7 @@ Notifications のトピック `always-free-notifications` に送ります。通�
 | データ | `PostgreSQLBackupStale`、`PostgreSQLRestoreDrillStale` | CNPG のバックアップが 26 時間、復元訓練が 8 日成功していない |
 | | `CooklogBackupStale`、`CooklogRestoreDrillStale` | レシピの OCI バックアップ・復元訓練が 33 / 35 日成功していない |
 | | `RustFSScannerStalled`、`RustFSScannerMonitorMissing` | [scanner](storage.md#scanner) |
+| 更新 | `TalosUpgradeFailed`、`TalosUpgradeNodeFailed`、`KubernetesUpgradeFailed`（critical）、`TalosUpgradeStuck`、`KubernetesUpgradeStuck`（warning） | Tuppr の更新の失敗・詰まり。[更新](updates.md#talos-と-kubernetes) |
 | 監視自体 | `KubeStateMetricsUnavailable`、`KubeletVolumeScrapeUnavailable` | 収集の失敗 |
 | 資源 | `ContainerMemoryNearLimit`、`ContainerOOMKilled`、`NodeRequestsHigh` | limit の 90% を 30 分、OOMKilled、requests が allocatable の 85% を 1 時間。[リソースを見直す](operations.md#リソースを見直す) |
 | アプリ | `ApplicationQueue*`、`Camera*` | 下記 |

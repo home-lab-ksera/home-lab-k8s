@@ -57,6 +57,7 @@ Internet に公開している経路はありません。利用者は LAN また
 | 監視 | 送り手だけ（vmagent、Alloy、kube-state-metrics、metrics-server）。保存・通知・画面（VictoriaMetrics、vmalert、Alertmanager、Loki、Grafana）は OCI（[監視](observability.md)） |
 | セキュリティ | policy-controller（イメージ署名）、Tetragon（eBPF の実行監視）、Trivy Operator（sandbox のイメージの定期スキャン）、kube-bench（週次の CIS ベンチマーク）、node-problem-detector（ノードの問題） |
 | ノード | Talos Linux（不変の OS。machine config で設定し、`talosctl` で操作する）、kubelet-csr-approver |
+| 更新 | Tuppr（Talos と Kubernetes の更新を CR で宣言し、ノードを 1 台ずつ drain・再起動する） |
 | 補助 | Reloader（Secret / ConfigMap の変更で Pod を再起動）、descheduler（drain で偏った Pod を戻す）、trust-manager（CA バンドルの配布）、VPA recommender（requests の推奨値）、Argo Rollouts（段階リリース） |
 
 アプリは api-hub、blog、cooklog、dashboard、hitomi、hitomi-pdf、home-camera、market-collector、nature-remo、portfolio、rsshub の 11 個で、
@@ -72,6 +73,7 @@ Internet に公開している経路はありません。利用者は LAN また
 | `nfs-storage` / `local-path-storage` | ストレージ provisioner | baseline（local-path は定義なし） |
 | `harbor` / `rustfs` / `database` / `observability` / `trivy-system` / `argo-rollouts` | 基盤サービス、イメージの定期スキャン、段階リリースの controller | baseline |
 | `cnpg-system` | CloudNativePG の operator と Barman Cloud Plugin（PostgreSQL の管理） | baseline |
+| `system-upgrade` | Tuppr（Talos と Kubernetes の更新 controller） | baseline |
 | `sandbox` | 全アプリ | restricted |
 
 定義は [namespaces.yaml](../manifests/core/namespaces.yaml) です。

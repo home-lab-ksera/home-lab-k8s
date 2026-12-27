@@ -1,0 +1,80 @@
+rule_files:
+  - ../../../manifests/platform/observability/config/alert-rules.yaml
+evaluation_interval: 1m
+tests:
+  - name: Tuppr の Talos 更新が失敗
+    interval: 1m
+    input_series:
+      - series: tuppr_talos_upgrade_phase{name="cluster",phase="Failed",node_name=""}
+        values: 0+0x10 1+0x10
+      - series: tuppr_talos_upgrade_nodes_failed{name="cluster"}
+        values: 0+0x10 1+0x10
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: TalosUpgradeFailed
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: TalosUpgradeFailed
+        exp_alerts:
+          - exp_labels:
+              name: cluster
+              phase: Failed
+              severity: critical
+            exp_annotations:
+              summary: "Talos の更新 cluster が失敗しました（Failed）。Tuppr のログとノードの状態を確認してください"
+      - eval_time: 12m
+        alertname: TalosUpgradeNodeFailed
+        exp_alerts:
+          - exp_labels:
+              name: cluster
+              severity: critical
+            exp_annotations:
+              summary: "Talos の更新 cluster で 1 台のノードが失敗しました。Tuppr のログとノードの状態を確認してください"
+  - name: Tuppr の Kubernetes 更新が失敗
+    interval: 1m
+    input_series:
+      - series: tuppr_kubernetes_upgrade_phase{name="kubernetes",phase="Failed"}
+        values: 0+0x10 1+0x10
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: KubernetesUpgradeFailed
+        exp_alerts:
+          - exp_labels:
+              name: kubernetes
+              phase: Failed
+              severity: critical
+            exp_annotations:
+              summary: "Kubernetes の更新 kubernetes が失敗しました（Failed）。Tuppr のログを確認してください"
+  - name: Tuppr の更新が詰まったまま
+    interval: 1m
+    input_series:
+      - series: tuppr_talos_upgrade_phase{name="cluster",phase="Upgrading",node_name="k8s-worker2"}
+        values: 1+0x70
+      - series: tuppr_kubernetes_upgrade_phase{name="kubernetes",phase="Upgrading"}
+        values: 1+0x70
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: TalosUpgradeStuck
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: KubernetesUpgradeStuck
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: TalosUpgradeStuck
+        exp_alerts:
+          - exp_labels:
+              name: cluster
+              phase: Upgrading
+              node_name: k8s-worker2
+              severity: warning
+            exp_annotations:
+              summary: "Talos の更新 cluster が Upgrading のまま 1 時間進みません。Tuppr の Job とノードを確認してください"
+      - eval_time: 70m
+        alertname: KubernetesUpgradeStuck
+        exp_alerts:
+          - exp_labels:
+              name: kubernetes
+              phase: Upgrading
+              severity: warning
+            exp_annotations:
+              summary: "Kubernetes の更新 kubernetes が Upgrading のまま 45 分進みません。Tuppr の Job を確認してください"
