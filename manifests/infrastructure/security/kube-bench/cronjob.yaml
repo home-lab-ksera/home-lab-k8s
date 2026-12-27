@@ -37,6 +37,7 @@ spec:
               imagePullPolicy: IfNotPresent
               command:
                 - kube-bench
+                - run
                 - --exit-code
                 - "1"
                 - --benchmark
