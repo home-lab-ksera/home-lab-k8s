@@ -63,8 +63,14 @@ if [[ -z "$talosctl_bin" ]] || ! "$talosctl_bin" version --client --short 2>/dev
     talosctl_bin="$TALOS_DIR/bin/talosctl"
 fi
 
+log_status "Terraform を初期化中..."
+terraform init
+
+# ノード名は worker ごとに machine config の HostnameConfig へ入れる（meta-data の hostname は既定の自動名に負けることがある）。
+worker_names="$(echo 'jsonencode(keys(var.workers))' | terraform console | jq -r 'fromjson | .[]')"
+
 log_status "Talos machine config を生成中（${talos_version} / Kubernetes ${kubernetes_version}）..."
-rm -f "$TALOS_DIR"/controlplane*.yaml "$TALOS_DIR"/worker*.yaml "$TALOS_DIR/talosconfig"
+rm -f "$TALOS_DIR"/controlplane*.yaml "$TALOS_DIR"/worker*.yaml "$TALOS_DIR"/hostname-*.yaml "$TALOS_DIR/talosconfig"
 "$talosctl_bin" gen config homelab "https://$(control_plane_ip):6443" \
     --kubernetes-version "${kubernetes_version#v}" \
     --talos-version "$talos_version" \
@@ -75,9 +81,19 @@ rm -f "$TALOS_DIR"/controlplane*.yaml "$TALOS_DIR"/worker*.yaml "$TALOS_DIR/talo
     --output-types controlplane,worker,talosconfig \
     -o "$TALOS_DIR"
 mv "$TALOS_DIR/controlplane.yaml" "$TALOS_DIR/controlplane-k8s-control-plane.yaml"
+while IFS= read -r worker_name; do
+    [[ -n "$worker_name" ]] || continue
+    cat >"$TALOS_DIR/hostname-${worker_name}.yaml" <<EOF
+apiVersion: v1alpha1
+kind: HostnameConfig
+hostname: ${worker_name}
+auto: off
+EOF
+    "$talosctl_bin" machineconfig patch "$TALOS_DIR/worker.yaml" \
+        --patch @"$TALOS_DIR/hostname-${worker_name}.yaml" -o "$TALOS_DIR/worker-${worker_name}.yaml"
+done <<<"$worker_names"
 
 log_status "=== Terraform で Talos の VM を構築 ==="
-terraform init
 terraform plan -out=tfplan
 terraform apply tfplan
 

@@ -89,7 +89,7 @@ resource "libvirt_cloudinit_disk" "worker_init" {
   for_each       = var.workers
   name           = "${each.key}-init-${random_id.cluster.hex}.iso"
   pool           = "default"
-  user_data      = file("${path.module}/.talos/worker.yaml")
+  user_data      = file("${path.module}/.talos/worker-${each.key}.yaml")
   meta_data      = "local-hostname: ${each.key}\ninstance-id: ${each.key}-${random_id.cluster.hex}\n"
   network_config = templatefile("${path.module}/cloud-init/network-config.yaml", {
     ip_address  = each.value.ip
