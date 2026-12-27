@@ -273,7 +273,7 @@
       <h2>更新と再起動（自動）</h2>
       <ul>
         <li>依存・chart・Kubernetes・k3s は Renovate。major 以外は自動マージ</li>
-        <li>自宅: Kubernetes は日曜の昼に適用、ホストの再起動は日曜 13:30</li>
+        <li>自宅: Talos と Kubernetes は Tuppr が日曜の昼に適用、ホストの再起動は日曜 13:30</li>
         <li>OCI: k3s は system-upgrade-controller、OS は kured（日曜 04:00〜06:00）</li>
         <li>自作アプリは Actions が build し、Image Updater が配る。private の arm64 は OCI の runner（同時に 1 つ）で組む</li>
       </ul>

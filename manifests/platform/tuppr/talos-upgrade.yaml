@@ -1,0 +1,21 @@
+# Talos の目標版。Renovate が版を上げる PR を作り、マージすると Tuppr が
+# 日曜 09:15〜12:15 のメンテナンス時間にノードを 1 台ずつ更新する（docs/updates.md）。
+# 版の正本はこのファイル（machine config の生成もここから読む）。
+apiVersion: tuppr.home-operations.com/v1alpha1
+kind: TalosUpgrade
+metadata:
+  name: cluster
+spec:
+  talos:
+    version: v1.15.0
+  maintenance:
+    windows:
+      - start: "15 9 * * 0"
+        duration: "3h"
+        timezone: "Asia/Tokyo"
+  healthChecks:
+    - apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      namespace: argocd
+      expr: status.health.status == "Healthy" && status.sync.status == "Synced"
+      description: all ArgoCD Applications Synced and Healthy

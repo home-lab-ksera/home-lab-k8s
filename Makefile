@@ -2,8 +2,8 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help all phase1 vm phase2 k8s bootstrap phase5 verify validate validate-local recover kubelet-certificates
-.PHONY: upgrade-safe auto-upgrade-plan auto-upgrade-install add-runner
+.PHONY: help all phase1 vm phase2 k8s bootstrap phase5 verify validate validate-local kubelet-certificates
+.PHONY: host-auto-install add-runner
 
 help:
 	@echo "home-lab-k8s task runner"
@@ -17,9 +17,7 @@ help:
 	@echo "  make kubelet-certificates - 全ノードの kubelet serving 証明書を検証"
 	@echo ""
 	@echo "保守:"
-	@echo "  make recover              - ホスト再起動後の k8s 復旧"
-	@echo "  make upgrade-safe         - 健全性ゲート付きで Talos と Kubernetes を目標の版へ更新"
-	@echo "  make auto-upgrade-plan    - 自動更新が次に何をするか表示"
+	@echo "  make host-auto-install    - ホストの再起動タイマーを設置する"
 	@echo ""
 	@echo "検証:"
 	@echo "  make validate             - Docker 内の mise toolchain で CI 相当の検証"
@@ -28,7 +26,7 @@ help:
 	@echo "アプリ:"
 	@echo "  make add-runner REPO=<name> - Tailscale OIDC workflow 生成（private は Secrets 登録）"
 
-all phase1 vm phase2 k8s bootstrap phase5 verify upgrade-safe:
+all phase1 vm phase2 k8s bootstrap phase5 verify:
 	@./automation/scripts/run.sh $@
 
 kubelet-certificates:
@@ -41,13 +39,7 @@ validate:
 validate-local:
 	@automation/scripts/ci/validate.sh
 
-recover:
-	@./automation/scripts/recover-after-reboot.sh
-
-auto-upgrade-plan:
-	@./automation/scripts/upgrade/auto-upgrade.sh --dry-run
-
-auto-upgrade-install:
+host-auto-install:
 	@./automation/host-setup/install-host-auto.sh
 
 add-runner:

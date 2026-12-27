@@ -2,7 +2,7 @@
 # クラスタの健全性を確かめる: 全ノードが Ready、異常な Pod がない、ArgoCD の Application が全部 Synced/Healthy。
 # annotation health-gate: allow-progressing の Application は Progressing も通す（終わらない Job など）。
 # 失敗して終わった Job の Pod（phase Failed）は数えない。失敗は KubernetesCronJobFailed のアラートが知らせる。
-# make verify、upgrade-safe の前後に使う。問題があれば一覧を出して 1 で終わる。
+# make verify で使う。問題があれば一覧を出して 1 で終わる。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -193,7 +193,7 @@ Notifications のトピック `always-free-notifications` に送ります。通�
 | | `OutsideProbeFailed`、`OutsideProbeMissing` | 外から（OCI）の失敗が 5 分、結果の欠損が 15 分 |
 | ホスト | `HostMetricsUnavailable`、`HostMemoryLow`、`HostSwapThrashing`、`HostCPUPressure`、`HostDiskSpaceLow` | [容量の考え方](nodes.md#容量の考え方) |
 | | `HostStorageUnavailable`、`HostStorageReadOnly`（critical）、`HostStorageSpaceLow` | NFS の実体の HDD。[HDD](nodes.md#hdd)、[戻し方](troubleshooting.md#hdd-が外れた) |
-| | `HostRebootRequired`、`HostSecurityUpdatesPending` | 7 日続く（再起動は[自動](operations.md#ホストの自動再起動)なので、見送りが続いたときだけ鳴る） |
+| | `HostRebootRequired`、`HostSecurityUpdatesPending` | 7 日続く（再起動は[日曜に自動](operations.md#ホストの再起動)なので、タイマーや条件の異常のときだけ鳴る） |
 | データ | `PostgreSQLBackupStale`、`PostgreSQLRestoreDrillStale` | CNPG のバックアップが 26 時間、復元訓練が 8 日成功していない |
 | | `CooklogBackupStale`、`CooklogRestoreDrillStale` | レシピの OCI バックアップ・復元訓練が 33 / 35 日成功していない |
 | | `RustFSScannerStalled`、`RustFSScannerMonitorMissing` | [scanner](storage.md#scanner) |

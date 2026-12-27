@@ -51,8 +51,8 @@ if ! sudo -n virsh net-list | grep -q "default.*active"; then
     sudo -n virsh net-autostart default
 fi
 
-talos_version="$(tr -d '[:space:]' < "$ROOT_DIR/talos-version.txt")"
-kubernetes_version="$(tr -d '[:space:]' < "$ROOT_DIR/kubernetes-version.txt")"
+talos_version="$(read_talos_version)"
+kubernetes_version="$(read_kubernetes_version)"
 talosctl_bin="$(command -v talosctl || true)"
 if [[ -z "$talosctl_bin" ]] || ! "$talosctl_bin" version --client --short 2>/dev/null | grep -q "$talos_version"; then
     log_status "talosctl ${talos_version} を取得中..."

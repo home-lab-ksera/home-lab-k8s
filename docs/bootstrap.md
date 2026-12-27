@@ -3,7 +3,7 @@
 入口は [Makefile](../Makefile)、実行順は [run.sh](../automation/scripts/run.sh) が正本です。
 
 > **`make phase2` と、それを含む `make all` は、既存の VM と Terraform の状態を削除して作り直します。**
-> 通常の更新や、再起動後の復旧には使いません（復旧は [日常運用](operations.md#ホストを再起動したあと)）。
+> 通常の更新や再起動後の確認には使いません（再起動後は [日常運用](operations.md#ホストを再起動したあと)）。
 
 ## フェーズ
 
@@ -39,13 +39,13 @@ ESC に入れるキーは [Secret 管理](secrets.md#一覧) を参照してく�
 cp automation/settings.toml.example automation/settings.toml
 ```
 
-`settings.toml`（Git 管理外）が効くのは、control-plane の IP、Pulumi の token、自動更新の通知先などスクリプトの動作だけです。
+`settings.toml`（Git 管理外）が効くのは、control-plane の IP、Pulumi の token などスクリプトの動作だけです。
 クラスタの構成はこのファイルからは生成されません。次の値はそれぞれのファイルに固定されています。
 
 - VM の名前・IP・サイズ: [variables.tf](../automation/infrastructure/variables.tf)。既定を変えるときだけ `terraform.tfvars` を書きます（[例](../automation/infrastructure/terraform.tfvars.example)）。
 - Git の URL、ドメイン、NFS の場所、ESC の環境名: 各マニフェスト。
 
-Talos と Kubernetes の版は [talos-version.txt](../talos-version.txt) と [kubernetes-version.txt](../kubernetes-version.txt)（稼働中の版）から読みます。
+Talos と Kubernetes の版は [talos-upgrade.yaml](../manifests/platform/tuppr/talos-upgrade.yaml) と [kubernetes-upgrade.yaml](../manifests/platform/tuppr/kubernetes-upgrade.yaml)（Tuppr の CR。稼働中の版）から読みます。
 `clean-and-deploy.sh` は `talosctl`（setup-host が入れる。なければ `.talos/bin` に取得）で machine config を生成し、`~/.talos/config` と `~/.kube/config` を更新します。
 
 ## 手順
@@ -116,7 +116,7 @@ Harbor のデータを引き継がない場合、アプリは「CI の再実行 
 6. `make phase5` と [日々の確認](operations.md#日々の確認) で、URL、Harbor の pull、DB を使うアプリを確かめる。
 
 - 古い VM の local-path（PostgreSQL と Alloy のデータ）は消えます。PostgreSQL はバックアップから戻し、Alloy の送信待ちは失っても構いません。
-- ホストの自動化（`k8s-auto-upgrade` など）は main 追従なので、マージ後の次の timer から Talos と Kubernetes を更新する版になります。`talosctl` は phase1 が `/usr/local/bin` に入れます（phase1 をやり直していないときは `automation/infrastructure/.talos/bin/talosctl` を `/usr/local/bin` に置いてください）。
+- Talos と Kubernetes の更新は Tuppr の CR になりました（controller は ArgoCD が入れます）。ホストの再起動は `make host-auto-install` で入れる `k8s-auto-reboot.timer` だけです。旧い `k8s-auto-upgrade` などの unit はインストール時に消えます。`talosctl` は phase1 が `/usr/local/bin` に入れます（phase1 をやり直していないときは `automation/infrastructure/.talos/bin/talosctl` を `/usr/local/bin` に置いてください）。
 - もとに戻すときは、古いクラスタの VM はもうありません。同じ手順で作り直します。
 
 ## 再構築訓練

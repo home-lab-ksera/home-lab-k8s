@@ -1,5 +1,5 @@
 # Phase 2 の変数を既定から変えるときだけ、terraform.tfvars にコピーして書く（既定は variables.tf）。
-# Talos と Kubernetes の版は repo 直下の talos-version.txt と kubernetes-version.txt で決まる。
+# Talos と Kubernetes の版は manifests/platform/tuppr/ の TalosUpgrade / KubernetesUpgrade の CR で決まる。
 
 # control_plane_memory = 5120
 # control_plane_vcpu   = 2

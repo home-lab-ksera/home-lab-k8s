@@ -1,0 +1,20 @@
+# Kubernetes の目標版。Talos の更新のあとに Tuppr が適用する（docs/updates.md）。
+# 版の正本はこのファイル（machine config の生成もここから読む）。
+apiVersion: tuppr.home-operations.com/v1alpha1
+kind: KubernetesUpgrade
+metadata:
+  name: kubernetes
+spec:
+  kubernetes:
+    version: v1.38.0
+  maintenance:
+    windows:
+      - start: "45 9 * * 0"
+        duration: "2h30m"
+        timezone: "Asia/Tokyo"
+  healthChecks:
+    - apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      namespace: argocd
+      expr: status.health.status == "Healthy" && status.sync.status == "Synced"
+      description: all ArgoCD Applications Synced and Healthy

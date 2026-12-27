@@ -17,8 +17,8 @@ on:
       - automation/infrastructure/**
       - automation/platform/**
       - automation/scripts/kubelet-serving-certificates.sh
-      - kubernetes-version.txt
-      - talos-version.txt
+      - manifests/platform/tuppr/talos-upgrade.yaml
+      - manifests/platform/tuppr/kubernetes-upgrade.yaml
 
 permissions:
   contents: read
