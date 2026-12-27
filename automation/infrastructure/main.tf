@@ -17,9 +17,9 @@ terraform {
 }
 
 locals {
-  # 作り直したときも稼働中と同じ版で立ち上げる（Renovate と k8s-auto-upgrade が同じファイルを使う）
-  talos_version      = trimspace(file("${path.module}/../../talos-version.txt"))
-  kubernetes_version = trimspace(file("${path.module}/../../kubernetes-version.txt"))
+  # 作り直したときも稼働中と同じ版で立ち上げる（Tuppr の CR が版の正本）
+  talos_version      = yamldecode(file("${path.module}/../../manifests/platform/tuppr/talos-upgrade.yaml")).spec.talos.version
+  kubernetes_version = yamldecode(file("${path.module}/../../manifests/platform/tuppr/kubernetes-upgrade.yaml")).spec.kubernetes.version
   # 公式の Image Factory の vanilla schematic（拡張なし）。installer と同じ ID を使う。
   talos_schematic_id = "376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba"
   talos_image_url    = "https://factory.talos.dev/image/${local.talos_schematic_id}/${local.talos_version}/nocloud-amd64.qcow2"

@@ -35,11 +35,11 @@ worker の drain や再起動が録画中に起きると、書きかけのファ
 | 時刻（JST） | 処理 |
 |---|---|
 | 日曜 09:00〜10:59 | Renovate が止まる更新（Talos、Kubernetes、PostgreSQL、Harbor、RustFS）の PR を作り、CI が通れば自動マージする（[更新](updates.md#自動マージ)） |
-| 日曜 09:15〜12:15 の毎時 | Talos と Kubernetes の自動更新（ノードの drain を含む。[更新](updates.md#自動更新ホスト)） |
-| 日曜 13:30・15:30・17:30 | ホストの自動再起動（見送ったときは同じ日の次の時刻に再判定。[下記](#ホストの自動再起動)） |
+| 日曜 09:15〜12:15（Kubernetes は 09:45〜） | Talos と Kubernetes の自動更新（Tuppr。ノードの drain を含む。[更新](updates.md#talos-と-kubernetes)） |
+| 日曜 13:30・15:30・17:30 | ホストの再起動（`reboot-required` のときだけ。[下記](#ホストの再起動)） |
 | 毎日 14:00 | descheduler が、drain で control-plane に寄った Pod を worker へ戻す（[下記](#pod-の偏りを戻す)） |
 
-Talos や Kubernetes の PR を手でマージしても、適用は次の日曜のこの時間です。急ぐときは `make upgrade-safe` を昼に手で実行します。
+Talos や Kubernetes の PR を手でマージしても、適用は次の日曜のこの時間です。急ぐときは PR で CR の `maintenance.windows` を外してマージします。
 
 ## 定期処理
 
@@ -82,7 +82,7 @@ kubectl -n <namespace> create job "<name>-manual-$(date +%s)" --from=cronjob/<cr
 | きっかけ | 作業 |
 |---|---|
 | `KubeletServingCSRPending`（自動承認の条件に合わなかったとき） | [CSR を確かめて承認する](nodes.md#kubelet-の-serving-証明書) |
-| `HostRebootRequired`（自動再起動が見送られ続けたとき） | Slack の `[k8s-auto-reboot]` の理由を見て、ホストを再起動する（下記） |
+| `HostRebootRequired`（7 日以上、再起動待ちのとき） | `systemctl list-timers k8s-auto-reboot.timer` と `journalctl -u k8s-auto-reboot` を確かめ、ホストを再起動する（下記） |
 | Renovate の major の PR（自動マージの対象外） | 確認してマージする（[更新](updates.md#自動マージ)） |
 | 朝のまとめに `ContainerMemoryNearLimit`、`ContainerOOMKilled`、`NodeRequestsHigh`、`*DiskFillingUp` | [容量の考え方](nodes.md#容量の考え方)、[リソースを見直す](#リソースを見直す) |
 | `KubernetesCronJobFailed` の `kube-bench` | レポートを Loki で見て、FAIL の項目を確かめる（[監視](observability.md#セキュリティの監視)） |
@@ -90,36 +90,32 @@ kubectl -n <namespace> create job "<name>-manual-$(date +%s)" --from=cronjob/<cr
 | Argo Rollout が Degraded / Progressing のまま | [Argo Rollouts](troubleshooting.md#argo-rollouts) を見て、Pod の状態と Rollout のイベントを確かめる |
 | Trivy のスキャン Job が失敗、`VulnerabilityReport` が更新されない | [Trivy Operator](troubleshooting.md#trivy-operator) を見る |
 
-## ホストの自動再起動
+## ホストの再起動
 
-unattended-upgrades がカーネルなどを入れて再起動が要るようになると、ホストの `k8s-auto-reboot.timer` が**日曜 13:30・15:30・17:30** に判定し、止めてよい状態なら再起動します。
-本体は [auto-reboot.sh](../automation/scripts/host/auto-reboot.sh) です。
+unattended-upgrades がカーネルなどを入れて `/var/run/reboot-required` を置くと、ホストの `k8s-auto-reboot.timer` が**日曜 13:30・15:30・17:30** に `k8s-auto-reboot.service` を起動します。
+unit は [automation/host-setup/systemd/](../automation/host-setup/systemd/) にあり、シェルスクリプトは使いません。
 
-- 再起動が要らなければ何もしません。
-- Kubernetes の自動更新が動いている、API に届かない、CronJob の Job が 1 時間待っても終わらない、のどれかなら見送り、同じ日の次の時刻に再判定します。
-  見送りの通知は、同じ再起動待ちの間は最初の 1 回だけ送ります。単独の Job（CronJob から作られていないもの）は待ちません。
-- 再起動の前と、起動後の確認の結果を Slack（`[k8s-auto-reboot]`）に送ります。起動後は `k8s-auto-reboot-check.service` が
-  `make recover` と同じ復旧を待ち、NFS の export、Node の Ready、全 Application の Healthy を確かめます。
-  この service は起動のたびに動きます。手動の再起動や電源断からの起動では、失敗したときだけ通知します。
+- `ConditionPathExists=/var/run/reboot-required` があるときだけ `/usr/bin/systemctl reboot` を実行します。再起動が要らなければスキップします。
+- 起動前後の Slack 通知と、起動後の復旧確認はしません。再起動後に戻らないものがあれば、既存のアラート（`KubernetesNodeNotReady`、`ArgoCDApplicationUnhealthy`、`Host*`、デッドマンスイッチ）が通知します。
+- CronJob の実行待ちや Kubernetes の更新中の判定はしません。13:30 は Tuppr のメンテナンス時間（09:15〜12:15）の後なので、通常は重なりません。
 - ホストは Wi-Fi だけなので、起動後にネットワークが戻らないとホストに入れません。そのときはデッドマンスイッチが知らせます。
 
 ```bash
 # ホストで
-journalctl -u k8s-auto-reboot -u k8s-auto-reboot-check -n 100 --no-pager
-sudo /opt/home-lab-k8s-auto/automation/scripts/host/auto-reboot.sh --dry-run    # 次に何をするか
 systemctl list-timers k8s-auto-reboot.timer
+journalctl -u k8s-auto-reboot -n 50 --no-pager
+sudo /usr/bin/systemctl start k8s-auto-reboot.service   # 今すぐ再起動（reboot-required があるときだけ）
 ```
 
-**設置**（1 回だけ。ホストで実行し、sudo のパスワードを聞かれます。自動更新の timer も一緒に入ります）:
+**設置**（ホストで実行し、sudo のパスワードを聞かれます。`make host-auto-install` でも同じです）:
 
 ```bash
+git clone https://github.com/home-lab-ksera/home-lab-k8s.git ~/home-lab-k8s-auto
 ~/home-lab-k8s-auto/automation/host-setup/install-host-auto.sh
 ```
 
-ホストの自動化は root 所有の clone `/opt/home-lab-k8s-auto` で動きます。main にマージすると、次の timer 実行時に
-[sync-host-auto.sh](../automation/host-setup/sync-host-auto.sh) が clone と unit を main に合わせるので、設置し直しは要りません。
-同期に失敗しても（ネットワークや GitHub に届かないとき）、自動再起動と起動後の確認は手元の clone のまま続きます。
-`/opt/home-lab-k8s-auto` を手で編集しても次の timer で main に戻るので、変更は PR で main に入れます。
+`install-host-auto.sh` は `/opt/home-lab-k8s-auto` に root 所有の clone を作り、unit を写して timer を有効にします。
+旧い自動更新（`k8s-auto-upgrade`）と起動後確認の unit は無効にして消します。unit を変えたときはもう一度実行します（ホストで動くスクリプトはなくなりました）。
 止めるときは `sudo /usr/bin/systemctl disable --now k8s-auto-reboot.timer` です。
 
 ## Pod の偏りを戻す
@@ -140,25 +136,20 @@ kubectl describe node | grep -A8 'Allocated resources'
 
 ## ホストを再起動したあと
 
-VM は libvirt の autostart で自動的に起動し、クラスタは放っておいても戻ります。
-起動すると `k8s-auto-reboot-check.service` が [recover-after-reboot.sh](../automation/scripts/recover-after-reboot.sh) を動かし、
-`k8s-` で始まる VM のうち止まっているものを起動して、API の応答と Node の Ready を待ちます。手動の再起動でも同じで、戻らないものがあれば Slack に知らせます。
-VM を作り直すことはありません。
+VM は libvirt の autostart で自動的に起動し、クラスタは放っておいても戻ります。VM を作り直すことはありません。
 
-手で確認したいときは、ホストで次を実行します。待ち時間は環境変数で延ばせます。
+手で確認したいときは、ホストで次を実行します。
 
 ```bash
-make recover
+virsh list --all
+sudo /usr/sbin/exportfs -v
+kubectl get nodes -o wide
+kubectl -n argocd get applications
 ```
-
-```bash
-RECOVER_MAX_WAIT_SECONDS=600 RECOVER_CHECK_INTERVAL_SECONDS=15 make recover
-```
-
-Node が Ready にならなくてもスクリプトは最後まで進みます。終了メッセージだけで判断せず、次を確認します。
 
 - NFS が export されている（`sudo /usr/sbin/exportfs -v`）。export がないと、NFS を使う Pod（RustFS、Harbor、VictoriaMetrics、home-camera）が起動しません。
 - 全 Application が Healthy に戻る。
+- 戻らないものがあれば、既存のアラート（`KubernetesNodeNotReady`、`ArgoCDApplicationUnhealthy`、`Host*`、デッドマンスイッチ）が通知します。
 - 録画中に止めた場合、`CameraPartialSegment` が出ることがあります（[home-camera](apps.md#home-camera)）。
 
 ホストの sudo はパスワードが要り、`/usr/sbin` が PATH にありません。コマンドはフルパスで書きます。

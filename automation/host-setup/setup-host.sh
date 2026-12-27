@@ -1,17 +1,13 @@
 #!/bin/bash
 # Phase 1: Ubuntu のホストに、VM と Kubernetes の構築に要るものを入れる。
-#   QEMU/KVM と libvirt、Terraform（VM の構築）、talosctl（talos-version.txt）、
-#   Docker（検証の toolchain）、kubectl（kubernetes-version.txt の minor）、
-#   監視（node_exporter）・自動更新（unattended-upgrades）・ufw・Tailscale
+#   QEMU/KVM と libvirt、Terraform（VM の構築）、talosctl（TalosUpgrade の版）、
+#   Docker（検証の toolchain）、kubectl（KubernetesUpgrade の minor）、
+#   監視（node_exporter）・自動更新（unattended-upgrades）・ホストの再起動タイマー・ufw・Tailscale
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=automation/scripts/common.sh
 source "$SCRIPT_DIR/../scripts/common.sh"
-# shellcheck source=automation/scripts/upgrade/kubernetes-version.sh
-source "$SCRIPT_DIR/../scripts/upgrade/kubernetes-version.sh"
-# shellcheck source=automation/scripts/upgrade/talos-version.sh
-source "$SCRIPT_DIR/../scripts/upgrade/talos-version.sh"
 
 if [[ $EUID -eq 0 ]]; then
     log_error "root ではなく、sudo できる一般ユーザーで実行します"
@@ -86,6 +82,18 @@ APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 EOF
 sudo systemctl enable --now apt-daily.timer apt-daily-upgrade.timer
+
+# ホストの再起動は日曜の 13:30・15:30・17:30 に、reboot-required があるときだけ systemd が行う。
+log_status "ホストの再起動タイマーを設定中..."
+sudo install -m 0644 "$SCRIPT_DIR/systemd/k8s-auto-reboot.service" /etc/systemd/system/k8s-auto-reboot.service
+sudo install -m 0644 "$SCRIPT_DIR/systemd/k8s-auto-reboot.timer" /etc/systemd/system/k8s-auto-reboot.timer
+sudo systemctl daemon-reload
+if ! systemctl is-enabled --quiet k8s-auto-reboot.timer; then
+    sudo systemctl enable --quiet k8s-auto-reboot.timer
+fi
+if ! systemctl is-active --quiet k8s-auto-reboot.timer && [[ ! -e /var/run/reboot-required ]]; then
+    sudo systemctl start --quiet k8s-auto-reboot.timer
+fi
 
 # VM のネットワークから node_exporter（9100）への接続だけを許可する。ufw 自体は有効にしない。
 sudo ufw allow from 192.168.122.0/24 to any port 9100 proto tcp

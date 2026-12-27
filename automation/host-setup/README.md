@@ -13,10 +13,11 @@ make phase1
 ## 実行内容
 
 - QEMU/KVM + libvirt と基本ツールのインストール
-- Terraform（VM の構築）、Docker（検証の toolchain）、kubectl のインストール。kubectl の APT は [kubernetes-version.txt](../../kubernetes-version.txt) の minor に合わせる
+- Terraform（VM の構築）、Docker（検証の toolchain）、kubectl のインストール。kubectl の APT は [kubernetes-upgrade.yaml](../../manifests/platform/tuppr/kubernetes-upgrade.yaml) の minor に合わせる
 - `prometheus-node-exporter`（`/mnt` も収集）と `unattended-upgrades`、ufw のルール（VM のネットワークから 9100 番だけ許可）、Tailscale のインストール
 - `libvirt` / `kvm` / `docker` グループへのユーザー追加
 - `libvirtd` / `docker` / `tailscaled` の有効化（Tailscale の tailnet への参加は `tailscale up --accept-routes=false` を手で実行）
+- ホストの再起動タイマー（`k8s-auto-reboot.timer`、日曜 13:30・15:30・17:30 に `reboot-required` のときだけ再起動）の設置
 - 仮想化サポートの確認
 
 検証用の mise toolchain は [検証手順](../../docs/validation.md) を参照してください。

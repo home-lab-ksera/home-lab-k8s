@@ -120,12 +120,12 @@
       "minimumReleaseAge": "7 days",
       "commitMessageTopic": "Kubernetes",
       "prBodyNotes": [
-        "**マージすると、ホストの `k8s-auto-upgrade.timer` が、日曜 09:15〜12:15 の毎時にクラスタを更新します。** API サーバーと worker の Pod が一時的に止まります。",
+        "**マージすると、Tuppr が日曜 09:15〜12:15 のメンテナンス時間にクラスタの Kubernetes を更新します。** API サーバーと worker の Pod が一時的に止まります。",
         "マージの前に: [CHANGELOG](https://github.com/kubernetes/kubernetes/tree/master/CHANGELOG) の Urgent Upgrade Notes と削除される API、Cilium・NGINX Gateway Fabric・ArgoCD・metrics-server が新しい版に対応しているか。手順と止まったときの対処は [docs/updates.md](https://github.com/home-lab-ksera/home-lab-k8s/blob/main/docs/updates.md#kubernetes)。"
       ]
     },
     {
-      "description": "Talos は minor を 1 つずつ PR にする。マージするとホストの k8s-auto-upgrade.timer が日曜の昼に Talos と Kubernetes を順に更新する",
+      "description": "Talos は minor を 1 つずつ PR にする。マージすると Tuppr が日曜のメンテナンス時間に Talos を更新する（Kubernetes はそのあと）",
       "matchPackageNames": [
         "siderolabs/talos"
       ],
@@ -133,7 +133,7 @@
       "minimumReleaseAge": "7 days",
       "commitMessageTopic": "Talos",
       "prBodyNotes": [
-        "**マージすると、ホストの `k8s-auto-upgrade.timer` が、日曜 09:15〜12:15 の毎時にクラスタの Talos を更新します。** ノードは 1 台ずつ drain して再起動します。",
+        "**マージすると、Tuppr が日曜 09:15〜12:15 のメンテナンス時間にクラスタの Talos を更新します。** ノードは 1 台ずつ drain して再起動します。",
         "マージの前に: リリースノートで非互換な変更と対応する Kubernetes の版を確かめます。手順と止まったときの対処は [docs/updates.md](https://github.com/home-lab-ksera/home-lab-k8s/blob/main/docs/updates.md#kubernetes)。"
       ]
     },
@@ -225,12 +225,12 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Talos の版。マージするとホストの k8s-auto-upgrade.timer が日曜の昼のメンテナンスの時間に適用する",
+      "description": "Talos の版（TalosUpgrade の CR）。マージすると Tuppr が日曜のメンテナンス時間に適用する",
       "managerFilePatterns": [
-        "/^talos-version\\.txt$/"
+        "/^manifests/platform/tuppr/talos-upgrade\\.yaml$/"
       ],
       "matchStrings": [
-        "^(?<currentValue>v\\d+\\.\\d+\\.\\d+)\\s*$"
+        "version: (?<currentValue>v\\d+\\.\\d+\\.\\d+)"
       ],
       "depNameTemplate": "siderolabs/talos",
       "datasourceTemplate": "github-releases",
@@ -238,12 +238,12 @@
     },
     {
       "customType": "regex",
-      "description": "Kubernetes の版。マージするとホストの k8s-auto-upgrade.timer が日曜の昼のメンテナンスの時間に適用する",
+      "description": "Kubernetes の版（KubernetesUpgrade の CR）。マージすると Tuppr が日曜のメンテナンス時間に適用する",
       "managerFilePatterns": [
-        "/^kubernetes-version\\.txt$/"
+        "/^manifests/platform/tuppr/kubernetes-upgrade\\.yaml$/"
       ],
       "matchStrings": [
-        "^(?<currentValue>v\\d+\\.\\d+\\.\\d+)\\s*$"
+        "version: (?<currentValue>v\\d+\\.\\d+\\.\\d+)"
       ],
       "depNameTemplate": "kubernetes/kubernetes",
       "datasourceTemplate": "github-releases",

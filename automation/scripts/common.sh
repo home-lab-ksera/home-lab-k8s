@@ -45,6 +45,41 @@ control_plane_ip() {
   get_config network control_plane_ip 192.168.122.10
 }
 
+# Talos と Kubernetes の目標版は Tuppr の CR が正本（Renovate が版を上げる）。
+talos_upgrade_file() {
+  printf '%s\n' "${TALOS_UPGRADE_FILE:-$_COMMON_AUTOMATION_DIR/../manifests/platform/tuppr/talos-upgrade.yaml}"
+}
+
+kubernetes_upgrade_file() {
+  printf '%s\n' "${KUBERNETES_UPGRADE_FILE:-$_COMMON_AUTOMATION_DIR/../manifests/platform/tuppr/kubernetes-upgrade.yaml}"
+}
+
+read_upgrade_version() {
+  local kind="$1" file="$2" version
+  version="$(sed -n 's/^[[:space:]]*version:[[:space:]]*\(v[0-9][0-9.]*\)[[:space:]]*$/\1/p' "$file" | head -n 1)"
+  if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    log_error "${kind} の版を ${file} から読めません（例: v1.15.0）"
+    return 1
+  fi
+  printf '%s\n' "$version"
+}
+
+# Talos の目標版（例: v1.15.0）。TalosUpgrade の CR から読む。
+read_talos_version() {
+  read_upgrade_version "Talos" "$(talos_upgrade_file)"
+}
+
+# Kubernetes の目標版（例: v1.38.0）。KubernetesUpgrade の CR から読む。
+read_kubernetes_version() {
+  read_upgrade_version "Kubernetes" "$(kubernetes_upgrade_file)"
+}
+
+# v1.38.0 -> 1.38（kubectl の APT チャンネル用）
+kubernetes_minor() {
+  local version="${1#v}"
+  printf '%s\n' "${version%.*}"
+}
+
 # Talos の API 設定。gen config の talosconfig を ~/.talos/config に置く（docs/bootstrap.md）。
 talosconfig_path() {
   printf '%s\n' "${TALOSCONFIG:-$HOME/.talos/config}"

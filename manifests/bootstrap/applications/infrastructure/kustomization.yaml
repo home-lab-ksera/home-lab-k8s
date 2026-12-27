@@ -25,3 +25,4 @@ resources:
   - tailscale-operator.yaml
   - tailscale-connector.yaml
   - tuppr.yaml
+  - tuppr-config.yaml
