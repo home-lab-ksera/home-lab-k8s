@@ -131,6 +131,11 @@ spec:
     # Trivy Operator のコンプライアンスレポート（クラスタ単位）。
     - group: aquasecurity.github.io
       kind: "*"
+    # Tuppr の更新計画（クラスタ単位。TalosUpgrade / KubernetesUpgrade）。
+    - group: tuppr.home-operations.com
+      kind: TalosUpgrade
+    - group: tuppr.home-operations.com
+      kind: KubernetesUpgrade
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
