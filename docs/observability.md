@@ -20,7 +20,7 @@
 | 自宅 | Alloy | 自宅のクラスタの Pod ログ・Kubernetes イベントの収集と転送、外形監視（`site="home"`） | local-path（送信待ち） |
 | 自宅 | metrics-server | `kubectl top` | なし |
 | 自宅 | Tetragon | eBPF の実行監視（exec・exit）。イベントは Pod のログに出て Loki へ、`tetragon_events_total` は vmagent が読む | なし |
-| 自宅 | Trivy Operator | sandbox のイメージを 24 時間ごとに再スキャンし、`VulnerabilityReport` などの CRD に残す | CRD（TTL 24 時間） |
+| 両方 | Trivy Operator | 自宅・OCI の sandbox のイメージを 24 時間ごとに再スキャンし、`VulnerabilityReport` などの CRD に残す | CRD（TTL 24 時間） |
 | 自宅 | node-problem-detector | カーネルのハング・読み取り専用ファイルシステムを Node condition とイベントにする | なし |
 | 自宅 | kube-bench | 週 1 回 CIS Kubernetes Benchmark を control-plane で実行。ログは Loki へ | なし |
 
@@ -102,9 +102,9 @@ Kubernetes のイベント（Warning など）も、Alloy の `loki.source.kuber
 - **Tetragon**: 自宅の全ノードで動き、`sandbox` の exec・exit のイベントを JSON で Pod のログに出します。
   ログは `{namespace="tetragon", container="export-stdout"}` で見ます。`kube-system` と `cilium` のイベントは出しません。
   最初は観測だけ（`observe`）で、kill はしません。
-- **Trivy Operator**: `sandbox` の Pod が使うイメージを 24 時間ごとに再スキャンし、`VulnerabilityReport`（HIGH / CRITICAL、修正済みのみ）を作ります。
+- **Trivy Operator**: 自宅と OCI の `sandbox` の Pod が使うイメージを 24 時間ごとに再スキャンし、`VulnerabilityReport`（HIGH / CRITICAL、修正済みのみ）を作ります。
   DB は `trivy-system` の Trivy サーバー（`trivy-service`、local-path 2Gi）が持ち、スキャン Job はクライアントとして問い合わせます。
-  複数コンテナの Pod を同時にスキャンしてもキャッシュが競合しません。`kubectl -n sandbox get vulnerabilityreports` か、
+  複数コンテナの Pod を同時にスキャンしてもキャッシュが競合しません。`kubectl -n sandbox get vulnerabilityreports`（OCI は `scripts/oci-kube.sh -n sandbox get vulnerabilityreports`）か、
   Grafana の `trivy_image_vulnerabilities` で見ます。ビルド時の Trivy と同じ基準です。
 - **node-problem-detector**: `KernelDeadlock` と `ReadonlyFilesystem` の Node condition を付けます。True になると
   `KubernetesNodeFilesystemReadOnly`（critical）か `KubernetesNodeKernelDeadlock`（warning）が通知します。

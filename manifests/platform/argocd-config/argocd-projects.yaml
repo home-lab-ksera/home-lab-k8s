@@ -271,6 +271,7 @@ spec:
     - https://kubernetes-sigs.github.io/external-dns/
     - https://kubereboot.github.io/charts
     - https://argoproj.github.io/argo-helm
+    - https://aquasecurity.github.io/helm-charts/
     - oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller
     - oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set
   destinations:
