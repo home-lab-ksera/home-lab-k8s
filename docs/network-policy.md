@@ -84,9 +84,9 @@
 | OCI の Gateway（`nginx-gateway-nginx`）、公開の Gateway（`public`） | rsshub:1200、blog:80（公開は blog だけ） |
 | Tailscale の proxy（自宅の Gateway からの中継） | rsshub:1200、blog:80 |
 | rsshub | rsshub-redis:6379 |
-| `database.k8s-myhome.local/shared-postgresql: "true"` のラベルを持つ Pod | 自宅の PostgreSQL の proxy（`100.101.144.118/32`）:5432 |
-| market-collector | 自宅の api-hub の proxy（`100.80.107.77/32`）:3000 |
-| sandbox-browser の hitomi-monitor | 自宅の api-hub の proxy（`100.80.107.77/32`）:3000 |
+| `database.k8s-myhome.local/shared-postgresql: "true"` のラベルを持つ Pod | 自宅の PostgreSQL の proxy（`100.99.208.94/32`）:5432 |
+| market-collector | 自宅の api-hub の proxy（`100.115.74.5/32`）:3000 |
+| sandbox-browser の hitomi-monitor | 自宅の api-hub の proxy（`100.115.74.5/32`）:3000 |
 | sandbox-browser の hitomi-monitor | OCI の Gateway:443（内部の RSSHub の URL） |
 | rsshub、sandbox-browser の hitomi-monitor | 外部の 80 / 443 |
 | market-collector | `en.wikipedia.org`、`indexes.nikkei.co.jp`、`query1.finance.yahoo.com` の 443 |

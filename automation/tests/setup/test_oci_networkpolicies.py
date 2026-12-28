@@ -12,8 +12,8 @@ OCI_POLICIES = [doc for doc in yaml.safe_load_all((ROOT / 'manifests/oci/core/sa
 OCI_POLICIES.extend(home.clusterwide_policies())
 GATEWAY = {'app.kubernetes.io/name': 'nginx-gateway-nginx'}
 PUBLIC = {'app.kubernetes.io/name': 'public-nginx'}
-HOME_POSTGRESQL = '100.101.144.118'
-HOME_API_HUB = '100.80.107.77'
+HOME_POSTGRESQL = '100.99.208.94'
+HOME_API_HUB = '100.115.74.5'
 
 
 def allowed(*args):

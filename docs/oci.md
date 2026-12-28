@@ -68,7 +68,7 @@ Tailscale operator が割り当てた tailnet の IP などを、マニフェス
 |---|---|---|
 | OCI の Gateway（`oci-gateway`） | [oci/access/dns](../manifests/oci/access/dns/manifest.yaml) の `hosts` | `scripts/oci-kube.sh -n nginx-gateway get svc nginx-gateway-nginx` |
 | OCI の Split DNS（`oci-dns`） | [coredns-custom](../manifests/oci/infrastructure/coredns/coredns-custom.yaml) の `forward`、tailnet の Split DNS（管理画面） | `scripts/oci-kube.sh -n tailscale get svc oci-split-dns` |
-| 自宅の PostgreSQL・api-hub の proxy | [home-services](../manifests/oci/platform/home-services/manifest.yaml) の EndpointSlice | `kubectl -n tailscale get pods -l tailscale.com/parent-resource=postgresql -o wide` の Pod の tailnet の IP（`tailscale ip` で） |
+| 自宅の PostgreSQL・api-hub の proxy | [home-services](../manifests/oci/platform/home-services/manifest.yaml) の EndpointSlice、[sandbox-networkpolicies](../manifests/oci/core/sandbox-networkpolicies.yaml)・[sandbox-browser-networkpolicies](../manifests/oci/core/sandbox-browser-networkpolicies.yaml) の `cidr`、[network-policy](network-policy.md) と `automation/tests/setup/test_oci_networkpolicies.py` の IP | `kubectl -n tailscale exec <ts-postgresql-…> -- tailscale ip -4`（api-hub も同様） |
 | 自宅の ArgoCD の webhook の受け口の proxy | [public/argocd-webhook.yaml](../manifests/oci/access/public/argocd-webhook.yaml) の EndpointSlice | `kubectl -n tailscale exec <ts-argocd-server-webhook-…> -- tailscale ip -4` |
 | oci-k8s-1 の private IP と公開 IP | [public/gateway.yaml](../manifests/oci/access/public/gateway.yaml)（externalIPs と external-dns の target）、[Cilium の values](../manifests/oci/infrastructure/cilium/values.yaml)（`k8sServiceHost`） | `oci_rest.py` で VNIC を引く |
 
