@@ -33,7 +33,7 @@ sandbox のアプリは次を使います（既存のアプリのマニフェス
 |---|---|
 | api-hub | 3 |
 | media API / worker / 定期 Job | 3 / 2 / 各 2 |
-| hitomi 収集 / outbox | 2 / 2 |
+| hitomi 収集 / hitomi-metrics | 2 / 1 |
 | market-collector（sp500 / nikkei225） | 各 1 |
 | cooklog | 2 |
 | portfolio（serve / バッチ） | 2 / 1 |
@@ -160,7 +160,7 @@ CronJob [postgresql-cnpg-restore-drill](../manifests/platform/shared-postgresql/
 最新のバックアップから使い捨ての Cluster（`postgresql-cnpg-restore-drill`）を作って確かめます（[スクリプト](../manifests/platform/shared-postgresql/scripts/restore-drill-cnpg.sh)）。
 本番の DB には接続せず、バックアップの読み取りだけを行います。
 
-- 確かめること: 復元した Cluster が Ready になる、6 つの DB がある、各 DB に表がある（件数はログに出す）、`registry` の Harbor の起動ゲートの行がある。
+- 確かめること: 復元した Cluster が Ready になる、7 つの DB がある、各 DB に表がある（件数はログに出す）、`registry` の Harbor の起動ゲートの行がある。
 - 失敗は `KubernetesCronJobFailed`、8 日間成功していなければ `PostgreSQLRestoreDrillStale` が通知します。
 - 終わると Cluster・PVC・ServiceAccount を消します。
 

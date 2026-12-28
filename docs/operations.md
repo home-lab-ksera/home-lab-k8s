@@ -56,6 +56,7 @@ Talos や Kubernetes の PR を手でマージしても、適用は次の日曜�
 | sandbox / `home-camera-summary` | 毎日 09:30 | 前の晩の動きの区間を Slack へ |
 | sandbox / `market-collector-sp500` | 火〜土 07:30 | S&P500 の構成銘柄と日足 |
 | sandbox / `market-collector-nikkei225` | 月〜金 17:30 | 日経225 の構成銘柄と日足 |
+| sandbox / `portfolio-batch` | 毎日 08:30 | 株式・投信の資産を記録 |
 | kube-system / `descheduler` | 毎日 14:00 | Pod の偏りを戻す |
 | kube-system / `kube-bench` | 日曜 03:00 | CIS Kubernetes Benchmark を control-plane で実行（Talos 向けの `--skip` つき。FAIL で通知。[監視](observability.md#セキュリティの監視)） |
 
@@ -115,7 +116,7 @@ git clone https://github.com/home-lab-ksera/home-lab-k8s.git ~/home-lab-k8s-auto
 ```
 
 `install-host-auto.sh` は `/opt/home-lab-k8s-auto` に root 所有の clone を作り、unit を写して timer を有効にします。
-旧い自動更新（`k8s-auto-upgrade`）と起動後確認の unit は無効にして消します。unit を変えたときはもう一度実行します（ホストで動くスクリプトはなくなりました）。
+unit を変えたときはもう一度実行します。
 止めるときは `sudo /usr/bin/systemctl disable --now k8s-auto-reboot.timer` です。
 
 ## Pod の偏りを戻す

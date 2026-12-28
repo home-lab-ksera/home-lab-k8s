@@ -29,8 +29,8 @@
 ## 実行コマンド
 - 初期設定: `cp automation/settings.toml.example automation/settings.toml`
 - 全体/個別: `make all`, `make phase1`, `make phase2`, `make bootstrap`, `make phase5`。
-- 保守: `make host-auto-install`, `make containerd NODE=<node> VERSION=<版>`
-- Talos と Kubernetes の版は `manifests/platform/tuppr/talos-upgrade.yaml` と `kubernetes-upgrade.yaml` の CR だけが正（Renovate が PR、マージ後に Tuppr が日曜のメンテナンス時間に適用）。worker はクラスタのノード一覧から求める。
+- 保守: `make host-auto-install`
+- Talos と Kubernetes の版は `manifests/platform/tuppr/talos-upgrade.yaml` と `kubernetes-upgrade.yaml` の CR だけが正（Renovate が PR、マージ後に Tuppr が日曜のメンテナンス時間に適用）。
 - `make add-runner REPO=<name>` は GitHub-hosted runner + Tailscale OIDC の workflow を生成する。GitHub API で公開範囲・既定ブランチを取得し、private repo は4つの repository Secrets を非表示入力または環境変数から登録する。生成されるのは共通 workflow `.github/workflows/publish-harbor.yml` を呼ぶ雛形で、各アプリリポジトリに commit する（このリポジトリでは追跡しない）。
 - `make all` と `make phase1` は `sudo` 前提。`make all` は `phase1 -> phase2 -> bootstrap -> phase5` の順に実行する。実行ログは `automation/run.log`。
 

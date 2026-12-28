@@ -130,7 +130,7 @@ API には egress の Service `argocd/oci-k8s-api`（Tailscale）を通って届
 | 5 | oci-observability | oci | `oci/observability`（設定は自宅と共有の `platform/observability/config`） | observability |
 | 2 | oci-cert-manager | oci | Helm `cert-manager`（自宅と同じ版・values） | cert-manager |
 | 3 | oci-cert-manager-config | oci | `oci/infrastructure/cert-manager`（自宅と同じ Issuer、`*.internal.qroksera.com`） | cert-manager |
-| 4 | oci-policy-controller | oci | Helm `policy-controller`（自宅と同じ版・values） | policy-controller |
+| 4 | oci-policy-controller | oci | Helm `policy-controller` | policy-controller |
 | 5 | oci-policy-controller-config | oci | `oci/infrastructure/security/policy-controller` | policy-controller |
 | 4 | oci-nginx-gateway-fabric | oci | Helm `nginx-gateway-fabric`（data plane は tailnet の `oci-gateway`） | nginx-gateway |
 | 6 | oci-access | oci | `oci/access`（Gateway と、Grafana・VMUI の経路、tailnet の Split DNS） | nginx-gateway |

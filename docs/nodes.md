@@ -78,7 +78,7 @@ VPA オブジェクトは `sandbox` の Rollout に置いています。`kubectl
 ## ノードに置いている設定
 
 ノードの設定は Talos の machine config のパッチで決めます。`clean-and-deploy.sh` が `talosctl gen config` に当てて machine config を作ります。
-稼働中のノードを変えるときは、パッチを直して PR にし、ノードに `talosctl patch mc` で当てます（Talos が該当するサービスを再起動します）。
+稼働中のノードを変えるときは、パッチを直して PR にし、ノードに `talosctl --nodes <ip> patch mc` で当てます（Talos が該当するサービスを再起動します）。
 
 | ファイル | 内容 |
 |---|---|
@@ -104,7 +104,7 @@ VPA オブジェクトは `sandbox` の Rollout に置いています。`kubectl
 許可するのは、Talos API（50000-50001）、kube-apiserver（6443）、kubelet（10250）、etcd と controller-manager・scheduler（2379-2380・10257・10259）、
 Cilium・MetalLB・Tetragon・alloy-node などの hostNetwork サービス（2112・4240・4244・6789・7946・9120・9234・9879・9962-9965・12345）、HostDNS（53）です。
 送信元は VM のネットワーク（`192.168.122.0/24`）と Pod のネットワーク（`10.244.0.0/16`）に限り、etcd と controller-manager・scheduler は VM のネットワークだけです。
-ルールを変えるときは `talosctl patch mc --mode=try` で適用し、Talos API に届かなくなったら自動で戻るようにします。
+ルールを変えるときは `talosctl --nodes <ip> patch mc --mode=try` で適用し、Talos API に届かなくなったら自動で戻るようにします。
 
 ## kubelet の serving 証明書
 

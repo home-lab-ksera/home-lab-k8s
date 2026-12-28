@@ -13,7 +13,7 @@
   宛先が利用者の登録で増えるもの（rsshub、hitomi-monitor、hitomi-pdf-monitor）は「外部の 80 / 443」のままにし、DNS の問い合わせを Hubble に記録します。
   cooklog（レシピサイト 3 つと Slack）と portfolio（Yahoo Finance と投信 2 社）は取得先が固定なので、`toFQDNs` でドメインを絞ります。
 - ドメインで絞らない許可は標準の NetworkPolicy、ドメインで絞る許可は CiliumNetworkPolicy で書きます。
-- **OCI のノードは Internet に面しているので、Cilium の host firewall でノードへの受信も絞ります**（OCI の security list に加えて）。
+- **ノードへの受信も絞ります。** 自宅は Talos の ingress firewall（`NetworkDefaultActionConfig` / `NetworkRuleConfig`、[ホストとノード](nodes.md#ノードの-ingress-ファイアウォール)）、OCI は Internet に面しているので Cilium の host firewall と security list で絞ります。
 
 ## どこを絞っているか
 
@@ -30,7 +30,7 @@
 | `arc-runners`、`buildkit` | 無い | 受信・送信とも default-deny（下の「OCI の CI」） |
 | `argocd` | upstream のポリシー + argocd-server の受信を Gateway と Tailscale の proxy に限定（[argocd-config](../manifests/platform/argocd-config/argocd-server-network-policy.yaml)） | 無い |
 | それ以外（`external-secrets-system`、`nginx-gateway`、`tailscale` など） | 制限なし | 制限なし |
-| ノード | ホストの ufw（[ホストとノード](nodes.md)） | host firewall（下の「OCI のノード」） |
+| ノード | Talos の ingress firewall（[ホストとノード](nodes.md#ノードの-ingress-ファイアウォール)） | host firewall（下の「OCI のノード」） |
 
 ## 定義の場所
 
@@ -52,6 +52,7 @@
 | [oci/core/sandbox-browser-networkpolicies.yaml](../manifests/oci/core/sandbox-browser-networkpolicies.yaml) | OCI の sandbox-browser の許可（Application `oci-core`） |
 | [oci/core/infrastructure-egress.yaml](../manifests/oci/core/infrastructure-egress.yaml) | OCI の external-dns・cert-manager・Alertmanager の外向き |
 | [oci/core/host-firewall.yaml](../manifests/oci/core/host-firewall.yaml) | OCI のノードへの受信（host firewall） |
+| [talos/patches/common.yaml](../automation/infrastructure/talos/patches/common.yaml) | 自宅のノードへの受信（Talos の ingress firewall） |
 | [oci/platform/buildkit/networkpolicies.yaml](../manifests/oci/platform/buildkit/networkpolicies.yaml) | OCI の runner と buildkitd |
 
 ## 自宅の sandbox で許可している通信
