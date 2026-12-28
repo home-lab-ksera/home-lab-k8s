@@ -72,6 +72,13 @@ Tailscale operator が割り当てた tailnet の IP などを、マニフェス
 | 自宅の ArgoCD の webhook の受け口の proxy | [public/argocd-webhook.yaml](../manifests/oci/access/public/argocd-webhook.yaml) の EndpointSlice | `kubectl -n tailscale exec <ts-argocd-server-webhook-…> -- tailscale ip -4` |
 | oci-k8s-1 の private IP と公開 IP | [public/gateway.yaml](../manifests/oci/access/public/gateway.yaml)（externalIPs と external-dns の target）、[Cilium の values](../manifests/oci/infrastructure/cilium/values.yaml)（`k8sServiceHost`） | `oci_rest.py` で VNIC を引く |
 
+### 自宅のクラスタを作り直したとき
+
+自宅のクラスタ（Talos の VM）を作り直すと、tailnet の IP と PostgreSQL の CA が変わります。OCI 側で次をやり直します。
+
+- 自宅の `home-postgresql` / `home-api-hub` の proxy の tailnet IP を確かめ、[home-services](../manifests/oci/platform/home-services/manifest.yaml) の EndpointSlice、[sandbox-networkpolicies](../manifests/oci/core/sandbox-networkpolicies.yaml)・[sandbox-browser-networkpolicies](../manifests/oci/core/sandbox-browser-networkpolicies.yaml) の `cidr`、`automation/tests/setup/test_oci_networkpolicies.py`、[network-policy](network-policy.md) を新しい IP にします。古いままだと OCI のアプリが `pool timed out while waiting for an open connection` で失敗します。
+- 作業 PC から `KUBECTL=<自宅の kubectl> automation/oci/secrets-bootstrap.sh` を実行し、新しい `postgresql-ca` を OCI の `sandbox`・`sandbox-browser`・`observability` に写します。古いままだと `invalid peer certificate: BadSignature` で失敗します（Grafana は再起動して読み直します）。
+
 ## リポジトリの外にある設定
 
 - OCI の security list `always-free-public-security`: 同じサブネット（`10.20.1.0/24`）からの全通信、Cloudflare の IPv4 の範囲からの 443。80 と 22 は開けていません
