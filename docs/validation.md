@@ -44,10 +44,11 @@ OCI では tailnet への公開に `loadBalancerClass: tailscale` の LoadBalanc
 Binding は `validationActions: [Deny, Audit]` で、違反する作成・変更を拒否し、監査ログにも残します（2026-12-06 から。それまで 1 週間 `[Warn, Audit]` で違反が無いことを確かめた）。
 拒否は kubectl や ArgoCD の同期の応答に出ます。規則で正当なものが止まったら、規則か許可リストを直します。
 
-自作イメージの署名の検証は ValidatingAdmissionPolicy ではなく、Sigstore の policy-controller の `ClusterImagePolicy`
-（[policy-controller](../manifests/infrastructure/security/policy-controller/cluster-image-policy.yaml)）で行います。
-`policy.sigstore.dev/include: "true"` のラベルがある namespace の Pod だけが対象で、`admission-check.sh` の対象外です
-（CI では `publish-harbor.yml` の署名と、`policy-controller` の chart の CRD スキーマだけを確かめます）。
+自作イメージの署名の検証は ValidatingAdmissionPolicy ではありません。自宅は Talos の `ImageVerificationConfig`
+（[common.yaml](../automation/infrastructure/talos/patches/common.yaml)）がノードの pull 時に検証し、`admission-check.sh` の対象外です。
+OCI は Sigstore の policy-controller の `ClusterImagePolicy`（[policy-controller](../manifests/oci/infrastructure/security/policy-controller/cluster-image-policy.yaml)）で行い、
+`policy.sigstore.dev/include: "true"` のラベルがある namespace の Pod だけが対象です。
+CI では `publish-harbor.yml` の署名と、OCI の `policy-controller` の chart の CRD スキーマを確かめます。
 
 ```bash
 # ホストから control-plane の監査ログを読む（監査ログは 100MB ごとに audit-<日時>.log へ回る）

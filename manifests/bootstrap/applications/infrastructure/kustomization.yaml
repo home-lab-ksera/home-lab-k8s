@@ -20,8 +20,6 @@ resources:
   - kube-bench.yaml
   - tetragon.yaml
   - trivy-operator.yaml
-  - policy-controller.yaml
-  - policy-controller-config.yaml
   - tailscale-operator.yaml
   - tailscale-connector.yaml
   - tuppr.yaml

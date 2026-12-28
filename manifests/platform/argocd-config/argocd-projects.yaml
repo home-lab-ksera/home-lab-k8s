@@ -52,7 +52,6 @@ spec:
     - https://kubernetes-sigs.github.io/metrics-server
     - https://postfinance.github.io/kubelet-csr-approver
     - https://kubernetes-sigs.github.io/descheduler/
-    - https://sigstore.github.io/helm-charts
     - https://kubernetes.github.io/autoscaler
     - https://aquasecurity.github.io/helm-charts/
     - oci://ghcr.io/home-operations/charts/tuppr
@@ -83,8 +82,6 @@ spec:
       namespace: observability
     - server: https://kubernetes.default.svc
       namespace: sandbox
-    - server: https://kubernetes.default.svc
-      namespace: policy-controller
     - server: https://kubernetes.default.svc
       namespace: tetragon
     - server: https://kubernetes.default.svc
@@ -121,10 +118,6 @@ spec:
       kind: StorageClass
     - group: tailscale.com
       kind: Connector
-    - group: policy.sigstore.dev
-      kind: ClusterImagePolicy
-    - group: policy.sigstore.dev
-      kind: TrustRoot
     # trust-manager が配る CA バンドル（docs/secrets.md）。
     - group: trust.cert-manager.io
       kind: Bundle

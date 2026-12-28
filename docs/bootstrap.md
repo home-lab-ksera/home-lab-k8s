@@ -39,7 +39,8 @@ ESC に入れるキーは [Secret 管理](secrets.md#一覧) を参照してく�
 cp automation/settings.toml.example automation/settings.toml
 ```
 
-`settings.toml`（Git 管理外）が効くのは、control-plane の IP、Pulumi の token などスクリプトの動作だけです。
+`settings.toml`（Git 管理外）が効くのは、control-plane の IP、Pulumi の token、Harbor の pull 用認証情報などスクリプトの動作だけです。
+`[harbor]` の `pull_username` / `pull_password`（ESC の `harbor-pull-username` / `harbor-pull-password` と同じ）は、Talos がイメージ署名を検証するときに Harbor へ接続するため phase2 の machine config に入ります。
 クラスタの構成はこのファイルからは生成されません。次の値はそれぞれのファイルに固定されています。
 
 - VM の名前・IP・サイズ: [variables.tf](../automation/infrastructure/variables.tf)。既定を変えるときだけ `terraform.tfvars` を書きます（[例](../automation/infrastructure/terraform.tfvars.example)）。

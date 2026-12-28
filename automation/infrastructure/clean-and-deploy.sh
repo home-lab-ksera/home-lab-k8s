@@ -54,6 +54,12 @@ fi
 talos_version="$(read_talos_version)"
 kubernetes_version="$(read_kubernetes_version)"
 talos_schematic_id="$(tr -d '[:space:]' < "$SCRIPT_DIR/talos/schematic-id.txt")"
+harbor_pull_username="$(get_config harbor pull_username)"
+harbor_pull_password="$(get_config harbor pull_password)"
+if [[ -z "$harbor_pull_username" || -z "$harbor_pull_password" ]]; then
+    log_error "Harbor の pull 用認証情報がありません。automation/settings.toml の [harbor] pull_username / pull_password（または環境変数 HARBOR_PULL_USERNAME / HARBOR_PULL_PASSWORD）を設定します（ESC の harbor-pull-username / harbor-pull-password）"
+    exit 1
+fi
 talosctl_bin="$(command -v talosctl || true)"
 if [[ -z "$talosctl_bin" ]] || ! "$talosctl_bin" version --client --short 2>/dev/null | grep -q "$talos_version"; then
     log_status "talosctl ${talos_version} を取得中..."
@@ -71,7 +77,12 @@ terraform init
 worker_names="$(echo 'jsonencode(keys(var.workers))' | terraform console | jq -r 'fromjson | .[]')"
 
 log_status "Talos machine config を生成中（${talos_version} / Kubernetes ${kubernetes_version}）..."
-rm -f "$TALOS_DIR"/controlplane*.yaml "$TALOS_DIR"/worker*.yaml "$TALOS_DIR"/hostname-*.yaml "$TALOS_DIR/talosconfig"
+mkdir -p "$TALOS_DIR"
+rm -f "$TALOS_DIR"/controlplane*.yaml "$TALOS_DIR"/worker*.yaml "$TALOS_DIR"/hostname-*.yaml "$TALOS_DIR"/harbor-auth.yaml "$TALOS_DIR/talosconfig"
+# Harbor の署名検証は Talos が pull 時に Harbor へ接続するため、pull 用 robot の認証情報を machine config に入れる。
+jq -n --arg u "$harbor_pull_username" --arg p "$harbor_pull_password" \
+    '{apiVersion: "v1alpha1", kind: "RegistryAuthConfig", name: "harbor.internal.qroksera.com", username: $u, password: $p}' \
+    > "$TALOS_DIR/harbor-auth.yaml"
 "$talosctl_bin" gen config homelab "https://$(control_plane_ip):6443" \
     --kubernetes-version "${kubernetes_version#v}" \
     --talos-version "$talos_version" \
@@ -80,6 +91,7 @@ rm -f "$TALOS_DIR"/controlplane*.yaml "$TALOS_DIR"/worker*.yaml "$TALOS_DIR"/hos
     --install-image "factory.talos.dev/nocloud-installer/${talos_schematic_id}:${talos_version}" \
     --config-patch "@$SCRIPT_DIR/talos/patches/common.yaml" \
     --config-patch-control-plane "@$SCRIPT_DIR/talos/patches/controlplane.yaml" \
+    --config-patch "@$TALOS_DIR/harbor-auth.yaml" \
     --output-types controlplane,worker,talosconfig \
     -o "$TALOS_DIR"
 mv "$TALOS_DIR/controlplane.yaml" "$TALOS_DIR/controlplane-k8s-control-plane.yaml"

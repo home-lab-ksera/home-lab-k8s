@@ -98,7 +98,9 @@ APPARMOR
 
   phase2)
     # phase1 で追加した libvirt グループは、再ログインの代わりに sg で反映する。
-    sg libvirt -c "\"$ROOT_DIR/automation/scripts/run.sh\" phase2"
+    # Harbor は無いので、machine config の RegistryAuthConfig にはダミーの値を入れる。
+    HARBOR_PULL_USERNAME=rebuild-drill HARBOR_PULL_PASSWORD=rebuild-drill \
+      sg libvirt -c "\"$ROOT_DIR/automation/scripts/run.sh\" phase2"
     kubectl wait --for=condition=Ready nodes --all --timeout=300s
     kubectl get nodes -o wide
     test "$(kubectl get nodes --no-headers | wc -l)" -eq 2
@@ -167,6 +169,10 @@ POD
     machine_config="$(talosctl --talosconfig "$TALOSCONFIG" --endpoints "$CONTROL_PLANE" --nodes "$CONTROL_PLANE" get machineconfig -o json | jq -r .spec)"
     grep -q 'factory.talos.dev/nocloud-installer/' <<<"$machine_config" \
       || { echo '::error::Talos の machine config に install image がありません（automation/infrastructure/clean-and-deploy.sh の --install-image）'; exit 1; }
+    grep -q 'kind: ImageVerificationConfig' <<<"$machine_config" \
+      || { echo '::error::Talos の machine config に ImageVerificationConfig がありません（automation/infrastructure/talos/patches/common.yaml）'; exit 1; }
+    grep -q 'kind: NetworkDefaultActionConfig' <<<"$machine_config" \
+      || { echo '::error::Talos の machine config に NetworkDefaultActionConfig がありません（automation/infrastructure/talos/patches/common.yaml）'; exit 1; }
     ;;
 
   bootstrap)

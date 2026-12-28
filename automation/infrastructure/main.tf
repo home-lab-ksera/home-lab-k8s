@@ -20,7 +20,7 @@ locals {
   # 作り直したときも稼働中と同じ版で立ち上げる（Tuppr の CR が版の正本）
   talos_version      = yamldecode(file("${path.module}/../../manifests/platform/tuppr/talos-upgrade.yaml")).spec.talos.version
   kubernetes_version = yamldecode(file("${path.module}/../../manifests/platform/tuppr/kubernetes-upgrade.yaml")).spec.kubernetes.version
-  # 公式の Image Factory の vanilla schematic（拡張なし）。installer と同じ ID を使う。
+  # 公式の Image Factory の schematic（qemu-guest-agent 拡張入り）。installer と同じ ID を使う。
   talos_schematic_id = trimspace(file("${path.module}/talos/schematic-id.txt"))
   talos_image_url    = "https://factory.talos.dev/image/${local.talos_schematic_id}/${local.talos_version}/nocloud-amd64.qcow2"
 

@@ -1,7 +1,7 @@
 # GitOps
 
 クラスタ内のリソースは、このリポジトリの `main` を ArgoCD が同期して作ります。
-[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 78 個の child Application を作り、各 Application が実際のリソースを管理します。
+[bootstrap-root](../manifests/bootstrap/app-of-apps.yaml) が 76 個の child Application を作り、各 Application が実際のリソースを管理します。
 
 ## マニフェストの配置
 
@@ -90,11 +90,9 @@ wave は root が Application を作る順番です。別の Application の中�
 | 6 | nginx-gateway-fabric | infrastructure | Helm（OCI）`nginx-gateway-fabric` | nginx-gateway |
 | 7 | cert-manager | infrastructure | Helm `cert-manager` | cert-manager |
 | 7 | cert-manager-config | infrastructure | `infrastructure/security/cert-manager` | cert-manager |
-| 7 | policy-controller | infrastructure | Helm `policy-controller`（Sigstore） | policy-controller |
 | 7 | tetragon | infrastructure | Helm `tetragon`（eBPF の実行監視） | tetragon |
 | 7 | external-secrets-operator | platform | Helm `external-secrets` | external-secrets-system |
 | 7 | cloudnative-pg | platform | Helm `cloudnative-pg` | cnpg-system |
-| 8 | policy-controller-config | infrastructure | `infrastructure/security/policy-controller` | policy-controller |
 | 8 | trust-manager | infrastructure | Helm `trust-manager`（CA バンドルの配布） | cert-manager |
 | 8 | gateway-shared | access | `access/gateway` | nginx-gateway |
 | 8 | plugin-barman-cloud | platform | Helm `plugin-barman-cloud` | cnpg-system |
@@ -152,7 +150,7 @@ Source の列は `manifests/` からの相対パスです。定義は [bootstrap
 
 - すべての Application が `prune: true` です。upstream から消えたリソースは自動で消えます。`argocd-core` の CRD は消すと全 Application が消えるため、`argocd.argoproj.io/sync-options: Prune=false` を付けて残します。
 - `argocd-projects` と `argocd-core` は同じディレクトリを見ます。前者は AppProject のファイルだけを、後者は Kustomize で本体と設定を描画します。
-- `platform-access` は基盤の HTTPRoute のほかに、ノードの `/etc/hosts` を直す DaemonSet を持ちます（[Harbor とノードの名前解決](access.md#harbor-とノードの名前解決)）。
+- ノードの `/etc/hosts` は Talos の `StaticHostConfig` で設定します（[Harbor とノードの名前解決](access.md#harbor-とノードの名前解決)）。
 
 ### 依存の向き
 
