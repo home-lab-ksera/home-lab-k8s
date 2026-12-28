@@ -16,5 +16,11 @@ spec:
     - apiVersion: argoproj.io/v1alpha1
       kind: Application
       namespace: argocd
-      expr: status.health.status == "Healthy" && status.sync.status == "Synced"
-      description: all ArgoCD Applications Synced and Healthy
+      expr: >-
+        status.sync.status == "Synced" &&
+        (status.health.status == "Healthy" ||
+        (status.health.status == "Progressing" &&
+        has(object.metadata.annotations) &&
+        "health-gate" in object.metadata.annotations &&
+        object.metadata.annotations["health-gate"] == "allow-progressing"))
+      description: all ArgoCD Applications Synced and Healthy (health-gate allow-progressing allows Progressing)

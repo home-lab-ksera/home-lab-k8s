@@ -24,8 +24,8 @@ sudo apt-get upgrade -y
 # xsltproc: libvirt provider が domain の xml.xslt（libvirt-domain.xsl）を適用するのに使う
 log_status "QEMU/KVM、libvirt と基本ツールを導入中..."
 sudo apt-get install -y \
-    qemu-kvm libvirt-daemon-system libvirt-clients bridge-utils virtinst cpu-checker genisoimage xsltproc \
-    git curl wget unzip jq ca-certificates gnupg
+    qemu-kvm libvirt-daemon-system libvirt-clients cpu-checker genisoimage xsltproc \
+    git curl jq ca-certificates gnupg
 
 # add_apt_repo <名前> <鍵の URL> <deb 行の残り>。鍵は毎回取り直し、同じ名前の .list は置き換える。
 add_apt_repo() {

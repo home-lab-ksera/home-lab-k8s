@@ -26,6 +26,7 @@ PVC の要求サイズは上限ではありません。local-path も NFS も、
 | rustfs / `rustfs-logs` | nfs-external | 10Gi | RustFS のログ |
 | sandbox / `home-camera-spool` | nfs-external | 100Gi | 送信前の録画 |
 | sandbox / `nature-remo-data` | nfs-external | 1Gi | 登録したリモコン信号 |
+| system-upgrade / `etcd-snapshots` | nfs-external | 1Gi | Talos 更新の前に取る etcd snapshot（最新 1 つ、`etcd-snapshot.db`） |
 
 ## データの保護
 
@@ -38,6 +39,7 @@ PVC の要求サイズは上限ではありません。local-path も NFS も、
 | コンテナイメージ | HDD RAID1 のみ | 各アプリの CI を再実行する |
 | メトリクス、ログ、Grafana の内部 DB | なし | 過去分を失う。ダッシュボードとデータソースは Git にある |
 | リモコン信号（nature-remo） | HDD RAID1 のみ | 登録し直す |
+| Kubernetes の状態（etcd） | Talos 更新の前に NFS へ snapshot（最新 1 つ、[更新](updates.md#talos-と-kubernetes)） | 更新前の状態へ戻せない |
 
 ホストの HDD が両方壊れた場合と、誤って消した場合は戻せません。RAID の片側の故障は、ケースの LED とブザーでしか分かりません（[HDD](nodes.md#hdd)）。
 

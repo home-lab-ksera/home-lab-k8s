@@ -24,12 +24,23 @@ spec:
           limits:
             cpu: 200m
             memory: 256Mi
+        # 同期や drain の負荷が高いときも、1 秒の HTTP タイムアウトで再起動しないようにする。
+        livenessProbe:
+          timeoutSeconds: 5
+          failureThreshold: 5
+        readinessProbe:
+          timeoutSeconds: 5
         rbac:
           # healthChecks は ArgoCD の Application だけを読む（既定は全リソース、Secret も読める）。
           healthCheckRules:
             - apiGroups: ["argoproj.io"]
               resources: ["applications"]
               verbs: ["get", "list", "watch"]
+        # TalosUpgrade の spec.silences を Alertmanager（OCI、observability/oci-alertmanager の egress）に作る。
+        silences:
+          enabled: true
+          alertmanager:
+            address: http://oci-alertmanager.observability.svc:9093
   destination:
     server: https://kubernetes.default.svc
     namespace: system-upgrade
@@ -40,8 +51,8 @@ spec:
     syncOptions:
       - ServerSideApply=true
     retry:
-      limit: 5
+      limit: 10
       backoff:
         duration: 5s
         factor: 2
-        maxDuration: 3m
+        maxDuration: 1m

@@ -1,0 +1,16 @@
+# TalosUpgrade の pre-hook が etcd snapshot を保存する PVC（docs/updates.md）。
+# Application を消してもスナップショットは残す。
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: etcd-snapshots
+  namespace: system-upgrade
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: nfs-external
+  resources:
+    requests:
+      storage: 1Gi

@@ -23,9 +23,9 @@ spec:
       selfHeal: true
     retry:
       # Tuppr の Pod・webhook・talosconfig Secret がそろうまで初回同期が失敗する。
-      # repo-server の一時的な不通も含めて再試行できるよう多めにする。
-      limit: 20
+      # repo-server の一時的な不通も含めて短い間隔で再試行できるよう多めにする。
+      limit: 30
       backoff:
         duration: 5s
         factor: 2
-        maxDuration: 3m
+        maxDuration: 30s
