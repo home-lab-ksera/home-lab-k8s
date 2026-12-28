@@ -13,13 +13,15 @@ spec:
     ingress: true
     egress: true
   ingress:
-    # vmagent が metrics（8080）を読む。
+    # vmagent が metrics を読む。Service の port 80 と Pod の 8080 の両方を許可する
+    # （ノードをまたぐと Cilium のポリシー評価で Service の port 80 が見えることがある）。
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
             k8s:app.kubernetes.io/name: vmagent
       toPorts:
         - ports:
+            - {port: "80", protocol: TCP}
             - {port: "8080", protocol: TCP}
     # スキャン Job が同じ namespace の Trivy サーバー（4954）に問い合わせる。
     - fromEndpoints:

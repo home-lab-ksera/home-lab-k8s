@@ -62,7 +62,7 @@ data:
             regex: (node|pod|container)_(cpu_usage_seconds_total|memory_working_set_bytes)|resource_scrape_error
 
       # root filesystemだけを収集する。PVC・コンテナ単位の系列は保存しない。
-      # Talos ノードのルートファイルシステムは /dev/vda1。構成変更時は監視も更新する。
+      # Talos ノードのルートファイルシステムは /dev/vda5。構成変更時は監視も更新する。
       - job_name: kubelet-node-filesystem
         scrape_interval: 60s
         scheme: https
@@ -83,7 +83,7 @@ data:
         metric_relabel_configs:
           - source_labels: [__name__, id, device]
             action: keep
-            regex: 'container_fs_(limit|usage)_bytes;/;/dev/vda1'
+            regex: 'container_fs_(limit|usage)_bytes;/;/dev/vda5'
 
       # CPU limit による throttling。kubelet-resources の /metrics/resource には含まれないので cadvisor から集める。
       - job_name: kubelet-cadvisor-throttling
