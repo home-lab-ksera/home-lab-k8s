@@ -6,7 +6,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
   annotations:
-    # cert-manager（wave 7）の webhook 証明書を使う。Bundle は次の PR で足す。
+    # cert-manager（wave 7）の webhook 証明書を使う。
     argocd.argoproj.io/sync-wave: "8"
 spec:
   project: infrastructure
