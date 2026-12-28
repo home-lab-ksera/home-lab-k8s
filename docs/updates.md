@@ -28,7 +28,7 @@ PR は普通の PR として CI（`validate`、`platform-configs`、`setup-behav
 - Loki と Alloy、VictoriaMetrics と vmalert、PostgreSQL は、それぞれ 1 つの PR にまとまります。
   CloudNativePG の operator と Barman Cloud Plugin の chart は、それぞれ別の PR になります。
 - Argo Rollouts の chart は、自宅（`platform/argo-rollouts.yaml`）と OCI（`oci/argo-rollouts.yaml`）の 2 つの Application を 1 つの PR にまとめます。
-- [talos-upgrade.yaml](../manifests/platform/tuppr/talos-upgrade.yaml)（Talos の版）と [kubernetes-upgrade.yaml](../manifests/platform/tuppr/kubernetes-upgrade.yaml)（Kubernetes の版）の CR も対象です。minor はそれぞれ 1 つずつ PR になり、公開から 7 日待ちます。
+- [talos-upgrade.yaml](../manifests/platform/tuppr/talos-upgrade.yaml)（Talos の版）と [kubernetes-upgrade.yaml](../manifests/platform/tuppr/kubernetes-upgrade.yaml)（Kubernetes の版）の CR も対象です。minor はそれぞれ 1 つずつ PR になり、公開から 7 日待ちます。TalosUpgrade の pre-hook の talosctl イメージも Talos と同じ版に揃えます。
 - `targetRevision: HEAD`、自作イメージの `latest`、Gateway API の CRD、Harbor の chart（同梱）、共通 workflow（`@main`）、`automation/` は対象外です。
 
 App の動きは [Renovate の画面](https://developer.mend.io/github/home-lab-ksera/home-lab-k8s) と Dependency Dashboard（issue）で見ます。
@@ -166,12 +166,13 @@ flowchart LR
 
 [manifests/platform/tuppr/](../manifests/platform/tuppr/) の `TalosUpgrade`（`cluster`）と `KubernetesUpgrade`（`kubernetes`）を、[Tuppr](../manifests/bootstrap/applications/infrastructure/tuppr.yaml) が日曜のメンテナンス時間に適用します（[日常運用](operations.md#メンテナンスの時間)）。
 
-- **TalosUpgrade**: 日曜 09:15〜12:15 に開始可能。control-plane → worker の順に 1 台ずつ drain・再起動し、ノードが Ready に戻り Talos の MachineStatus と etcd の quorum が健全になってから次へ進みます。自分が動いているノードは更新しません。
+- **TalosUpgrade**: 日曜 09:15〜12:15 に開始可能。Tuppr が動いているノードを先頭に、1 台ずつ drain・再起動し、ノードが Ready に戻り Talos の MachineStatus と etcd の quorum が健全になってから次へ進みます。更新 Job は対象ノード以外で動きます。
 - **KubernetesUpgrade**: 日曜 09:45〜12:15 に開始可能。TalosUpgrade と同時には走らず、Talos の完了後に実行します。
-- 開始前に、ArgoCD の全 Application が Synced / Healthy であること（CR の `healthChecks`）を確認します。満たない間は待ち、直れば自動で始まります。
+- 開始前に、ArgoCD の全 Application が Synced / Healthy であること（CR の `healthChecks`）を確認します。`health-gate: allow-progressing` の annotation がある Application は Progressing でも通します。満たない間は待ち、直れば自動で始まります。
 - 版の後退や minor の飛び越しは、Tuppr の admission webhook が拒否します（Talos は対応表も確認）。
 - メンテナンス時間は開始できる時間帯です。始まった更新は時間を過ぎても完了まで続きます。
-- etcd の snapshot は自動では取りません（Talos の A/B と etcd の健全性ゲートに任せます）。
+- `TalosUpgrade` の pre-hook が、更新の前に control-plane（`192.168.122.10`）の etcd snapshot を NFS の PVC `system-upgrade/etcd-snapshots` に `/backup/etcd-snapshot.db` として保存します（最新 1 つ。前回の分は上書き）。pre-hook が失敗すると更新は始まらず `Failed` になります。
+- 更新の間、ノードの drain・再起動で想定どおり鳴るアラート（`KubernetesNodeNotReady`、`KubeletVolumeScrapeUnavailable`、`KubernetesNodeDiskMetricsUnavailable`、`KubernetesDaemonSetUnavailable`、`kube-apiserver` の `EndpointProbeFailed`）は、Tuppr が Alertmanager の silence で止めます（最長 3 時間）。それ以外のアラートは通常どおり鳴ります。
 
 ```bash
 kubectl get talosupgrade,kubernetesupgrade -w

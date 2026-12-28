@@ -22,6 +22,7 @@ class VersionTests(unittest.TestCase):
         self.assertRegex(kubernetes.stdout.strip(), r'^v\d+\.\d+\.\d+$')
         self.assertIn(f'version: {talos.stdout.strip()}', (ROOT / 'manifests/platform/tuppr/talos-upgrade.yaml').read_text())
         self.assertIn(f'version: {kubernetes.stdout.strip()}', (ROOT / 'manifests/platform/tuppr/kubernetes-upgrade.yaml').read_text())
+        self.assertIn(f'image: ghcr.io/siderolabs/talosctl:{talos.stdout.strip()}', (ROOT / 'manifests/platform/tuppr/talos-upgrade.yaml').read_text())
 
     def test_kubernetes_minor(self):
         result = self.read('kubernetes_minor v1.38.2')

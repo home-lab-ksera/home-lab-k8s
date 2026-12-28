@@ -35,6 +35,8 @@ REQUIRED_HEALTHY=(
   reloader
   sandbox-config
   dns-core
+  tuppr
+  tuppr-config
 )
 
 # リポジトリにある Application の名前（bootstrap-root を含む）。

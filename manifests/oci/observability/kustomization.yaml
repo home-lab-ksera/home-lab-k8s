@@ -75,3 +75,13 @@ patches:
         value:
           tailscale.com/expose: "true"
           tailscale.com/hostname: oci-grafana
+  # 自宅の Tuppr が Talos 更新中の Alertmanager silence を作るのに使う。
+  - target:
+      kind: Service
+      name: alertmanager
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          tailscale.com/expose: "true"
+          tailscale.com/hostname: oci-alertmanager

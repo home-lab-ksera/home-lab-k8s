@@ -33,6 +33,11 @@ spec:
       name: oci-grafana
       jsonPointers:
         - /spec/externalName
+    - group: ""
+      kind: Service
+      name: oci-alertmanager
+      jsonPointers:
+        - /spec/externalName
     - group: apps
       kind: Deployment
       jsonPointers:

@@ -34,6 +34,7 @@ configMapGenerator:
       - postgresql.json=postgresql-dashboard.json
       - market.json=market-dashboard.json
       - review.json=review-dashboard.json
+      - tuppr.json=tuppr-dashboard.json
   - name: loki-config
     namespace: observability
     files:

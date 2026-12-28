@@ -41,6 +41,7 @@ OCI（ap-tokyo-1）の Always Free の A1 2 台に、k3s のクラスタを置�
 | OCI のアプリ → 自宅の PostgreSQL・api-hub | 自宅の Service を tailnet に出し（`home-postgresql` / `home-api-hub`、`tag:home-svc`）、OCI に同じ名前の Service（`database/postgresql`、`sandbox/api-hub`）を置く（[home-services](../manifests/oci/platform/home-services/manifest.yaml)）。接続先と PostgreSQL の証明書の名前がそのまま使える |
 | OCI のノード → Harbor | tailnet の subnet route と Split DNS |
 | 自宅の vmagent・Alloy → OCI の VictoriaMetrics・Loki | egress `observability/oci-victoria-metrics`・`oci-loki` |
+| 自宅の Tuppr → OCI の Alertmanager（Talos 更新中の silence） | egress `observability/oci-alertmanager`（`tag:k8s-egress`）→ tailnet の `oci-alertmanager`（`tag:oci-svc`） |
 | 利用者 → OCI の Grafana・VMUI・RSSHub・blog | OCI の Gateway（tailnet の `oci-gateway`）。自宅の Gateway からも中継する（[oci-relay](../manifests/access/oci-relay/)） |
 | OCI の Pod → `*.internal.qroksera.com` | OCI の CoreDNS が OCI の Split DNS（`oci-dns`）に聞く。OCI のものは OCI の Gateway、ほかは自宅の Split DNS を答える |
 

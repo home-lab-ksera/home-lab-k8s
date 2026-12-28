@@ -29,6 +29,12 @@ spec:
             requests:
               cpu: 10m
               memory: 128Mi
+          # 初回同期で全 Application をまとめて描画するときの負荷で、liveness のタイムアウトによる再起動を防ぐ。
+          livenessProbe:
+            timeoutSeconds: 10
+            failureThreshold: 5
+          readinessProbe:
+            timeoutSeconds: 5
 ---
 apiVersion: apps/v1
 kind: Deployment

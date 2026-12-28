@@ -63,7 +63,7 @@
 <body>
 <main>
   <h1>ホームラボの構成（自宅と OCI）</h1>
-  <p class="lead">自宅と OCI の 2 つのクラスタを、自宅の ArgoCD が 1 つのリポジトリから管理し、Tailscale（tailnet）でつないでいます。2026-12-27 時点。</p>
+  <p class="lead">自宅と OCI の 2 つのクラスタを、自宅の ArgoCD が 1 つのリポジトリから管理し、Tailscale（tailnet）でつないでいます。2026-12-28 時点。</p>
 
   <div class="figure">
   <svg viewBox="0 0 1400 830" role="img" aria-label="自宅と OCI の 2 つのクラスタ、利用者、外部サービス、その間のつながりの図">
@@ -252,7 +252,7 @@
         <li><span class="num">1</span>自宅の ArgoCD → OCI の k3s の API</li>
         <li><span class="num">2</span>OCI のアプリ → 自宅の PostgreSQL・api-hub</li>
         <li><span class="num">3</span>自宅の共有 Gateway → OCI の rsshub・blog（自宅の URL からも届く）</li>
-        <li><span class="num">4</span>自宅の vmagent・Alloy → OCI の VictoriaMetrics・Loki</li>
+        <li><span class="num">4</span>自宅の vmagent・Alloy・Tuppr → OCI の VictoriaMetrics・Loki・Alertmanager（silence）</li>
         <li><span class="num">5</span>OCI のノード → 自宅の Harbor（取ったイメージはノード同士で融通: Spegel）</li>
         <li><span class="num">6</span>OCI の公開の Gateway → 自宅の ArgoCD（GitHub の webhook。push ですぐ同期）</li>
       </ol>

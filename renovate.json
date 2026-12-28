@@ -238,6 +238,19 @@
     },
     {
       "customType": "regex",
+      "description": "Talos 更新前の etcd snapshot を取る talosctl のイメージ。Talos と同じ版にする",
+      "managerFilePatterns": [
+        "/^manifests/platform/tuppr/talos-upgrade\\.yaml$/"
+      ],
+      "matchStrings": [
+        "image: ghcr\\.io/siderolabs/talosctl:(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "siderolabs/talos",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
       "description": "Kubernetes の版（KubernetesUpgrade の CR）。マージすると Tuppr が日曜のメンテナンス時間に適用する",
       "managerFilePatterns": [
         "/^manifests/platform/tuppr/kubernetes-upgrade\\.yaml$/"

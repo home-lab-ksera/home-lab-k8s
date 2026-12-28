@@ -25,7 +25,7 @@
 | 自宅 | kube-bench | 週 1 回 CIS Kubernetes Benchmark を control-plane で実行。ログは Loki へ | なし |
 
 自宅から OCI へは Tailscale の egress（[oci-egress.yaml](../manifests/platform/observability/oci-egress.yaml)、`tag:k8s-egress`）で送り、
-OCI 側は VictoriaMetrics・Loki・Grafana を tailnet に出しています（`tag:oci-svc`）。
+OCI 側は VictoriaMetrics・Loki・Grafana・Alertmanager を tailnet に出しています（`tag:oci-svc`）。Alertmanager は Tuppr が Talos 更新中の silence を作るのにも使います。
 自宅からのメトリクスが 10 分届かないと `HomeSiteMetricsMissing`（critical）が出ます。
 
 ## 画面
@@ -43,6 +43,7 @@ OCI 側は VictoriaMetrics・Loki・Grafana を tailnet に出しています（
 | 04 PostgreSQL / SQL | registry DB の統計と SQL の実行 |
 | 05 株価 / 銘柄 | market DB。指数と銘柄を選び、終値（移動平均）・出来高・直近 15 営業日・MVP 指標・組み入れ履歴を表示。下の表で指数全体の MVP 指標を一覧 |
 | 06 振り返り（7 日） | 7 日に発火したアラート（warning を含む）、再起動の上位、memory limit の使用率、CPU throttling の最大、ディスクの空きと満杯までの日数、ホストのメモリ・swap・PSI、Node の requests、自宅に外から届かなかった時間と応答時間 |
+| 07 Tuppr 更新 | Tuppr の Talos・Kubernetes 更新のフェーズ、ノードの進捗、所要時間、health check、hook、メンテナンス時間（chart のダッシュボードを `tuppr-dashboard.json` に写したもの） |
 
 ダッシュボードとデータソースは [config/](../manifests/platform/observability/config/) の JSON / YAML が正本です。UI で変えても、Pod の再作成で Git の内容に戻ります。
 
@@ -217,6 +218,8 @@ HTTPRoute の状態は kube-state-metrics のカスタムリソースのメト�
 - **デッドマンスイッチ**: 常に発火している `Watchdog` を、Alertmanager が 1 分ごとに healthchecks.io へ送ります（Secret `alertmanager-heartbeat`）。
   クラスタ、ホスト、回線、vmalert、Alertmanager のどれが止まっても送信が途絶え、healthchecks.io がクラスタの外から通知します。
   healthchecks.io 側の設定（Period 5 分 / Grace 5 分、通知先）は Git にありません。
+
+Tuppr の Talos 更新中は、ノードの再起動で想定どおり鳴るアラートを Tuppr が Alertmanager の silence で止めます（[更新](updates.md#talos-と-kubernetes)）。
 
 ArgoCD の同期の成功・失敗は、ArgoCD が別に通知します（[GitOps](gitops.md#通知)）。
 

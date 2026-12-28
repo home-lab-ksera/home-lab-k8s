@@ -17,5 +17,54 @@ spec:
     - apiVersion: argoproj.io/v1alpha1
       kind: Application
       namespace: argocd
-      expr: status.health.status == "Healthy" && status.sync.status == "Synced"
-      description: all ArgoCD Applications Synced and Healthy
+      expr: >-
+        status.sync.status == "Synced" &&
+        (status.health.status == "Healthy" ||
+        (status.health.status == "Progressing" &&
+        has(object.metadata.annotations) &&
+        "health-gate" in object.metadata.annotations &&
+        object.metadata.annotations["health-gate"] == "allow-progressing"))
+      description: all ArgoCD Applications Synced and Healthy (health-gate allow-progressing allows Progressing)
+  hooks:
+    pre:
+      # 更新の前に control-plane の etcd snapshot を NFS の PVC に取る（最新 1 つを上書き）。
+      # 失敗すると更新は始まらない（Failed）。
+      - name: etcd-snapshot
+        image: ghcr.io/siderolabs/talosctl:v1.15.0
+        args:
+          - etcd
+          - snapshot
+          - /backup/etcd-snapshot.db
+          - --endpoints=192.168.122.10
+          - --nodes=192.168.122.10
+        env:
+          - name: TALOSCONFIG
+            value: /var/run/secrets/talos.dev/config
+        volumeMounts:
+          - name: talosconfig
+            mountPath: /var/run/secrets/talos.dev
+            readOnly: true
+          - name: backup
+            mountPath: /backup
+        volumes:
+          - name: talosconfig
+            secret:
+              secretName: tuppr-talosconfig
+              defaultMode: 420
+          - name: backup
+            persistentVolumeClaim:
+              claimName: etcd-snapshots
+  silences:
+    # ノードの drain・再起動中に想定どおり鳴るアラートを、更新の間だけ Alertmanager で止める
+    # （OCI の Alertmanager に observability/oci-alertmanager の egress で届く）。
+    - matchers:
+        - name: alertname
+          value: ^(KubernetesNodeNotReady|KubeletVolumeScrapeUnavailable|KubernetesNodeDiskMetricsUnavailable|KubernetesDaemonSetUnavailable)$
+          matchType: "=~"
+      maxDuration: 3h
+    - matchers:
+        - name: alertname
+          value: EndpointProbeFailed
+        - name: target
+          value: kube-apiserver
+      maxDuration: 3h

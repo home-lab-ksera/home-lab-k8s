@@ -18,6 +18,7 @@
   Debian の既定では `/mnt` 以下を収集しないため、`/etc/default/prometheus-node-exporter` の `ARGS` で
   `--collector.filesystem.mount-points-exclude` から `mnt` を外しています（HDD のアラートに必要）。
 - unattended-upgrades: setup-host.sh が入れ、セキュリティ更新を毎日適用する設定にします。
+- ホストの再起動: setup-host.sh が `k8s-auto-reboot.service` / `k8s-auto-reboot.timer` を入れ、日曜 13:30・15:30・17:30 に `/var/run/reboot-required` があるときだけ再起動します（[日常運用](operations.md#ホストの再起動)）。unit を変えたときは `make host-auto-install` を再実行します。
 - Tailscale: パッケージと `tailscaled` は setup-host.sh が入れます。tailnet への参加は認証が要るので、
   ホストで `tailscale up --accept-routes=false` を手で実行します
   （クラスタの subnet router が広告する `192.168.122.0/24` は、ホスト自身の VM ネットワークのため）。
