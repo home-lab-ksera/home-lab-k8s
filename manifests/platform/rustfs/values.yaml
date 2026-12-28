@@ -4,7 +4,8 @@ replicaCount: 1
 resources:
   requests:
     cpu: 100m
-    memory: 1536Mi
+    # 30 時間の実測の最大は 832Mi（2026-12-28）。余裕を足して 1Gi にする。
+    memory: 1024Mi
   limits:
     # メモリは制限し、CPU は転送時にノードの余力を利用する。
     memory: 3Gi
