@@ -77,6 +77,7 @@ terraform init
 worker_names="$(echo 'jsonencode(keys(var.workers))' | terraform console | jq -r 'fromjson | .[]')"
 
 log_status "Talos machine config を生成中（${talos_version} / Kubernetes ${kubernetes_version}）..."
+mkdir -p "$TALOS_DIR"
 rm -f "$TALOS_DIR"/controlplane*.yaml "$TALOS_DIR"/worker*.yaml "$TALOS_DIR"/hostname-*.yaml "$TALOS_DIR"/harbor-auth.yaml "$TALOS_DIR/talosconfig"
 # Harbor の署名検証は Talos が pull 時に Harbor へ接続するため、pull 用 robot の認証情報を machine config に入れる。
 jq -n --arg u "$harbor_pull_username" --arg p "$harbor_pull_password" \
