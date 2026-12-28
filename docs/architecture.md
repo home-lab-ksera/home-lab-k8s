@@ -55,7 +55,7 @@ Internet に公開している経路はありません。利用者は LAN また
 | レジストリ | Harbor（自作イメージの保管。Trivy は無効） |
 | データ | RustFS（S3 互換）、PostgreSQL（CloudNativePG の 2 インスタンス） |
 | 監視 | 送り手だけ（vmagent、Alloy、kube-state-metrics、metrics-server）。保存・通知・画面（VictoriaMetrics、vmalert、Alertmanager、Loki、Grafana）は OCI（[監視](observability.md)） |
-| セキュリティ | policy-controller（イメージ署名）、Tetragon（eBPF の実行監視）、Trivy Operator（sandbox のイメージの定期スキャン）、kube-bench（週次の CIS ベンチマーク）、node-problem-detector（ノードの問題） |
+| セキュリティ | Talos の `ImageVerificationConfig`（自作イメージの署名検証）、Tetragon（eBPF の実行監視）、Trivy Operator（sandbox のイメージの定期スキャン）、kube-bench（週次の CIS ベンチマーク）、node-problem-detector（ノードの問題） |
 | ノード | Talos Linux（不変の OS。machine config で設定し、`talosctl` で操作する）、kubelet-csr-approver |
 | 更新 | Tuppr（Talos と Kubernetes の更新を CR で宣言し、ノードを 1 台ずつ drain・再起動する） |
 | 補助 | Reloader（Secret / ConfigMap の変更で Pod を再起動）、descheduler（drain で偏った Pod を戻す）、trust-manager（CA バンドルの配布）、VPA recommender（requests の推奨値）、Argo Rollouts（段階リリース） |

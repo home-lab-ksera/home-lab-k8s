@@ -50,6 +50,7 @@
 - ノード名が `k8s-worker2` なのは、local-path の PV がこの名前に固定されているためです。名前を変えると PV を使えなくなります。
 - machine config と `talosconfig` は `make phase2` が `automation/infrastructure/.talos/` に生成します（秘密を含むので Git 管理外）。
   `talosconfig` は `~/.talos/config` にも置きます。NoCloud の seed（cidata）で各ノードに渡し、ネットワークは MAC アドレスで NIC を選びます。
+  Harbor の pull 用 robot の認証情報は `automation/settings.toml` の `[harbor]` から `RegistryAuthConfig` として machine config に入ります。
 - local-path の実体は VM のディスク上の `/var/lib/local-path-provisioner` です。NFS の PV は kubelet が直接ホストの NFS をマウントします（VM にはマウントしません）。
 
 ### 容量の考え方
@@ -80,21 +81,36 @@ VPA オブジェクトは `sandbox` の Rollout に置いています。`kubectl
 
 | ファイル | 内容 |
 |---|---|
-| [talos/patches/common.yaml](../automation/infrastructure/talos/patches/common.yaml) | Cilium のため Flannel を無効化、kubelet の serving CSR（`serverTLSBootstrap`）と image GC（70% で開始、60% まで削除）、ノードのログの転送先、`/etc/hosts` の Harbor の名前 |
+| [talos/patches/common.yaml](../automation/infrastructure/talos/patches/common.yaml) | Cilium のため Flannel を無効化、kubelet の serving CSR（`serverTLSBootstrap`）と image GC（70% で開始、60% まで削除）、ノードのログの転送先、`/etc/hosts` の Harbor の名前、Harbor イメージの署名検証（`ImageVerificationConfig`）、ノードの ingress ファイアウォール（`NetworkDefaultActionConfig` / `NetworkRuleConfig`） |
 | [talos/patches/controlplane.yaml](../automation/infrastructure/talos/patches/controlplane.yaml) | ホスト名、control-plane にも workload を載せる（taint なし、MetalLB の対象）、kubelet の systemReserved 200m / 512Mi と evictionHard memory.available 300Mi、API サーバーの監査ポリシー |
 
 - Secret の保存時暗号化は Talos の既定（`KubeEtcdEncryptionConfig` の secretbox）です。鍵は machine config に含まれます。
-- install image は `UnattendedInstallConfig`（`factory.talos.dev/nocloud-installer/<schematic>:<版>`）です。`talosctl gen config` の `--install-image` で入れ、Tuppr が次の版の image を解決するのに使います。schematic は [talos/schematic-id.txt](../automation/infrastructure/talos/schematic-id.txt) が正本です。
+- install image は `UnattendedInstallConfig`（`factory.talos.dev/nocloud-installer/<schematic>:<版>`）です。`talosctl gen config` の `--install-image` で入れ、Tuppr が次の版の image を解決するのに使います。schematic は [talos/schematic-id.txt](../automation/infrastructure/talos/schematic-id.txt) が正本で、`siderolabs/qemu-guest-agent` 拡張を含みます（ホストの libvirt から `virsh shutdown` / `virsh reboot` / `virsh domifaddr --source agent` を使える）。
 - 監査ポリシーは `KubeAuditPolicyConfig` です。API サーバーの監査ログは Talos が `/var/log/audit/kube/kube-apiserver.log` に書きます（100MB × 10 世代、最大 30 日）。
 - 監査で記録するのは、すべての変更操作、人の操作、Secret へのアクセスです。health 確認、metrics、lease の更新、ServiceAccount や kubelet などによる Secret 以外の読み取りは記録しません。
 - カーネルの設定（br_netfilter など）は Talos が用意します。SCTP はカーネルモジュールとして読み込まなければよいので、追加の設定はしていません。
+
+### イメージの署名検証
+
+`harbor.internal.qroksera.com/sandbox/*` の自作イメージは、Talos の `ImageVerificationConfig` がノードの containerd の pull 時に cosign の keyless 署名を検証します（[アプリ配布](app-delivery.md#イメージの署名と検証)）。
+一致しないイメージは検証せず許可します。検証に失敗した pull は拒否され、ノードにすでにあるイメージは再検証されません。
+署名の取得には、machine config の `RegistryAuthConfig` に入れた Harbor の pull 用 robot の認証情報を使います。
+
+### ノードの ingress ファイアウォール
+
+`NetworkDefaultActionConfig` で既定を `block` にし、必要なホストポートだけを `NetworkRuleConfig` で許可しています。
+対象はノードのサービスと hostNetwork の Pod で、Pod 間・Service 間の通信は Cilium の NetworkPolicy が扱います。
+許可するのは、Talos API（50000-50001）、kube-apiserver（6443）、kubelet（10250）、etcd と controller-manager・scheduler（2379-2380・10257・10259）、
+Cilium・MetalLB・Tetragon・alloy-node などの hostNetwork サービス（2112・4240・4244・7946・9120・9234・9879・9962-9965・12345）、HostDNS（53）です。
+送信元は VM のネットワーク（`192.168.122.0/24`）と Pod のネットワーク（`10.244.0.0/16`）に限り、etcd と controller-manager・scheduler は VM のネットワークだけです。
+ルールを変えるときは `talosctl patch mc --mode=try` で適用し、Talos API に届かなくなったら自動で戻るようにします。
 
 ## kubelet の serving 証明書
 
 kubelet は `serverTLSBootstrap: true` で、クラスタ CA が署名した証明書を 10250 番で使います。
 VictoriaMetrics と metrics-server はこの証明書を検証して kubelet に接続します（`--kubelet-insecure-tls` は使いません）。
 
-初回の CSR は `make bootstrap` が承認します。更新（有効期間は 1 年）の CSR は、[kubelet-csr-approver](../manifests/bootstrap/applications/infrastructure/kubelet-csr-approver.yaml) が次の条件をすべて満たすときに承認します。
+初回と更新（有効期間は 1 年）の CSR は、[kubelet-csr-approver](../manifests/bootstrap/applications/infrastructure/kubelet-csr-approver.yaml) が次の条件をすべて満たすときに承認します。
 
 - 要求元が `system:node:<ノード名>` で、signer が `kubernetes.io/kubelet-serving`
 - DNS の SAN がノード名と一致し、ノード名が `k8s-control-plane` か `k8s-worker<数字>`

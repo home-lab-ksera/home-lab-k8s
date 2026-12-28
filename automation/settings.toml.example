@@ -16,6 +16,12 @@ usb_device_name = ""
 # External Secrets Operator bootstrap 用（環境変数 PULUMI_ACCESS_TOKEN でも指定できます）。
 access_token = ""
 
+[harbor]
+# ノードの Talos が Harbor のイメージ署名を検証するための pull 用 robot（robot$sandbox+pull）。
+# ESC の harbor-pull-username / harbor-pull-password と同じ値。phase2 の machine config に入る（Git には入れない）。
+pull_username = ""
+pull_password = ""
+
 [automation]
 # setup-storage.sh のデバイス上書き確認を自動承認する場合のみ true。
 auto_confirm_overwrite = false

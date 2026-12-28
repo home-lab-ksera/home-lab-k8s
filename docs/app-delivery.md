@@ -55,12 +55,14 @@ publish の job は `build-arm64` を待たずに並行して動き、amd64 を 
 
 署名と attestation は Harbor（非公開）に保存されます。
 
-自宅と OCI の `sandbox` では、Sigstore の [policy-controller](../manifests/infrastructure/security/policy-controller/)（Application `policy-controller` / `policy-controller-config`、OCI は `oci-policy-controller` / `oci-policy-controller-config`）が
-`ClusterImagePolicy homelab-harbor-sandbox` で `harbor.internal.qroksera.com/sandbox/**` の署名を検証します。
-検証の対象は、ラベル `policy.sigstore.dev/include: "true"` を付けた namespace の Pod です（今は `sandbox` だけ）。
-`policy-controller` は Harbor の署名を Pod の `imagePullSecrets`（`harbor-registry`）で取得し、Fulcio と Rekor の公開エンドポイントで証明書を確かめます。
+自宅の `sandbox` の自作イメージは、Talos の `ImageVerificationConfig`（[common.yaml](../automation/infrastructure/talos/patches/common.yaml)）がノードの containerd の pull 時に検証します。
+`harbor.internal.qroksera.com/sandbox/*` に一致するイメージだけを対象にし、GitHub Actions の OIDC の keyless 署名（issuer と subject は下記）を要求します。
+一致しないイメージ（公開イメージや Talos 自身のイメージ）は検証せず許可します。検証に失敗した pull は拒否されます。
+署名の取得には machine config の `RegistryAuthConfig`（`automation/settings.toml` の `[harbor]` の pull 用 robot。ESC の `harbor-pull-username` / `harbor-pull-password` と同じ）を使います。
 
-**移行は段階的に行います。** `ClusterImagePolicy` ははじめ `spec.mode: warn` で、署名のない自作イメージを許可しつつ警告だけにします。
+OCI の `sandbox` は k3s なので、引き続き Sigstore の [policy-controller](../manifests/oci/infrastructure/security/policy-controller/)（Application `oci-policy-controller` / `oci-policy-controller-config`）の `ClusterImagePolicy homelab-harbor-sandbox` で検証します。
+検証の対象はラベル `policy.sigstore.dev/include: "true"` を付けた namespace の Pod です（今は `sandbox` だけ）。
+OCI は `spec.mode: warn` のまま段階移行しています（署名のない自作イメージを許可しつつ警告だけにする）。
 すべてのアプリが一度 publish されて署名済みになったら、`mode: enforce` に変えて署名のないイメージを拒否します。
 `no-match-policy: warn` は、ポリシーの対象にならないイメージ（OCI の `rsshub-redis` など）を許可するためのものです。
 
