@@ -44,12 +44,14 @@ spec:
             privileged: false
             readOnlyRootFilesystem: true
             runAsNonRoot: true
+          # OCI のノードは 1 OCPU で、hitomi-monitor の selenium init container（400m）が
+          # 載る余力を残すため、requests を小さくする。
           resources:
             requests:
-              cpu: 20m
+              cpu: 10m
               memory: 64Mi
             limits:
-              cpu: 200m
+              cpu: 100m
               memory: 256Mi
         trivy:
           # 修正済みの HIGH / CRITICAL だけを報告する（CI のビルド時のスキャンと同じ基準）。
@@ -62,18 +64,18 @@ spec:
           server:
             resources:
               requests:
-                cpu: 100m
-                memory: 256Mi
+                cpu: 40m
+                memory: 128Mi
               limits:
-                cpu: 500m
-                memory: 512Mi
+                cpu: 200m
+                memory: 256Mi
           resources:
             requests:
-              cpu: 100m
-              memory: 128Mi
+              cpu: 20m
+              memory: 64Mi
             limits:
-              cpu: 500m
-              memory: 512Mi
+              cpu: 200m
+              memory: 256Mi
   destination:
     name: oci
     namespace: trivy-system

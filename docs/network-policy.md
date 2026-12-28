@@ -22,7 +22,7 @@
 | `sandbox` | 受信・送信とも default-deny | 受信・送信とも default-deny |
 | `harbor` | 受信・送信とも default-deny | 無い |
 | `database`、`rustfs` | 受信だけ（PostgreSQL・PgBouncer、RustFS への接続元を限定） | 無い |
-| `trivy-system` | 受信・送信とも default-deny（Harbor と `mirror.gcr.io` への外向きだけ。下の「定義の場所」） | 受信・送信とも default-deny（自宅の Harbor と `mirror.gcr.io` への外向きだけ） |
+| `trivy-system` | 受信・送信とも default-deny（Harbor と `mirror.gcr.io` への外向きだけ。下の「定義の場所」） | 受信・送信とも default-deny（自宅の Harbor と `mirror.gcr.io`・Docker Hub への外向きだけ） |
 | `observability` | 制限なし | Loki への受信、Alertmanager の外向き（`hooks.slack.com`、`hc-ping.com`） |
 | `node-logs` | 制限なし | 制限なし |
 | `cert-manager` | controller の外向き（Let's Encrypt、`api.cloudflare.com`、DoH の `1.1.1.1`） | 同じ |
@@ -46,7 +46,7 @@
 | [apps/nature-remo/access.yaml](../manifests/apps/nature-remo/access.yaml) | nature-remo の受信と、Remo 本体への送信 |
 | [core/fqdn-egress.yaml](../manifests/core/fqdn-egress.yaml) | 自宅の sandbox のドメインで絞る外向き（api-hub、cooklog、portfolio） |
 | [core/trivy-egress.yaml](../manifests/core/trivy-egress.yaml) | 自宅の Trivy Operator の外向き（Harbor、`mirror.gcr.io`）と vmagent からの metrics 受信 |
-| [oci/core/trivy-egress.yaml](../manifests/oci/core/trivy-egress.yaml) | OCI の Trivy Operator の外向き（自宅の Harbor、`mirror.gcr.io`）と VictoriaMetrics からの metrics 受信 |
+| [oci/core/trivy-egress.yaml](../manifests/oci/core/trivy-egress.yaml) | OCI の Trivy Operator の外向き（自宅の Harbor、`mirror.gcr.io`、Docker Hub）と VictoriaMetrics からの metrics 受信 |
 | [security/cert-manager/egress.yaml](../manifests/infrastructure/security/cert-manager/egress.yaml) | 自宅の cert-manager の外向き |
 | [oci/core/sandbox-networkpolicies.yaml](../manifests/oci/core/sandbox-networkpolicies.yaml) | OCI の sandbox の許可（Application `oci-core`） |
 | [oci/core/sandbox-browser-networkpolicies.yaml](../manifests/oci/core/sandbox-browser-networkpolicies.yaml) | OCI の sandbox-browser の許可（Application `oci-core`） |
