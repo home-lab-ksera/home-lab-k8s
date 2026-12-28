@@ -65,6 +65,8 @@ spec:
         - matchName: docker.io
         - matchPattern: "*.docker.io"
         - matchPattern: "*.docker.com"
+        # Trivy のバージョン確認（スキャンのたびに接続し、拒否されるとタイムアウトまで止まる）。
+        - matchName: check.trivy.dev
       toPorts:
         - ports:
             - {port: "443", protocol: TCP}

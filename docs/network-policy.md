@@ -46,7 +46,7 @@
 | [apps/nature-remo/access.yaml](../manifests/apps/nature-remo/access.yaml) | nature-remo の受信と、Remo 本体への送信 |
 | [core/fqdn-egress.yaml](../manifests/core/fqdn-egress.yaml) | 自宅の sandbox のドメインで絞る外向き（api-hub、cooklog、portfolio） |
 | [core/trivy-egress.yaml](../manifests/core/trivy-egress.yaml) | 自宅の Trivy Operator の外向き（Harbor、`mirror.gcr.io`）と vmagent からの metrics 受信 |
-| [oci/core/trivy-egress.yaml](../manifests/oci/core/trivy-egress.yaml) | OCI の Trivy Operator の外向き（自宅の Harbor、`mirror.gcr.io`、Docker Hub の `docker.io`・`*.docker.io`・`*.docker.com`）と VictoriaMetrics からの metrics 受信 |
+| [oci/core/trivy-egress.yaml](../manifests/oci/core/trivy-egress.yaml) | OCI の Trivy Operator の外向き（自宅の Harbor、`mirror.gcr.io`、Docker Hub の `docker.io`・`*.docker.io`・`*.docker.com`、`check.trivy.dev`）と VictoriaMetrics からの metrics 受信 |
 | [security/cert-manager/egress.yaml](../manifests/infrastructure/security/cert-manager/egress.yaml) | 自宅の cert-manager の外向き |
 | [oci/core/sandbox-networkpolicies.yaml](../manifests/oci/core/sandbox-networkpolicies.yaml) | OCI の sandbox の許可（Application `oci-core`） |
 | [oci/core/sandbox-browser-networkpolicies.yaml](../manifests/oci/core/sandbox-browser-networkpolicies.yaml) | OCI の sandbox-browser の許可（Application `oci-core`） |
