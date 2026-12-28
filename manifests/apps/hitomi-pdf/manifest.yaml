@@ -164,6 +164,9 @@ spec:
       maxUnavailable: 0
       steps:
         - setWeight: 100
+        # 旧 Pod を 60 秒残して、新しい Pod の異常を早く見つけられるようにする。
+        - pause:
+            duration: 60s
   selector:
     matchLabels:
       app: media-api
