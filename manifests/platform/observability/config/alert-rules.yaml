@@ -306,8 +306,12 @@ groups:
           summary: "録画時間帯にcameraの録画が停止しています"
       # NetworkPolicy・CiliumNetworkPolicy で拒否された通信が続いている（許可の不足か、想定外の通信）。
       # 誰から誰への通信かは Hubble で見る（docs/network-policy.md）。監査モードの間は拒否されないので出ない。
+      # DNS の遅れて届いた応答への ICMP port unreachable は正常なので除く（docs/network-policy.md）。
       - alert: NetworkPolicyDrops
-        expr: sum by(site, node, source) (rate(hubble_drop_total{reason="POLICY_DENIED"}[10m])) > 0
+        expr: >-
+          sum by(site, node, source) (
+            rate(hubble_drop_total{reason="POLICY_DENIED",protocol!="ICMPv4",protocol!="ICMPv6"}[10m])
+          ) > 0
         for: 15m
         labels:
           severity: warning
