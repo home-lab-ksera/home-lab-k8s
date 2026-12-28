@@ -16,7 +16,7 @@ variable "workers" {
     vcpu   = number
   }))
   default = {
-    "k8s-worker2" = { ip = "192.168.122.12", memory = 8192, vcpu = 4 }
+    "k8s-worker2" = { ip = "192.168.122.12", memory = 6912, vcpu = 4 }
   }
 }
 
@@ -28,11 +28,11 @@ variable "network_gateway" {
 
 # VM仕様設定
 # ホスト（N100 4コア / 15GiB）に対し VM 合計が物理メモリを超えないようにする。
-# control-plane は workload も載せるため 5GiB。詳細は docs/nodes.md。
+# control-plane は apiserver と workload を載せるため 6.25GiB。worker は requests が allocatable の 85% を超えない 6.75GiB。詳細は docs/nodes.md。
 variable "control_plane_memory" {
   description = "Control PlaneのメモリサイズMB"
   type        = number
-  default     = 5120 # 5GB
+  default     = 6400 # 6.25GiB
 }
 
 variable "control_plane_vcpu" {
