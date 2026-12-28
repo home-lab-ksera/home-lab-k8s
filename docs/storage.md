@@ -8,18 +8,18 @@
 | `nfs-external` | ホストの HDD（NFS） | `archived-` を付けたディレクトリとして残る | 容量が要るもの、VM を作り直しても残したいもの |
 | `nfs-postgresql` | 同じ NFS | PV ごと残る（Retain） | PostgreSQL の dump |
 
-local-path の PV は、最初に Pod が動いたノードに固定されます。現在はすべて `k8s-worker2` にあります。
+local-path の PV は、最初に Pod が動いたノードに固定されます。自宅では PostgreSQL の 2 インスタンスが `k8s-worker2` と `k8s-control-plane` に 1 つずつ、それ以外は `k8s-worker2` にあります。
 PVC の要求サイズは上限ではありません。local-path も NFS も、実際のディスクが埋まるまで書けます。
 
 ## PVC
 
+自宅のクラスタ:
+
 | Namespace / PVC | StorageClass | サイズ | 中身 |
 |---|---|---|---|
 | database / `postgresql-cnpg-1`、`postgresql-cnpg-2` | local-path | 各 10Gi | PostgreSQL のデータ（CNPG の 2 インスタンス。worker2 と control-plane） |
-| observability / `loki-data` | local-path | 20Gi | ログ（7 日） |
-| observability / `grafana-data` | local-path | 2Gi | Grafana の内部 DB |
 | observability / `alloy-data` | local-path | 1Gi | 送信待ちのログ |
-| observability / `victoria-metrics-data` | nfs-external | 20Gi | メトリクス（30 日） |
+| trivy-system / `data-trivy-server-0` | local-path | 2Gi | Trivy の脆弱性 DB |
 | harbor / `harbor-registry` | nfs-external | 10Gi | コンテナイメージ |
 | harbor / `harbor-jobservice`、`data-harbor-redis-0` | nfs-external | 各 1Gi | ジョブのログ、Redis |
 | rustfs / `rustfs-data` | nfs-external | 3Ti | オブジェクト |
@@ -27,6 +27,18 @@ PVC の要求サイズは上限ではありません。local-path も NFS も、
 | sandbox / `home-camera-spool` | nfs-external | 100Gi | 送信前の録画 |
 | sandbox / `nature-remo-data` | nfs-external | 1Gi | 登録したリモコン信号 |
 | system-upgrade / `etcd-snapshots` | nfs-external | 1Gi | Talos 更新の前に取る etcd snapshot（最新 1 つ、`etcd-snapshot.db`） |
+
+OCI のクラスタ（すべて local-path）:
+
+| Namespace / PVC | サイズ | 中身 |
+|---|---|---|
+| observability / `loki-data` | 5Gi | ログ（7 日） |
+| observability / `grafana-data` | 2Gi | Grafana の内部 DB |
+| observability / `alertmanager-data` | 1Gi | Alertmanager の silence など |
+| observability / `victoria-metrics-data` | 5Gi | メトリクス（30 日） |
+| observability / `alloy-data` | 1Gi | 送信待ちのログ |
+| trivy-system / `data-trivy-server-0` | 2Gi | Trivy の脆弱性 DB |
+| buildkit / `buildkitd-cache` | 15Gi | buildkitd のビルドキャッシュ（10GB を超えると古いものから削除） |
 
 ## データの保護
 

@@ -55,7 +55,7 @@ Internet に公開している経路はありません。利用者は LAN また
 | レジストリ | Harbor（自作イメージの保管。Trivy は無効） |
 | データ | RustFS（S3 互換）、PostgreSQL（CloudNativePG の 2 インスタンス） |
 | 監視 | 送り手だけ（vmagent、Alloy、kube-state-metrics、metrics-server）。保存・通知・画面（VictoriaMetrics、vmalert、Alertmanager、Loki、Grafana）は OCI（[監視](observability.md)） |
-| セキュリティ | Talos の `ImageVerificationConfig`（自作イメージの署名検証）、Tetragon（eBPF の実行監視）、Trivy Operator（sandbox のイメージの定期スキャン）、kube-bench（週次の CIS ベンチマーク）、node-problem-detector（ノードの問題） |
+| セキュリティ | Talos の `ImageVerificationConfig`（自作イメージの署名検証）、Talos の ingress firewall（ノードへの受信制限）、Tetragon（eBPF の実行監視）、Trivy Operator（自宅と OCI の sandbox のイメージの定期スキャン）、kube-bench（週次の CIS ベンチマーク）、node-problem-detector（ノードの問題） |
 | ノード | Talos Linux（不変の OS。machine config で設定し、`talosctl` で操作する）、kubelet-csr-approver |
 | 更新 | Tuppr（Talos と Kubernetes の更新を CR で宣言し、ノードを 1 台ずつ drain・再起動する） |
 | 補助 | Reloader（Secret / ConfigMap の変更で Pod を再起動）、descheduler（drain で偏った Pod を戻す）、trust-manager（CA バンドルの配布）、VPA recommender（requests の推奨値）、Argo Rollouts（段階リリース） |
@@ -95,5 +95,5 @@ OCI の k3s の `sandbox` も restricted で、Selenium の sidecar を使う `h
 - GitHub の OAuth App（ArgoCD ログイン）、Deploy Key（Image Updater）、Actions の Secret、webhook（ArgoCD の同期）、GitHub App（OCI の arm64 の runner）
 - Cloudflare の SSL の設定（Full (strict)）と Authenticated Origin Pulls のクライアント証明書
 - Harbor の project・Robot Account・保持ルール・GC（Harbor の DB に保存。DB の dump に含まれる）
-- ホストの OS 設定（NFS export、ufw、node_exporter）
+- ホストの OS 設定（NFS export、ufw のルール、node_exporter）
 - NFS 上のデータと PostgreSQL のデータ（local-path の 2 台。バックアップは RustFS）

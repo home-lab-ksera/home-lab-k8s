@@ -114,7 +114,7 @@
     <text x="353" y="228" class="g-home">基盤</text>
     <text x="353" y="256" font-size="14.5">ArgoCD（両方を管理）</text>
     <text x="353" y="280" font-size="14.5">ESO・cert-manager・trust-manager</text>
-    <text x="353" y="304" font-size="14.5">Tailscale・policy-controller・Tetragon</text>
+    <text x="353" y="304" font-size="14.5">Tailscale・Tetragon・Trivy Operator</text>
 
     <rect x="50" y="340" width="560" height="150" rx="10" class="grp"/>
     <text x="68" y="368" class="g-home">アプリ</text>
@@ -126,6 +126,7 @@
       <rect x="68" y="420" width="170" height="30" rx="8" class="chip"/><text x="82" y="441">home-camera</text>
       <rect x="248" y="420" width="170" height="30" rx="8" class="chip"/><text x="262" y="441">nature-remo</text>
       <rect x="428" y="420" width="166" height="30" rx="8" class="chip"/><text x="442" y="441">hitomi-pdf</text>
+      <rect x="68" y="456" width="170" height="30" rx="8" class="chip"/><text x="82" y="477">portfolio</text>
     </g>
 
     <rect x="50" y="512" width="275" height="140" rx="10" class="grp"/>
@@ -262,10 +263,10 @@
       <ul>
         <li>アプリの namespace は両方とも default-deny（相手ごとに許可）</li>
         <li>外向きは、宛先が決まっているものをドメインで絞る</li>
-        <li>OCI のノードは security list と host firewall で受信を絞る（Internet からは Cloudflare の 443 だけ）</li>
+        <li>自宅のノードは Talos の ingress firewall（既定拒否）、OCI のノードは security list と host firewall で受信を絞る（Internet からは Cloudflare の 443 だけ）</li>
         <li>公開の入口は Cloudflare のクライアント証明書（mTLS）がない接続を断る</li>
-        <li>Pod Security は baseline。自宅は admission で外への公開と <code>:latest</code> を拒否</li>
-        <li>自宅は Tetragon（実行監視）、Trivy Operator（イメージの定期スキャン）、kube-bench（週次）、node-problem-detector で見張る</li>
+        <li>アプリの namespace は restricted（基盤と Selenium の sidecar は baseline）。自宅は admission で外への公開と <code>:latest</code> を拒否</li>
+        <li>自宅は Tetragon（実行監視）・kube-bench（週次）・node-problem-detector、両クラスタは Trivy Operator（イメージの定期スキャン）で見張る</li>
         <li>ArgoCD は GitHub ログインだけ。Secret は Pulumi ESC から配る</li>
       </ul>
     </section>
@@ -273,7 +274,7 @@
       <h2>更新と再起動（自動）</h2>
       <ul>
         <li>依存・chart・Kubernetes・k3s は Renovate。major 以外は自動マージ</li>
-        <li>自宅: Talos と Kubernetes は Tuppr が日曜の昼に適用、ホストの再起動は日曜 13:30</li>
+        <li>自宅: Talos と Kubernetes は Tuppr が日曜の昼に適用、ホストの再起動は日曜 13:30・15:30・17:30</li>
         <li>OCI: k3s は system-upgrade-controller、OS は kured（日曜 04:00〜06:00）</li>
         <li>自作アプリは Actions が build し、Image Updater が配る。private の arm64 は OCI の runner（同時に 1 つ）で組む</li>
       </ul>
