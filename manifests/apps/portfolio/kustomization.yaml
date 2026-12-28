@@ -7,4 +7,4 @@ images:
   - name: harbor.internal.qroksera.com/sandbox/portfolio
     newTag: latest
     newName: harbor.internal.qroksera.com/sandbox/portfolio
-    digest: sha256:3b73407482525ea7e5d188bce760070199b8752f58fc3c6766d3e26a1298379b
+    digest: sha256:3bd97bb53862c630860ab6de04022325e9f3847bb3dc837606dd22ded2959852
