@@ -196,7 +196,7 @@ kubectl -n sandbox get vulnerabilityreports
   kubectl -n trivy-system describe job <job>
   kubectl -n trivy-system delete job <job>
   ```
-- Harbor への通信は `trivy-system-egress` の NetworkPolicy で、共有 Gateway の VIP と DNAT 後の `nginx-gateway` Pod の 443 を許可しています。`NetworkPolicyDrops` が出るなら、その 2 つと `mirror.gcr.io` の許可を見ます。OCI は `oci-trivy-system-egress` で、tailnet 経由の自宅 Gateway の VIP（`192.168.122.100`）と `mirror.gcr.io`・Docker Hub（`docker.io`・`*.docker.io`・`*.docker.com`、redis イメージ用）・`check.trivy.dev` を許可しています（OCI は `scripts/oci-kube.sh` で同じコマンドを打ちます）。
+- Harbor への通信は `trivy-system-egress` の NetworkPolicy で、共有 Gateway の VIP と DNAT 後の `nginx-gateway` Pod の 443 を許可しています。`NetworkPolicyDrops` が出るなら、その 2 つと `mirror.gcr.io` の許可を見ます。OCI は `oci-trivy-system-egress` で、tailnet 経由の自宅 Gateway の VIP（`192.168.122.100`）と `mirror.gcr.io`・Docker Hub（`*.docker.io`・`hub.docker.com`・`production.cloudfront.docker.com` など）・`check.trivy.dev` を許可しています（OCI は `scripts/oci-kube.sh` で同じコマンドを打ちます）。
 - スキャンは `trivy-server-0`（local-path 2Gi、DB を保持）にクライアントが問い合わせます。サーバーが Ready でないと Job は進みません。
 - レポートは 24 時間で期限切れになり、またスキャンされます。`targetNamespaces: sandbox` なので、基盤のイメージは対象外です。
 
