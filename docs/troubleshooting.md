@@ -221,6 +221,6 @@ kubectl -n sandbox describe vpa <name>
 ```
 
 - kube-bench の FAIL は、まずどのチェックかを見て、Talos の構成上当てはまらない項目（Talos のドキュメントの expected false positives）なら `manifests/infrastructure/security/kube-bench/cronjob.yaml` の `--skip` に理由を添えて足します。
-- Tetragon のイベントが出ないときは、`tetragon` の DaemonSet が全ノードで Ready か、`tetragon` のログに `Loaded sensor successfully` が出ているかを見ます（ファイル open の kprobe はこの環境でイベントが出ないため、既定の exec / exit だけです）。
+- Tetragon のイベントが出ないときは、`tetragon` の DaemonSet が全ノードで Ready か、`tetragon` のログに `Loaded sensor successfully` が出ているかを見ます（ファイル open の kprobe はこの環境でイベントが出ないため、exec / exit だけです）。`sandbox` で `curl` などが実行できないときは、`TracingPolicyNamespaced sandbox-deny-network-tools` が止めています（`kubectl -n tetragon logs ds/tetragon -c tetragon | grep deny-network-tools`）。
 - node-problem-detector の Node condition が True なら、`KubernetesNodeFilesystemReadOnly` / `KubernetesNodeKernelDeadlock` が通知します。ノードのディスクとカーネルログ（`talosctl --nodes <node-ip> dmesg | tail`）を見ます。
 - VPA の `Recommendation` が出ないときは、metrics-server と recommender のログを見ます。対象の Rollout が動いている必要があります。

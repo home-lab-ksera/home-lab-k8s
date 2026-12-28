@@ -1,0 +1,37 @@
+# sandbox の Pod で、ネットワークの調査・持ち出しに使う道具の実行を止める（docs/observability.md）。
+# exec / exit のイベントは観測だけだが、これらは SIGKILL で止める。シェルは残す（kubectl exec での調査のため）。
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: sandbox-deny-network-tools
+  namespace: sandbox
+spec:
+  kprobes:
+    - call: "sys_execve"
+      syscall: true
+      args:
+        - index: 0
+          type: "string"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Equal"
+              values:
+                - "/usr/bin/curl"
+                - "/bin/curl"
+                - "/usr/bin/wget"
+                - "/bin/wget"
+                - "/usr/bin/nc"
+                - "/bin/nc"
+                - "/usr/bin/nc.traditional"
+                - "/bin/nc.traditional"
+                - "/usr/bin/nc.openbsd"
+                - "/bin/nc.openbsd"
+                - "/usr/bin/ncat"
+                - "/bin/ncat"
+                - "/usr/bin/socat"
+                - "/bin/socat"
+                - "/usr/bin/ssh"
+                - "/bin/ssh"
+          matchActions:
+            - action: Sigkill
