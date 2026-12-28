@@ -4,61 +4,61 @@ evaluation_interval: 1m
 tests:
 # ノードごとに1つの状況を置き、まとめて評価する。
 # abs-* は 12GiB/9GiB の絶対量、ratio-* は 20%/15% の割合、*-boundary は境界ちょうど。
-# warn-boundary には /dev/vda16（対象外の満杯のディスク）も置く。
+# warn-boundary には /dev/vda56（対象外の満杯のディスク）も置く。
 - name: しきい値と欠損
   interval: 1m
   input_series:
   - series: kube_node_info{node="abs-warning"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="abs-warning",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="abs-warning",id="/",device="/dev/vda5"}
     values: 64424509440+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="abs-warning",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="abs-warning",id="/",device="/dev/vda5"}
     values: 53687091200+0x20
   - series: kube_node_info{node="abs-critical"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="abs-critical",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="abs-critical",id="/",device="/dev/vda5"}
     values: 64424509440+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="abs-critical",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="abs-critical",id="/",device="/dev/vda5"}
     values: 55834574848+0x20
   - series: kube_node_info{node="warn-boundary"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="warn-boundary",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="warn-boundary",id="/",device="/dev/vda5"}
     values: 64424509440+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="warn-boundary",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="warn-boundary",id="/",device="/dev/vda5"}
     values: 51539607552+0x20
   - series: kube_node_info{node="crit-boundary"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="crit-boundary",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="crit-boundary",id="/",device="/dev/vda5"}
     values: 64424509440+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="crit-boundary",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="crit-boundary",id="/",device="/dev/vda5"}
     values: 54760833024+0x20
   - series: kube_node_info{node="ratio-warning"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="ratio-warning",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="ratio-warning",id="/",device="/dev/vda5"}
     values: 107374182400+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="ratio-warning",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="ratio-warning",id="/",device="/dev/vda5"}
     values: 88046829568+0x20
   - series: kube_node_info{node="ratio-critical"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="ratio-critical",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="ratio-critical",id="/",device="/dev/vda5"}
     values: 107374182400+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="ratio-critical",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="ratio-critical",id="/",device="/dev/vda5"}
     values: 92341796864+0x20
   - series: kube_node_info{node="usage-missing"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="usage-missing",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="usage-missing",id="/",device="/dev/vda5"}
     values: 64424509440+0x20
   - series: kube_node_info{node="all-missing"}
     values: 1+0x20
   - series: kube_node_info{node="zero-capacity"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="zero-capacity",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="zero-capacity",id="/",device="/dev/vda5"}
     values: 0+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="zero-capacity",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="zero-capacity",id="/",device="/dev/vda5"}
     values: 0+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="warn-boundary",id="/",device="/dev/vda16"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="warn-boundary",id="/",device="/dev/vda56"}
     values: 214748364800+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="warn-boundary",id="/",device="/dev/vda16"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="warn-boundary",id="/",device="/dev/vda56"}
     values: 214748364800+0x20
   alert_rule_test:
   - eval_time: 15m
@@ -125,9 +125,9 @@ tests:
   input_series:
   - series: kube_node_info{node="worker-1"}
     values: 1+0x20
-  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_limit_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda5"}
     values: 64424509440+0x20
-  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda1"}
+  - series: container_fs_usage_bytes{job="kubelet-node-filesystem",node="worker-1",id="/",device="/dev/vda5"}
     values: 55834574848+0x3 21474836480+0x16
   alert_rule_test:
   - eval_time: 6m

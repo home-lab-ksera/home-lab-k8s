@@ -589,7 +589,7 @@
     {
       "id": 10,
       "title": "ノードのルートディスク空き（推定）",
-      "description": "全ノードの /dev/vda1。emptyDir・イメージキャッシュ・ログを含む。Namespace/PVC選択には依存しません。空きはcapacity−usageの推定値で、アプリの空き4GiB保護とは別です。",
+      "description": "全ノードの /dev/vda5。emptyDir・イメージキャッシュ・ログを含む。Namespace/PVC選択には依存しません。空きはcapacity−usageの推定値で、アプリの空き4GiB保護とは別です。",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -604,7 +604,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max by(node) (container_fs_limit_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=~\"/dev/(vda1|sda1)\"}) - max by(node) (container_fs_usage_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=~\"/dev/(vda1|sda1)\"})",
+          "expr": "max by(node) (container_fs_limit_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=~\"/dev/(vda5|sda1)\"}) - max by(node) (container_fs_usage_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=~\"/dev/(vda5|sda1)\"})",
           "legendFormat": "{{node}}",
           "range": true,
           "instant": false,
@@ -665,7 +665,7 @@
     {
       "id": 11,
       "title": "ノードのルートディスク使用率",
-      "description": "全ノードの /dev/vda1。emptyDir・イメージキャッシュ・ログを含む。Namespace/PVC選択には依存しません。空きはcapacity−usageの推定値で、アプリの空き4GiB保護とは別です。",
+      "description": "全ノードの /dev/vda5。emptyDir・イメージキャッシュ・ログを含む。Namespace/PVC選択には依存しません。空きはcapacity−usageの推定値で、アプリの空き4GiB保護とは別です。",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -680,7 +680,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * max by(node) (container_fs_usage_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=~\"/dev/(vda1|sda1)\"}) / max by(node) (container_fs_limit_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=~\"/dev/(vda1|sda1)\"})",
+          "expr": "100 * max by(node) (container_fs_usage_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=~\"/dev/(vda5|sda1)\"}) / max by(node) (container_fs_limit_bytes{job=\"kubelet-node-filesystem\",id=\"/\",device=~\"/dev/(vda5|sda1)\"})",
           "legendFormat": "{{node}}",
           "range": true,
           "instant": false,
