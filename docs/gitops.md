@@ -144,6 +144,7 @@ API には egress の Service `argocd/oci-k8s-api`（Tailscale）を通って届
 | 5 | oci-arc-runners | oci | Helm `gha-runner-scale-set`（Org の runner `oci-arm64`。同時に 1 つ） | arc-runners |
 | 4 | oci-buildkit | oci | `oci/platform/buildkit`（rootless の buildkitd と、runner・buildkitd の通信の制限） | buildkit |
 | 5 | oci-argo-rollouts | oci | Helm `argo-rollouts`（段階リリースの controller。dashboard なし） | argo-rollouts |
+| 12 | oci-trivy-operator | oci | Helm `trivy-operator`（sandbox のイメージの定期スキャン） | trivy-system |
 | 4 | oci-home-services | oci | `oci/platform/home-services`（自宅の PostgreSQL・api-hub を同じ名前で使う Service と、DB の接続情報） | sandbox |
 
 Source の列は `manifests/` からの相対パスです。定義は [bootstrap/applications/](../manifests/bootstrap/applications/) にあり、Helm chart の版もそこに書いてあります。

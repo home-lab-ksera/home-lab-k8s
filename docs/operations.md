@@ -25,7 +25,7 @@ kubectl get events -A --sort-by='.lastTimestamp' | tail -20
 | 定期処理 | `kubectl get cronjobs,jobs -A` |
 | 配布されたイメージ | [アプリ配布の確認](app-delivery.md#確認) |
 | アプリの入れ替わり（Rollout） | `kubectl -n sandbox get rollout`、`kubectl -n sandbox describe rollout <name>`（OCI は `scripts/oci-kube.sh`） |
-| イメージの脆弱性 | `kubectl -n sandbox get vulnerabilityreports`、Grafana の `trivy_image_vulnerabilities` |
+| イメージの脆弱性 | `kubectl -n sandbox get vulnerabilityreports`（OCI は `scripts/oci-kube.sh -n sandbox get vulnerabilityreports`）、Grafana の `trivy_image_vulnerabilities` |
 
 ## メンテナンスの時間
 
@@ -60,7 +60,7 @@ Talos や Kubernetes の PR を手でマージしても、適用は次の日曜�
 | kube-system / `kube-bench` | 日曜 03:00 | CIS Kubernetes Benchmark を control-plane で実行（Talos 向けの `--skip` つき。FAIL で通知。[監視](observability.md#セキュリティの監視)） |
 
 このほか、Harbor の保持ルール（03:00）と GC（03:30）が Harbor の中で動きます。
-Trivy Operator は 24 時間ごとに `sandbox` のイメージを再スキャンします（CronJob ではなく operator が作る Job。結果は `VulnerabilityReport`）。
+Trivy Operator は 24 時間ごとに自宅と OCI の `sandbox` のイメージを再スキャンします（CronJob ではなく operator が作る Job。結果は `VulnerabilityReport`）。
 
 Job が失敗すると `KubernetesCronJobFailed` が通知します。
 

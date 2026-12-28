@@ -25,3 +25,4 @@ resources:
   - arc-runners.yaml
   - buildkit.yaml
   - argo-rollouts.yaml
+  - trivy-operator.yaml

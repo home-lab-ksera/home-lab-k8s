@@ -75,7 +75,7 @@ cosign verify \
 ```
 
 SBOM は attestation から取り出せます（`cosign download attestation ...`）。ビルド時の Trivy は HIGH/CRITICAL の修正可能な脆弱性で公開を止めます。
-公開済みのイメージは、クラスタ内の Trivy Operator が 24 時間ごとに再スキャンし、`VulnerabilityReport` に残します（[監視](observability.md#セキュリティの監視)）。
+公開済みのイメージは、自宅と OCI のクラスタ内の Trivy Operator が 24 時間ごとに再スキャンし、`VulnerabilityReport` に残します（[監視](observability.md#セキュリティの監視)）。
 
 ### arm64 のビルド
 

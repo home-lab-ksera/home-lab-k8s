@@ -1,0 +1,65 @@
+# OCI の Trivy Operator（trivy-system）の通信を、スキャンに必要な宛先だけに絞る（docs/network-policy.md）。
+# スキャン Job は Harbor からイメージを、mirror.gcr.io から Trivy の DB を取る。API は operator が使う。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: oci-trivy-system-egress
+  namespace: trivy-system
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  endpointSelector: {}
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  ingress:
+    # kubelet の probe（9090）を許可する。
+    - fromEntities: [host]
+      toPorts:
+        - ports:
+            - {port: "9090", protocol: TCP}
+    # OCI の VictoriaMetrics が metrics（8080）を読む。
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            k8s:app.kubernetes.io/name: victoria-metrics
+      toPorts:
+        - ports:
+            - {port: "8080", protocol: TCP}
+    # スキャン Job が同じ namespace の Trivy サーバー（4954）に問い合わせる。
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: trivy-system
+      toPorts:
+        - ports:
+            - {port: "4954", protocol: TCP}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toEntities: [kube-apiserver]
+    # 自宅の Harbor は tailnet の subnet router 経由で自宅 Gateway の VIP に届く。
+    - toCIDR: [192.168.122.100/32]
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
+    # スキャン Job が Trivy サーバーに問い合わせる。
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: trivy-system
+            k8s:app.kubernetes.io/name: trivy-server
+      toPorts:
+        - ports:
+            - {port: "4954", protocol: TCP}
+    - toFQDNs:
+        - matchName: mirror.gcr.io
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
