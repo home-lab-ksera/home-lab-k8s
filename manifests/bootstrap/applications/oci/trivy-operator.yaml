@@ -20,8 +20,8 @@ spec:
         targetNamespaces: sandbox
         operator:
           replicas: 1
-          # OCI のノードは 1 OCPU なので、同時スキャンを 2 つに抑える。
-          scanJobsConcurrentLimit: 2
+          # OCI のノードは 1 OCPU なので、同時スキャンは 1 つに抑える。
+          scanJobsConcurrentLimit: 1
           scanJobTimeout: 10m
           scanJobTTL: 2m
           scannerReportTTL: 24h
