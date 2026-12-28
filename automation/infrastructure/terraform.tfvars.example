@@ -1,8 +1,8 @@
 # Phase 2 の変数を既定から変えるときだけ、terraform.tfvars にコピーして書く（既定は variables.tf）。
 # Talos と Kubernetes の版は manifests/platform/tuppr/ の TalosUpgrade / KubernetesUpgrade の CR で決まる。
 
-# control_plane_memory = 5120
+# control_plane_memory = 6400
 # control_plane_vcpu   = 2
 # workers = {
-#   "k8s-worker2" = { ip = "192.168.122.12", memory = 8192, vcpu = 4 }
+#   "k8s-worker2" = { ip = "192.168.122.12", memory = 6912, vcpu = 4 }
 # }
