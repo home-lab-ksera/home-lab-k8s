@@ -138,12 +138,12 @@ API を変えるときは、古い呼び出し側でも動く形で先に配り�
 ### 段階リリース（Argo Rollouts）
 
 アプリの Deployment は Argo Rollouts の `Rollout`（`argoproj.io/v1alpha1`）に移行しています（home と OCI の両方）。
-いまは `strategy.canary.steps: [{setWeight: 100}]` だけの canary で、新しい Pod が Ready になってから旧 ReplicaSet を縮めます。
-単一プロセスを保つアプリは `maxSurge: 0`・`maxUnavailable: 1` で、旧 Pod を止めてから新しい Pod を作ります。
+`maxSurge: 1` のアプリは `steps: [{setWeight: 100}, {pause: {duration: 60s}}]` で、新しい Pod が Ready になってから旧 Pod を 60 秒残し、異常があれば戻せるようにします。
+単一プロセスを保つアプリは `maxSurge: 0`・`maxUnavailable: 1`・`steps: [{setWeight: 100}]` で、旧 Pod を止めてから新しい Pod を作ります。
 Argo Rollouts の dashboard は置いていません。
 
 段階的に出したいときは、`manifests/apps/<app>/manifest.yaml` の `strategy.canary.steps` に `setWeight`・`pause`・`analysis` を足します。
-`pause` で止める場合は Argo Rollouts の CLI（`kubectl argo rollouts`）か ArgoCD の操作で再開します（CLI はクラスタに常駐させていません）。
+時間を指定しない `pause` で止める場合は、Argo Rollouts の CLI（`kubectl argo rollouts`）か ArgoCD の操作で再開します（CLI はクラスタに常駐させていません）。
 Argo Rollouts の health は ArgoCD が判定し、異常があれば `ArgoCDApplicationUnhealthy` が通知します。
 状態は `kubectl -n sandbox get rollout` と `kubectl -n sandbox describe rollout <name>` で見ます（OCI は `scripts/oci-kube.sh`）。
 
@@ -159,8 +159,7 @@ Argo Rollouts の health は ArgoCD が判定し、異常があれば `ArgoCDApp
 
 1. **マニフェスト**: `manifests/apps/<app>/` に `manifest.yaml`、`kustomization.yaml`（`images` に `newTag: latest` のエントリ）、
    URL が要るなら `access.yaml` を作る。既存のアプリを写すのが早いです。
-   - Deployment ではなく Argo Rollouts の `Rollout`（`argoproj.io/v1alpha1`）で作ります。`strategy.canary.steps: [{setWeight: 100}]` を付け、
-     単一プロセスを保つアプリは `maxSurge: 0`・`maxUnavailable: 1`、それ以外は `maxSurge: 1`・`maxUnavailable: 0` にします。
+   - Deployment ではなく Argo Rollouts の `Rollout`（`argoproj.io/v1alpha1`）で作ります。`strategy.canary.steps` は、単一プロセスを保つアプリは `[{setWeight: 100}]`（`maxSurge: 0`・`maxUnavailable: 1`）、それ以外は `[{setWeight: 100}, {pause: {duration: 60s}}]`（`maxSurge: 1`・`maxUnavailable: 0`）にします。
    - `configMapGenerator` / `secretGenerator` で ConfigMap / Secret を作り、Rollout から参照する場合は、
      `configurations: [rollout-name-reference.yaml]` を `kustomization.yaml` に足し、
      [hitomi-pdf の rollout-name-reference.yaml](../manifests/apps/hitomi-pdf/rollout-name-reference.yaml) を写します
