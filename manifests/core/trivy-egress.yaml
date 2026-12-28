@@ -13,6 +13,11 @@ spec:
     ingress: true
     egress: true
   ingress:
+    # kubelet の probe（9090）を許可する。
+    - fromEntities: [host]
+      toPorts:
+        - ports:
+            - {port: "9090", protocol: TCP}
     # vmagent が metrics（8080）を読む。
     - fromEndpoints:
         - matchLabels:
