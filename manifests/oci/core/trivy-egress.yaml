@@ -60,11 +60,17 @@ spec:
             - {port: "4954", protocol: TCP}
     - toFQDNs:
         - matchName: mirror.gcr.io
-        # OCI の sandbox の redis イメージ（Docker Hub）を Trivy サーバーが取る。
-        # 認証（auth.docker.io）、レジストリ、レイヤーの配信先（production.cloudfront.docker.com など）を含む。
+        # OCI の sandbox の redis などのイメージ（Docker Hub）を Trivy サーバーが取る。
+        # Cilium の matchPattern は 1 ラベルしか当たらないため、実際に引くホスト名を並べる。
         - matchName: docker.io
-        - matchPattern: "*.docker.io"
-        - matchPattern: "*.docker.com"
+        - matchName: index.docker.io
+        - matchName: registry-1.docker.io
+        - matchName: auth.docker.io
+        - matchName: hub.docker.com
+        - matchName: www.docker.com
+        - matchName: registry.hub.docker.com
+        - matchName: production.cloudfront.docker.com
+        - matchName: production.cloudflare.docker.com
         # Trivy のバージョン確認（スキャンのたびに接続し、拒否されるとタイムアウトまで止まる）。
         - matchName: check.trivy.dev
       toPorts:
