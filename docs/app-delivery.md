@@ -62,8 +62,9 @@ publish の job は `build-arm64` を待たずに並行して動き、amd64 を 
 
 OCI の `sandbox` は k3s なので、引き続き Sigstore の [policy-controller](../manifests/oci/infrastructure/security/policy-controller/)（Application `oci-policy-controller` / `oci-policy-controller-config`）の `ClusterImagePolicy homelab-harbor-sandbox` で検証します。
 検証の対象はラベル `policy.sigstore.dev/include: "true"` を付けた namespace の Pod です（今は `sandbox` だけ）。
-OCI は `spec.mode: warn` のまま段階移行しています（署名のない自作イメージを許可しつつ警告だけにする）。
-すべてのアプリが一度 publish されて署名済みになったら、`mode: enforce` に変えて署名のないイメージを拒否します。
+OCI は `spec.mode: warn` のままにしています（署名のない自作イメージを許可しつつ警告だけにする）。
+署名は自宅の Harbor から取得するため、`enforce` にすると自宅が止まっている間に OCI で新しい Pod を作れなくなります（2026-12-28 に自宅の作り直し中に Harbor の名前解決が失敗し、検証できないことを確認）。
+自宅の可用性に依存せずに検証できるようになるまで `warn` のままにします。
 `no-match-policy: warn` は、ポリシーの対象にならないイメージ（OCI の `rsshub-redis` など）を許可するためのものです。
 
 ```bash
