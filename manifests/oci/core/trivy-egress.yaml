@@ -61,10 +61,10 @@ spec:
     - toFQDNs:
         - matchName: mirror.gcr.io
         # OCI の sandbox の redis イメージ（Docker Hub）を Trivy サーバーが取る。
-        - matchName: index.docker.io
-        - matchName: registry-1.docker.io
-        - matchName: auth.docker.io
-        - matchName: production.cloudflare.docker.com
+        # 認証（auth.docker.io）、レジストリ、レイヤーの配信先（production.cloudfront.docker.com など）を含む。
+        - matchName: docker.io
+        - matchPattern: "*.docker.io"
+        - matchPattern: "*.docker.com"
       toPorts:
         - ports:
             - {port: "443", protocol: TCP}
