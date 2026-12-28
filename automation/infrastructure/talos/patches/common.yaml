@@ -103,7 +103,7 @@ ingress:
   - subnet: 192.168.122.0/24
 ---
 # Cilium（health 4240・Hubble 4244・metrics 9962-9965・9879）、MetalLB speaker（7946・9120）、
-# Cilium operator（9234・9963）、Tetragon（2112）、alloy-node（12345）の hostNetwork のサービス。
+# Cilium operator（9234・9963）、Tetragon（gRPC/health 6789・metrics 2112）、alloy-node（12345）の hostNetwork のサービス。
 apiVersion: v1alpha1
 kind: NetworkRuleConfig
 name: node-services-ingress
@@ -112,6 +112,7 @@ portSelector:
     - 2112
     - 4240
     - 4244
+    - 6789
     - 7946
     - 9120
     - 9234

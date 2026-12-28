@@ -101,7 +101,7 @@ VPA オブジェクトは `sandbox` の Rollout に置いています。`kubectl
 `NetworkDefaultActionConfig` で既定を `block` にし、必要なホストポートだけを `NetworkRuleConfig` で許可しています。
 対象はノードのサービスと hostNetwork の Pod で、Pod 間・Service 間の通信は Cilium の NetworkPolicy が扱います。
 許可するのは、Talos API（50000-50001）、kube-apiserver（6443）、kubelet（10250）、etcd と controller-manager・scheduler（2379-2380・10257・10259）、
-Cilium・MetalLB・Tetragon・alloy-node などの hostNetwork サービス（2112・4240・4244・7946・9120・9234・9879・9962-9965・12345）、HostDNS（53）です。
+Cilium・MetalLB・Tetragon・alloy-node などの hostNetwork サービス（2112・4240・4244・6789・7946・9120・9234・9879・9962-9965・12345）、HostDNS（53）です。
 送信元は VM のネットワーク（`192.168.122.0/24`）と Pod のネットワーク（`10.244.0.0/16`）に限り、etcd と controller-manager・scheduler は VM のネットワークだけです。
 ルールを変えるときは `talosctl patch mc --mode=try` で適用し、Talos API に届かなくなったら自動で戻るようにします。
 

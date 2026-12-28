@@ -75,6 +75,15 @@ spec:
             port: http
           timeoutSeconds: 5
           periodSeconds: 10
+        # control-plane は監査ログ（数十 MB）を初回に読み込むため、起動に時間がかかることがある。
+        # 起動中に liveness で殺されると位置を保存できず、読み直しを繰り返す。
+        startupProbe:
+          httpGet:
+            path: /-/ready
+            port: http
+          timeoutSeconds: 5
+          periodSeconds: 10
+          failureThreshold: 30
         volumeMounts:
         - name: config
           mountPath: /etc/alloy
