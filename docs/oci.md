@@ -77,6 +77,7 @@ Tailscale operator が割り当てた tailnet の IP などを、マニフェス
 自宅のクラスタ（Talos の VM）を作り直すと、tailnet の IP と PostgreSQL の CA が変わります。OCI 側で次をやり直します。
 
 - 自宅の `home-postgresql` / `home-api-hub` の proxy の tailnet IP を確かめ、[home-services](../manifests/oci/platform/home-services/manifest.yaml) の EndpointSlice、[sandbox-networkpolicies](../manifests/oci/core/sandbox-networkpolicies.yaml)・[sandbox-browser-networkpolicies](../manifests/oci/core/sandbox-browser-networkpolicies.yaml) の `cidr`、`automation/tests/setup/test_oci_networkpolicies.py`、[network-policy](network-policy.md) を新しい IP にします。古いままだと OCI のアプリが `pool timed out while waiting for an open connection` で失敗します。
+- 自宅の `home-argocd-webhook` の proxy の tailnet IP を確かめ、[argocd-webhook.yaml](../manifests/oci/access/public/argocd-webhook.yaml) の EndpointSlice を新しい IP にします。古いままだと GitHub の webhook が届かず、ArgoCD の同期が定期確認（5 分）まで遅れます。
 - 作業 PC から `KUBECTL=<自宅の kubectl> automation/oci/secrets-bootstrap.sh` を実行し、新しい `postgresql-ca` を OCI の `sandbox`・`sandbox-browser`・`observability` に写します。古いままだと `invalid peer certificate: BadSignature` で失敗します（Grafana は再起動して読み直します）。
 
 ## リポジトリの外にある設定
